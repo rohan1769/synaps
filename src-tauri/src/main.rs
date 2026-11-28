@@ -1,11 +1,13 @@
 //! Synapse desktop app. Thin shell: all domain logic lives in the `synapse-*` crates.
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 
+mod capture;
 mod commands;
 mod dto;
 mod recent;
 mod state;
 
+use tauri::Manager;
 use tauri_specta::{Builder, collect_commands, collect_events};
 
 fn specta_builder() -> Builder<tauri::Wry> {
@@ -30,6 +32,14 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::save_attachment,
             commands::import_attachment,
             commands::read_image,
+            commands::capture,
+            commands::hide_capture,
+            commands::inbox_items,
+            commands::inbox_to_task,
+            commands::inbox_merge,
+            commands::inbox_move,
+            commands::inbox_archive,
+            commands::open_daily,
         ])
         .events(collect_events![dto::VaultChanged])
 }
@@ -45,12 +55,44 @@ fn main() {
         )
         .expect("failed to export TypeScript bindings");
 
-    tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
-        .manage(state::AppState::default())
+    let wants_capture = std::env::args().any(|a| a == "--capture");
+    let mut app = tauri::Builder::default()
+        // must be first: a second launch (e.g. `synapse --capture`) is forwarded here
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if args.iter().any(|a| a == "--capture") {
+                capture::show(app);
+            } else if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init());
+    if !capture::is_wayland() {
+        // X11 / Windows / macOS: OS-level hotkey via the plugin (it is X11-only on Linux)
+        app = app.plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_shortcuts(["ctrl+alt+space"])
+                .expect("valid shortcut")
+                .with_handler(|app, _shortcut, event| {
+                    if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        capture::show(app);
+                    }
+                })
+                .build(),
+        );
+    }
+    app.manage(state::AppState::default())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
+            capture::create_window(app.handle())?;
+            #[cfg(target_os = "linux")]
+            if capture::is_wayland() {
+                capture::start_portal_shortcut(app.handle().clone());
+            }
+            if wants_capture {
+                capture::show(app.handle());
+            }
             Ok(())
         })
         .run(tauri::generate_context!())

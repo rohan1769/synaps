@@ -7,6 +7,7 @@ import { asApiError, commands, type FileItem, type RecentVault, type VaultInfo }
 export type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 export type SidebarView = "files" | "search";
 export type NoteAction = "rename" | "delete" | "history";
+export type MainView = "note" | "inbox";
 
 interface AppStore {
   vault: VaultInfo | null;
@@ -18,6 +19,9 @@ interface AppStore {
   message: string | null;
   expanded: Set<string>;
   noteAction: NoteAction | null;
+  mainView: MainView;
+  inboxCount: number;
+  diagnostic: string | null;
 
   loadRecent(): Promise<void>;
   openVault(root: string, init: boolean): Promise<{ notAVault: boolean }>;
@@ -30,6 +34,10 @@ interface AppStore {
   toggleFolder(path: string): void;
   revealPath(path: string): void;
   requestNoteAction(a: NoteAction | null): void;
+  setMainView(v: MainView): void;
+  setInboxCount(n: number): void;
+  refreshInboxCount(): Promise<void>;
+  showDiagnostic(text: string | null): void;
 }
 
 export const useApp = create<AppStore>((set, get) => ({
@@ -42,6 +50,9 @@ export const useApp = create<AppStore>((set, get) => ({
   message: null,
   expanded: new Set(),
   noteAction: null,
+  mainView: "note",
+  inboxCount: 0,
+  diagnostic: null,
 
   async loadRecent() {
     set({ recent: await commands.recentVaults() });
@@ -50,8 +61,9 @@ export const useApp = create<AppStore>((set, get) => ({
   async openVault(root, init) {
     try {
       const vault = await commands.openVault(root, init);
-      set({ vault, openPath: null, saveState: "saved", message: null, expanded: new Set() });
+      set({ vault, openPath: null, saveState: "saved", message: null, expanded: new Set(), mainView: "note" });
       await get().refreshFiles();
+      await get().refreshInboxCount();
       await get().loadRecent();
       return { notAVault: false };
     } catch (e) {
@@ -81,7 +93,27 @@ export const useApp = create<AppStore>((set, get) => ({
 
   openNote(path) {
     get().revealPath(path);
-    set({ openPath: path });
+    set({ openPath: path, mainView: "note" });
+  },
+
+  setMainView(mainView) {
+    set({ mainView });
+  },
+
+  setInboxCount(inboxCount) {
+    set({ inboxCount });
+  },
+
+  async refreshInboxCount() {
+    try {
+      set({ inboxCount: (await commands.inboxItems()).length });
+    } catch {
+      /* no vault yet */
+    }
+  },
+
+  showDiagnostic(diagnostic) {
+    set({ diagnostic });
   },
 
   setSaveState(saveState) {

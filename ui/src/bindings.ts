@@ -46,6 +46,18 @@ export const commands = {
 	importAttachment: (folder: string, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<AttachmentSaved>("import_attachment", { folder, sourcePath }, options),
 	/**  An image attachment as a `data:` URL for inline preview (images only, ≤ 20 MB). */
 	readImage: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("read_image", { path }, options),
+	/**  Save a quick capture to the Inbox (or to the local spool if no vault is open). */
+	capture: (text: string, now: LocalTime, source: string | null, options?: InvokeOptions) => __TAURI_INVOKE<CaptureResult_Serialize>("capture", { text, now, source }, options),
+	hideCapture: (options?: InvokeOptions) => __TAURI_INVOKE<void>("hide_capture", undefined, options),
+	inboxItems: (options?: InvokeOptions) => __TAURI_INVOKE<InboxEntry_Serialize[]>("inbox_items", undefined, options),
+	/**  Turn an inbox item into a task in the daily note for `now`; returns the daily note path. */
+	inboxToTask: (path: string, now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<string>("inbox_to_task", { path, now }, options),
+	inboxMerge: (path: string, target: string, now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<null>("inbox_merge", { path, target, now }, options),
+	/**  File an inbox item into `folder` as a normal note; returns the new path. */
+	inboxMove: (path: string, folder: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("inbox_move", { path, folder }, options),
+	inboxArchive: (path: string, now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<string>("inbox_archive", { path, now }, options),
+	/**  Open (creating from the template if needed) the daily note for `day`; returns its path. */
+	openDaily: (day: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<string>("open_daily", { day }, options),
 };
 
 /** Events */
@@ -74,6 +86,20 @@ export type BacklinkItem_Serialize = {
 	line: number,
 	kind: string,
 	property: string | null,
+};
+
+export type CaptureResult = CaptureResult_Serialize | CaptureResult_Deserialize;
+
+export type CaptureResult_Deserialize = {
+	/**  Inbox note created, or `null` if the capture was spooled (no vault open). */
+	path?: string | null,
+	spooled: boolean,
+};
+
+export type CaptureResult_Serialize = {
+	/**  Inbox note created, or `null` if the capture was spooled (no vault open). */
+	path: string | null,
+	spooled: boolean,
 };
 
 /**  Error returned by every command. `kind` is stable and machine-readable; `message` is for people. */
@@ -122,6 +148,35 @@ export type HistoryItem = {
 	/**  `overwrite` | `delete` | `sync` | `conflict` */
 	reason: string,
 	size: number | null,
+};
+
+export type InboxEntry = InboxEntry_Serialize | InboxEntry_Deserialize;
+
+export type InboxEntry_Deserialize = {
+	path: string,
+	captured?: string | null,
+	kind?: string | null,
+	source?: string | null,
+	preview: string,
+};
+
+export type InboxEntry_Serialize = {
+	path: string,
+	captured: string | null,
+	kind: string | null,
+	source: string | null,
+	preview: string,
+};
+
+/**  The user's local time, supplied by the UI (Rust has no reliable local timezone). */
+export type LocalTime = {
+	/**  `YYYY-MM-DD` */
+	date: string,
+	/**  `HH:MM` */
+	time: string,
+	/**  RFC 3339 with offset */
+	iso: string,
+	weekday: string,
 };
 
 export type NoteContent = {

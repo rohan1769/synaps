@@ -20,9 +20,16 @@ tracing.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 base64 = "0.23"
+tauri-plugin-single-instance = "2"
+tauri-plugin-global-shortcut = "2"
+futures-util = "0.3"
+
 specta = { version = "=2.0.0-rc.28", features = ["derive"] }
 specta-typescript = "=0.0.15"
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.14", default-features = false, features = ["tokio", "global_shortcuts"] }
 
 [lints]
 workspace = true

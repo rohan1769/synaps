@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { commands, events } from "./api";
 import { Backlinks } from "./components/Backlinks";
 import { ImageViewer, isImagePath } from "./components/ImageViewer";
+import { InboxView } from "./components/Inbox";
+import { Modal } from "./components/Modal";
+import { openToday } from "./actions";
 import { NoteEditor } from "./components/NoteEditor";
 import { CommandPalette, QuickSwitcher } from "./components/Palettes";
 import { FilesPanel, SearchPanel } from "./components/Sidebar";
@@ -43,14 +46,18 @@ function StatusBar() {
 }
 
 function Workspace() {
-  const { sidebar, setSidebar, openPath, refreshFiles, requestNoteAction } = useApp();
+  const { sidebar, setSidebar, openPath, refreshFiles, requestNoteAction, mainView, setMainView, inboxCount, refreshInboxCount, diagnostic, showDiagnostic } =
+    useApp();
   const [palette, setPalette] = useState<"switcher" | "commands" | null>(null);
 
   // keep the file list fresh when files change on disk
   useEffect(() => {
-    const un = events.vaultChanged.listen(() => void refreshFiles());
+    const un = events.vaultChanged.listen(() => {
+      void refreshFiles();
+      void refreshInboxCount();
+    });
     return () => void un.then((f) => f());
-  }, [refreshFiles]);
+  }, [refreshFiles, refreshInboxCount]);
 
   // global shortcuts: Ctrl+O switcher, Ctrl+P commands, F2 rename, Ctrl+Shift+F search, Ctrl+Shift+E files
   useEffect(() => {
@@ -64,6 +71,16 @@ function Workspace() {
       if (mod && !e.shiftKey && e.key.toLowerCase() === "p") {
         e.preventDefault();
         setPalette("commands");
+        return;
+      }
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "t") {
+        e.preventDefault();
+        void openToday();
+        return;
+      }
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "i") {
+        e.preventDefault();
+        setMainView("inbox");
         return;
       }
       if (e.key === "F2" && useApp.getState().openPath) {
@@ -82,11 +99,18 @@ function Workspace() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setSidebar, requestNoteAction]);
+  }, [setSidebar, requestNoteAction, setMainView]);
 
   return (
     <div className="workspace">
       <nav className="rail" aria-label="Views">
+        <button onClick={() => void openToday()} title="Today's daily note (Ctrl+T)">
+          Today
+        </button>
+        <button className={mainView === "inbox" ? "active" : ""} onClick={() => setMainView("inbox")} title="Process captured items (Ctrl+I)">
+          Inbox{inboxCount > 0 && <span className="rail-count">{inboxCount}</span>}
+        </button>
+        <span className="rail-sep" />
         <button className={sidebar === "files" ? "active" : ""} onClick={() => setSidebar("files")} title="Files (Ctrl+Shift+E)">
           Files
         </button>
@@ -104,17 +128,28 @@ function Workspace() {
       )}
       <div className="sidebar">{sidebar === "files" ? <FilesPanel /> : <SearchPanel />}</div>
       <main className="main">
-        {openPath && isImagePath(openPath) ? (
+        {mainView === "inbox" ? (
+          <InboxView />
+        ) : openPath && isImagePath(openPath) ? (
           <ImageViewer path={openPath} />
         ) : openPath ? (
           <NoteEditor key={openPath} path={openPath} />
         ) : (
           <div className="empty-main">
-            <p>Open a note from the file tree, press Ctrl+O to jump to a note, or Ctrl+P for all commands.</p>
+            <p>Ctrl+T today's note · Ctrl+I inbox · Ctrl+O go to note · Ctrl+P all commands · Ctrl+Alt+Space capture from anywhere</p>
           </div>
         )}
       </main>
-      {openPath && <Backlinks path={openPath} />}
+      {openPath && mainView === "note" && <Backlinks path={openPath} />}
+      {diagnostic && (
+        <Modal title="Diagnostics" onClose={() => showDiagnostic(null)}>
+          <h2>Diagnostics</h2>
+          <p className="mono">{diagnostic}</p>
+          <div className="row">
+            <button onClick={() => showDiagnostic(null)}>Close</button>
+          </div>
+        </Modal>
+      )}
       <StatusBar />
     </div>
   );

@@ -118,6 +118,40 @@ pub struct AttachmentSaved {
     pub link: String,
 }
 
+/// The user's local time, supplied by the UI (Rust has no reliable local timezone).
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct LocalTime {
+    /// `YYYY-MM-DD`
+    pub date: String,
+    /// `HH:MM`
+    pub time: String,
+    /// RFC 3339 with offset
+    pub iso: String,
+    pub weekday: String,
+}
+
+impl From<LocalTime> for synapse_index::LocalNow {
+    fn from(t: LocalTime) -> Self {
+        Self { date: t.date, time: t.time, iso: t.iso, weekday: t.weekday }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct CaptureResult {
+    /// Inbox note created, or `null` if the capture was spooled (no vault open).
+    pub path: Option<String>,
+    pub spooled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct InboxEntry {
+    pub path: String,
+    pub captured: Option<String>,
+    pub kind: Option<String>,
+    pub source: Option<String>,
+    pub preview: String,
+}
+
 /// Emitted when files changed on disk (other apps, sync, or Synapse's own background refresh).
 #[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct VaultChanged {

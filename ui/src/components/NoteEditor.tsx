@@ -18,6 +18,7 @@ import { attachmentFolder, clearImageCache, imagePreviews, insertEmbeds, pasteAt
 import { livePreview } from "../editor/livePreview";
 import { followLinkOnClick, wikilinkCompletion } from "../editor/wikilinks";
 import { useApp } from "../store";
+import { DAILY_RE, localDay, localNow } from "../time";
 import { DeleteDialog, HistoryDialog, RenameDialog } from "./NoteDialogs";
 
 const AUTOSAVE_MS = 800;
@@ -292,6 +293,7 @@ export function NoteEditor({ path }: { path: string }) {
     <div className="note">
       <div className="note-header">
         <span className="note-path">{path}</span>
+        {DAILY_RE.test(path) && <DailyNav path={path} />}
         <span className="note-actions">
           <button className="link" onClick={() => setDialog("rename")} title="Rename or move (F2)">
             Rename
@@ -328,5 +330,40 @@ export function NoteEditor({ path }: { path: string }) {
       {loadError && <div className="banner error" role="alert">{loadError}</div>}
       <div className="editor-host" ref={host} />
     </div>
+  );
+}
+
+/** Previous/next existing daily note, and jump to today. */
+function DailyNav({ path }: { path: string }) {
+  const { files, openNote, refreshFiles, flash } = useApp();
+  const dates = files
+    .map((f) => DAILY_RE.exec(f.path)?.[1])
+    .filter((d): d is string => !!d)
+    .sort();
+  const current = DAILY_RE.exec(path)![1];
+  const prev = [...dates].reverse().find((d) => d < current);
+  const next = dates.find((d) => d > current);
+  const go = async (date: string) => {
+    try {
+      const p = await commands.openDaily(localDay(date));
+      await refreshFiles();
+      openNote(p);
+    } catch (e) {
+      flash(asApiError(e).message);
+    }
+  };
+  const todayLocal = localNow().date;
+  return (
+    <span className="daily-nav">
+      <button className="link" disabled={!prev} onClick={() => prev && void go(prev)} title={prev ? `Previous: ${prev}` : "No earlier daily note"}>
+        ◀
+      </button>
+      <button className="link" disabled={current === todayLocal} onClick={() => void go(todayLocal)}>
+        Today
+      </button>
+      <button className="link" disabled={!next} onClick={() => next && void go(next)} title={next ? `Next: ${next}` : "No later daily note"}>
+        ▶
+      </button>
+    </span>
   );
 }

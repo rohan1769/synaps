@@ -66,6 +66,10 @@ pub async fn open_vault(app: AppHandle, state: State<'_, AppState>, path: String
             other => CmdError::internal(other),
         })?;
         session.refresh().map_err(CmdError::internal)?;
+        let imported = crate::capture::import_spool(&mut session);
+        if imported > 0 {
+            tracing::info!("imported {imported} capture(s) made while no vault was open");
+        }
         let root = session.vault.root().to_path_buf();
         let info = vault_info(&session, &root)?;
         Ok((session, info, root))
@@ -380,4 +384,83 @@ pub fn read_image(state: State<'_, AppState>, path: String) -> Res<String> {
         let file = s.vault.read(&p).map_err(map_vault_err)?;
         Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(file.bytes)))
     })
+}
+
+// ---------- capture, inbox, daily ----------
+
+/// Save a quick capture to the Inbox (or to the local spool if no vault is open).
+#[tauri::command]
+#[specta::specta]
+pub fn capture(state: State<'_, AppState>, text: String, now: LocalTime, source: Option<String>) -> Res<CaptureResult> {
+    let now: synapse_index::LocalNow = now.into();
+    let has_vault = state.current.lock().expect("state lock").is_some();
+    if !has_vault {
+        crate::capture::spool(&text, &now, source.as_deref()).map_err(CmdError::internal)?;
+        return Ok(CaptureResult { path: None, spooled: true });
+    }
+    state.with_session(|s| {
+        let p = s.capture(&text, &now, source.as_deref()).map_err(map_op_err)?;
+        Ok(CaptureResult { path: Some(p.to_string()), spooled: false })
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn hide_capture(app: AppHandle) {
+    crate::capture::hide(&app);
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn inbox_items(state: State<'_, AppState>) -> Res<Vec<InboxEntry>> {
+    state.with_session(|s| {
+        Ok(s.inbox()
+            .map_err(map_op_err)?
+            .into_iter()
+            .map(|i| InboxEntry {
+                path: i.path,
+                captured: i.captured,
+                kind: i.kind,
+                source: i.source,
+                preview: i.preview,
+            })
+            .collect())
+    })
+}
+
+/// Turn an inbox item into a task in the daily note for `now`; returns the daily note path.
+#[tauri::command]
+#[specta::specta]
+pub fn inbox_to_task(state: State<'_, AppState>, path: String, now: LocalTime) -> Res<String> {
+    let p = vpath(&path)?;
+    state.with_session(|s| s.inbox_to_task(&p, &now.into()).map(|d| d.to_string()).map_err(map_op_err))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn inbox_merge(state: State<'_, AppState>, path: String, target: String, now: LocalTime) -> Res<()> {
+    let (p, t) = (vpath(&path)?, vpath(&target)?);
+    state.with_session(|s| s.inbox_merge(&p, &t, &now.into()).map_err(map_op_err))
+}
+
+/// File an inbox item into `folder` as a normal note; returns the new path.
+#[tauri::command]
+#[specta::specta]
+pub fn inbox_move(state: State<'_, AppState>, path: String, folder: String) -> Res<String> {
+    let p = vpath(&path)?;
+    state.with_session(|s| s.inbox_move(&p, &folder).map(|d| d.to_string()).map_err(map_op_err))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn inbox_archive(state: State<'_, AppState>, path: String, now: LocalTime) -> Res<String> {
+    let p = vpath(&path)?;
+    state.with_session(|s| s.archive_inbox_item(&p, &now.into()).map(|d| d.to_string()).map_err(map_op_err))
+}
+
+/// Open (creating from the template if needed) the daily note for `day`; returns its path.
+#[tauri::command]
+#[specta::specta]
+pub fn open_daily(state: State<'_, AppState>, day: LocalTime) -> Res<String> {
+    state.with_session(|s| s.ensure_daily(&day.into()).map(|(p, _)| p.to_string()).map_err(map_op_err))
 }

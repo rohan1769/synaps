@@ -167,3 +167,25 @@ kbd { font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); bo
 .cm-image-missing { color: var(--warn); font: 12px var(--font-ui); }
 .image-viewer { flex: 1; overflow: auto; display: grid; place-items: center; padding: 16px; background: var(--bg-elev); }
 .image-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 2px 12px rgb(0 0 0 / 0.15); }
+
+/* ---------- capture window ---------- */
+.capture { height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; }
+.capture-head { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.capture textarea { flex: 1; resize: none; font: 15px/1.5 var(--font-ui); color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }
+.capture textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+.capture-foot { font-size: 12px; min-height: 16px; }
+.ok { color: var(--ok); }
+
+/* ---------- inbox ---------- */
+.inbox { flex: 1; display: grid; grid-template-columns: minmax(240px, 340px) 1fr; min-height: 0; }
+.inbox-list { border-right: 1px solid var(--border); overflow: auto; padding: 8px 4px; }
+.inbox-list .result.sel { background: var(--bg-hover); border-radius: 4px; }
+.inbox-detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.inbox-preview { margin: 16px; padding: 12px; white-space: pre-wrap; font: 14px/1.55 var(--font-ui); background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); overflow: auto; max-height: 50vh; }
+.inbox-source { margin: 0 16px; font-size: 12px; overflow-wrap: anywhere; }
+.inbox-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
+.inbox-actions kbd { margin-right: 4px; }
+button.danger-outline { border-color: var(--bad); color: var(--bad); }
+.rail-count { display: inline-block; margin-left: 4px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); font-size: 10.5px; }
+.rail-sep { height: 1px; background: var(--border); margin: 4px 2px; }
+.daily-nav { display: flex; gap: 2px; margin-right: auto; margin-left: 12px; }

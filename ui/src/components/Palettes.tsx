@@ -3,6 +3,8 @@
 
 import { useMemo, useState } from "react";
 import { asApiError, commands, stem } from "../api";
+import { openToday } from "../actions";
+import { measureTyping, sampleNote, summarize } from "../diagnostics";
 import { useApp } from "../store";
 import { Modal, fuzzyScore } from "./Modal";
 
@@ -100,9 +102,11 @@ interface Command {
 }
 
 export function CommandPalette({ onClose, onQuickSwitcher }: { onClose: () => void; onQuickSwitcher: () => void }) {
-  const { openPath, setSidebar, closeVault, requestNoteAction } = useApp();
+  const { openPath, setSidebar, closeVault, requestNoteAction, setMainView, refreshFiles, openNote, flash, showDiagnostic } = useApp();
   const [q, setQ] = useState("");
   const all: Command[] = [
+    { id: "today", label: "Open today's daily note", hint: "Ctrl+T", enabled: true, run: () => void openToday() },
+    { id: "inbox", label: "Process inbox", hint: "Ctrl+I", enabled: true, run: () => setMainView("inbox") },
     { id: "switch", label: "Go to note…", hint: "Ctrl+O", enabled: true, run: onQuickSwitcher },
     { id: "search", label: "Search notes", hint: "Ctrl+Shift+F", enabled: true, run: () => setSidebar("search") },
     { id: "files", label: "Show files", hint: "Ctrl+Shift+E", enabled: true, run: () => setSidebar("files") },
@@ -110,6 +114,32 @@ export function CommandPalette({ onClose, onQuickSwitcher }: { onClose: () => vo
     { id: "history", label: "Show history of current note…", enabled: !!openPath, run: () => requestNoteAction("history") },
     { id: "delete", label: "Delete current note…", enabled: !!openPath, run: () => requestNoteAction("delete") },
     { id: "vault", label: "Switch vault…", enabled: true, run: closeVault },
+    {
+      id: "diag-note",
+      label: "Diagnostics: create 5,000-line test note",
+      enabled: true,
+      run: () =>
+        void (async () => {
+          const path = `_synapse-diagnostics-5k-${Date.now()}.md`;
+          try {
+            await commands.createNote(path, sampleNote());
+            await refreshFiles();
+            openNote(path);
+            flash("Test note created. Run “Diagnostics: measure typing latency”, then delete the note when done.");
+          } catch (e) {
+            flash(asApiError(e).message);
+          }
+        })(),
+    },
+    {
+      id: "diag-typing",
+      label: "Diagnostics: measure typing latency (next 150 keys)",
+      enabled: !!openPath,
+      run: () => {
+        flash("Measuring: type ~150 characters in the note…");
+        void measureTyping(150).then((xs) => showDiagnostic(`Typing latency (keydown → next frame): ${summarize(xs)}`));
+      },
+    },
   ];
   const results = all
     .filter((c) => c.enabled)
