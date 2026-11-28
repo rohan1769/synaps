@@ -54,7 +54,9 @@ pub struct ReindexReport {
     pub removed: usize,
     pub errors: Vec<(String, String)>,
     pub unresolved_links: usize,
-    /// Paths that were (re)indexed or removed in this pass.
+    /// Paths that changed on disk since the previous scan (added, modified, removed) plus any
+    /// (re)indexed in this pass. Includes files Synapse itself wrote and already indexed, so UIs
+    /// listening for changes (Inbox, file tree) always hear about new files.
     pub changed: Vec<VaultPath>,
 }
 
@@ -365,6 +367,10 @@ pub fn reindex(vault: &Vault, scanner: &mut Scanner, index: &mut Index) -> Resul
         }
     }
     report.unresolved_links = index.relink()?;
+    report.changed.extend(diff.added.iter().cloned());
+    report.changed.extend(diff.modified.iter().cloned());
+    report.changed.sort();
+    report.changed.dedup();
     Ok(report)
 }
 
@@ -487,6 +493,23 @@ mod tests {
         assert_eq!(reindex(&vault, &mut scanner, &mut idx).unwrap().unresolved_links, 3);
         std::fs::write(&eng, saved).unwrap();
         assert_eq!(reindex(&vault, &mut scanner, &mut idx).unwrap().unresolved_links, 1);
+    }
+
+    #[test]
+    fn files_already_indexed_by_synapse_are_still_reported_as_changed() {
+        // Synapse writes + indexes a capture itself; the next scan must still report it so the UI
+        // (Inbox, file tree) refreshes. Regression test for a delayed-Inbox bug.
+        let (_r, _d, vault) = temp_vault();
+        let mut idx = Index::open_in_memory().unwrap();
+        let mut scanner = Scanner::new(IgnoreRules::default());
+        reindex(&vault, &mut scanner, &mut idx).unwrap();
+        let p = VaultPath::new("Inbox/new capture.md").unwrap();
+        let h = vault.write_text(&p, "---\ntype: inbox\n---\nhello\n", Expect::Absent).unwrap();
+        idx.reindex_note(&p, "---\ntype: inbox\n---\nhello\n", h).unwrap();
+        let rep = reindex(&vault, &mut scanner, &mut idx).unwrap();
+        assert_eq!(rep.indexed, 0, "nothing to re-parse");
+        assert!(rep.changed.contains(&p), "but the new file is reported: {:?}", rep.changed);
+        assert!(reindex(&vault, &mut scanner, &mut idx).unwrap().changed.is_empty());
     }
 
     #[test]
