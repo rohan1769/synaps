@@ -1,0 +1,45 @@
+# CLAUDE.md — Project Synapse working guide
+
+Synapse is a local-first, Markdown-first, AI-native **personal Second Brain** desktop app (Tauri 2 + Rust core + React/TS UI, SQLite, local Qdrant sidecar, Google Drive sync). Read `docs/M0-summary.md` first.
+
+## Current state
+- **M0 approved 2026-11-28** (all ADRs accepted; ADR-003 conditional on the `drive.file` spike).
+- **Current milestone: M1.0 — setup & risk spikes** (see `docs/implementation/milestone-roadmap.md`). Spike results go in `docs/implementation/spikes/`.
+- No application code yet.
+
+## Non-negotiable architecture rules
+1. **Authored or confirmed → Markdown (synced). Derived → SQLite/Qdrant (device-local, rebuildable). Rejected → per-device feedback JSONL.** (ADR-002)
+2. Never put SQLite, Qdrant data, embeddings, caches, credentials or device state inside the vault.
+3. AI never writes to the vault without an explicit user approval; all AI writes go through the Suggestions queue.
+4. Never present AI inferences as confirmed facts; keep origin/verification/provenance on context items and edges.
+5. Sync never hard-deletes, never relies on timestamps, never silently overwrites; edit beats delete. (ADR-003)
+6. Qdrant binds to 127.0.0.1 only, with an API key, telemetry off. (ADR-004)
+7. Secrets only in the OS keyring, never in the WebView, vault or logs.
+8. Domain crates must not depend on Tauri. Lower crates never import higher ones (see system-architecture §2).
+9. No placeholder UI: don't render controls for unimplemented features.
+10. Learn from AGPL/GPL projects (Logseq, SiYuan, Joplin, etc.), but never copy their code. Check `docs/research/licensing-review.md` before adding a dependency or embedding model.
+11. Don't change an accepted ADR silently; propose a superseding ADR.
+
+## Documentation map
+- `docs/M0-summary.md`: executive summary and approval checklist
+- `docs/product/`: PRD, workflows, information architecture, UX wireframes
+- `docs/architecture/`: system, data model, sync, Qdrant, embeddings, AI, knowledge graph, personal context, ingestion, security
+- `docs/decisions/`: ADR-001…006
+- `docs/research/`: competitor analysis, feature inventory, licensing, technology evaluation, Drive sync research, semantic/AI research
+- `docs/implementation/`: roadmap, testing strategy, deployment/dev environment, recovery, known limitations
+
+## Environment notes (dev machine)
+- CachyOS, KDE Plasma 6 **Wayland**, **NVIDIA GTX 1050 Ti on the legacy 580 driver**. WebKitGTK may need `__NV_DISABLE_EXPLICIT_SYNC=1` / `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+- Repo lives at `~/dev/synapse` (btrfs). `/run/media/rohans/New Volume/synapse` is a symlink to it (old NTFS location). Use the NTFS volume only for watcher/cross-OS test vaults.
+- Installed: git, Node 24, Docker 29, sqlite3 3.54, Python 3.14, KWallet 6 (Secret Service). **Not yet installed:** Rust toolchain, webkit2gtk-4.1, pnpm (see `docs/implementation/deployment-guide.md`).
+
+## Commands
+_None yet. Will be added in M1.0 (`just dev`, `just test`, `just ci`)._
+
+## Conventions (planned)
+- Rust: stable toolchain, `cargo fmt`, `clippy -D warnings`, `cargo nextest`, `insta` snapshots, `proptest` for invariants, `thiserror` in libraries / `anyhow` at edges, `tracing` for logs (no note content or secrets).
+- TS: strict mode, Vitest, generated IPC bindings (no hand-written command types).
+- Commits: conventional style; docs updated in the same change as the behaviour.
+
+## Working process
+Explore → Research → Design → Validate → Implement → Test → Document. Before each major implementation: explain the problem, solution, dependencies, trade-offs and acceptance criteria. Explain concepts to the user as they become relevant; they are learning these technologies.
