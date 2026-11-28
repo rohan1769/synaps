@@ -18,6 +18,8 @@ Qdrant is an **index** here, never a store of record. Everything in it can be re
 | Network | `service.host: 127.0.0.1`; HTTP and gRPC on **random free ports** chosen at launch; `enable_cors: false`; no cluster/p2p |
 | Auth | Per-install 32-byte API key (keyring), passed by **env var** (`QDRANT__SERVICE__API_KEY`), never argv. A separate read-only key is reserved for future read-only surfaces. |
 | Telemetry | `telemetry_disabled: true` (the default is ON) |
+| Threads | `service.max_workers: 2`, `storage.performance.max_search_threads: 2`, `storage.optimizers.max_optimization_threads: 1` (measured: −29% idle, −62% peak memory; query p95 still ≤ 7 ms at 200k) |
+| Start policy | **Lazy**: only started once semantic features are enabled |
 | Storage | `<app-data>/qdrant/{storage,snapshots,tmp}`; **never** inside the vault |
 | Health | Poll `/readyz` with backoff before enabling semantic features; periodic `/livez` |
 | Shutdown | Unix: SIGTERM → 5 s → SIGKILL. Windows: Job Object hard kill (WAL-safe, replays on start) |
@@ -45,12 +47,12 @@ Payload indexes: `vault_id` (tenant), `doc_id`, `note_type`, `folder_ancestors`,
 
 ## 4. Memory profile (measured — see [spike](../implementation/spikes/qdrant-sidecar.md))
 
-**Use Qdrant's default collection settings.** Measured at 200k × 384-d chunks: ≈ 295 MB owned (anonymous) memory in steady state, of which ≈ 200 MB is a fixed baseline; query p95 ≤ 3.3 ms; recall@10 = 1.0 on clustered data; startup 253 ms with the full index.
+**Use Qdrant's default collection settings with capped server threads.** Measured at 200k × 384-d chunks: ≈ 236–253 MB owned (anonymous) memory in steady state (≈ 143 MB idle baseline), peak ≈ 310 MB during a first full index with paced upload, query p95 ≤ 7 ms, recall@10 = 1.0 on clustered data, startup 194 ms with the full index.
 
 - Vectors are already memory-mapped by default; the extra page cache is reclaimable by the OS and is not counted as owned memory.
 - The proposed "low-memory" profile (on-disk vectors + int8 quantization in RAM + on-disk HNSW) was **measured to be worse** (+~95 MB owned, no latency or recall gain) and is rejected.
-- Bulk upload causes a transient peak (~800 MB owned in the synthetic benchmark). The embedding pipeline's natural rate limit should keep the real peak far lower; re-measured in M5, with batch size/concurrency caps if needed.
-- **Lazy start:** Qdrant is only started once semantic features are enabled, so the ~200 MB baseline is not paid by users who don't use them.
+- **Upserts go in batches of ≤ 64, paced by embedding throughput (≤ 1000 points/s).** Unpaced bulk upload of 500-point batches peaked at ~800 MB owned; paced upload peaked at ~310 MB.
+- **Lazy start:** Qdrant is only started once semantic features are enabled, so the ~143 MB baseline is not paid by users who don't use them.
 - Quantization is reconsidered only for much larger dimensions (e.g. 1024–3072-d remote models), which are also truncated via Matryoshka where possible.
 
 ## 5. What Qdrant is *not* used for (MVP)

@@ -141,7 +141,7 @@ Priority: **P0** = required for that milestone's acceptance, **P1** = should, **
 | Hybrid search | < 400 ms p95 at 200k chunks (local embedding of the query included) |
 | Incremental index | Note saved → keyword-searchable < 1 s, semantic < 5 s (local model) |
 | Full rebuild | 10k notes < 15 min with a local embedding model on CPU |
-| Memory | Qdrant ≤ 400 MB owned (anonymous) memory at 200k chunks, steady state (measured ≈ 295 MB); app process ≤ 300 MB owned; Qdrant not started unless semantic features are enabled. Reclaimable page cache is excluded. |
+| Memory | Qdrant ≤ 400 MB owned (anonymous) memory at 200k chunks, steady state (measured ≈ 250 MB steady, ≈ 310 MB peak during first index); app process ≤ 300 MB owned; Qdrant not started unless semantic features are enabled. Reclaimable page cache is excluded. |
 | Durability | Zero data loss across crash/kill at any point (atomic writes, journaling); verified by fault-injection tests |
 | Security | No secrets in vault/logs; Qdrant not reachable from LAN (tested) |
 | Accessibility | Keyboard-complete; WCAG AA contrast in both themes; screen-reader labels on controls |

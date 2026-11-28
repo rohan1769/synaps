@@ -64,7 +64,25 @@ Can Qdrant run as a private, per-device sidecar within the desktop budgets in th
 4. **Recall is not a concern at the Qdrant layer** (synthetic clusters are easier than real data; real recall is measured in the M5 retrieval eval).
 5. **Lazy start:** because of the ~200 MB baseline, Synapse starts Qdrant only when semantic features are enabled (AI/semantic is off by default), so users who don't use it pay nothing.
 
+## Run 4: `tuned` profile (2026-11-28) — adopted
+
+Default collection settings; server capped at `service.max_workers: 2` and `storage.performance.max_search_threads: 2` (optimizer already at 1 thread); upload paced like the real pipeline (batches of 64, ≤ 1000 points/s); owned-memory peak sampled every 100 ms.
+
+| 200k × 384-d | default (run 3) | **tuned** |
+|---|---|---|
+| Idle owned memory | 202 MB | **143 MB** |
+| Peak owned memory during first full index | 807 MB | **310 MB** |
+| Steady state after restart (owned) | 291–295 MB | **236–253 MB** |
+| Startup empty / with index | 87 / 253 ms | 38 / 194 ms |
+| Query p95 vault / project / type+folder | 3.3 / 2.4 / 1.8 ms | 6.4 / 6.6 / 3.6 ms |
+| recall@10 | 1.000 | 1.000 |
+| Disk | 434 MB | 430 MB |
+
+Trade-off: ~2–3× query latency (still ≈ 7× under the 50 ms budget) for −29% idle, −62% peak and −15–20% steady-state memory. The peak reduction combines pacing/batching and thread caps; both ship, so they were not separated.
+
 ## Decision
-- ADR-004 **confirmed**. Qdrant v1.20.x sidecar with **default collection settings**, loopback + API key + telemetry off, lazy start.
-- PRD memory NFR restated in owned (anonymous) memory: Qdrant ≤ 400 MB anon at 200k chunks in steady state (measured ≈ 295 MB); app budget tracked separately.
-- Follow-ups for M5: re-measure peak with the real embedding pipeline; measure on a low-end laptop and on Windows.
+- ADR-004 **confirmed**. Qdrant v1.20.x sidecar, default collection settings, loopback + API key + telemetry off, **lazy start**.
+- **Shipped server config:** `service.max_workers: 2`, `storage.performance.max_search_threads: 2`, `storage.optimizers.max_optimization_threads: 1` (configurable in advanced settings).
+- **Indexing pipeline:** upserts in batches of ≤ 64, paced by embedding throughput (≤ 1000 points/s cap).
+- PRD memory NFR (≤ 400 MB owned at 200k chunks) is met with margin: ≈ 250 MB steady, ≈ 310 MB peak.
+- Follow-ups for M5: confirm with the real embedding pipeline; measure on a low-end laptop and on Windows.
