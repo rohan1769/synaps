@@ -84,6 +84,9 @@ Scope: guided daily/weekly/monthly/quarterly reviews; project retrospectives and
 
 ---
 
+## Deferred by user decision
+- **Screenshot capture from the capture window** (XDG Screenshot portal on Wayland via `ashpd`; Windows/macOS later). Requested 2026-11-28, deferred: "we will do screenshot later". Attaching/pasting/dropping images works today.
+
 ## Post-M7 candidates
 Mobile capture app (Tauri mobile / native; vector store via `VectorStore` trait), browser clipper extension, Ollama/local chat, audio transcription (whisper), E2EE sync option, additional sync providers, extension API, RDF/JSON-LD export.
 
