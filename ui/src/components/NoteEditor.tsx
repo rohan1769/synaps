@@ -14,7 +14,7 @@ import { Annotation, EditorState } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, keymap } from "@codemirror/view";
 import { asApiError, commands, events, stem } from "../api";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { attachmentFolder, clearImageCache, imagePreviews, insertEmbeds, pasteAttachments } from "../editor/attachments";
+import { attachmentFolder, clearImageCache, imagePreviews, insertEmbeds, pasteAttachments, pasteImageFromClipboard } from "../editor/attachments";
 import { livePreview } from "../editor/livePreview";
 import { followLinkOnClick, wikilinkCompletion } from "../editor/wikilinks";
 import { useApp } from "../store";
@@ -44,8 +44,15 @@ export function NoteEditor({ path }: { path: string }) {
   // actions requested from the command palette / shortcuts
   useEffect(() => {
     if (!noteAction) return;
-    setDialog(noteAction);
     useApp.getState().requestNoteAction(null);
+    if (noteAction === "paste-image") {
+      void pasteImageFromClipboard((m) => flash(m)).then((link) => {
+        if (link && view.current) insertEmbeds(view.current, [link]);
+      });
+      return;
+    }
+    setDialog(noteAction);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noteAction]);
 
   /** Save pending edits now. Returns false if the note is in conflict (nothing should move). */

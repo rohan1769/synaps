@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { asApiError, commands } from "../api";
-import { saveFiles } from "../editor/attachments";
+import { claimPaste, pasteImageFromClipboard } from "../editor/attachments";
 import { localNow } from "../time";
 
 function kindOf(text: string): string {
@@ -40,25 +40,61 @@ export function CaptureWindow() {
   }, []);
 
   async function onPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
-    const files = [...e.clipboardData.files];
-    if (!files.length) return; // ordinary text paste
+    const errors: string[] = [];
+    const complete = claimPaste(e.clipboardData, (m) => errors.push(m));
+    if (!complete) return; // ordinary text paste
     e.preventDefault();
-    const el = e.currentTarget;
-    const at = el.selectionStart ?? text.length;
+    const localFiles = [...e.clipboardData.files];
+    const at = e.currentTarget.selectionStart ?? text.length;
     setBusy(true);
     setStatus("Saving image…");
-    const errors: string[] = [];
-    const links = await saveFiles(files, (m) => errors.push(m));
+    const { links, text: fallbackText } = await complete();
     setBusy(false);
     if (links.length) {
       const insert = (at > 0 && !text.slice(0, at).endsWith("\n") ? "\n" : "") + links.map((l) => `![[${l}]]`).join("\n") + "\n";
       setText(text.slice(0, at) + insert + text.slice(at));
-      setThumbs((t) => [
-        ...t,
-        ...links.map((link, i) => ({ link, url: files[i] && files[i].type.startsWith("image/") ? URL.createObjectURL(files[i]) : "" })),
-      ]);
+      const thumbsNew = await Promise.all(
+        links.map(async (link, i) => {
+          const f = localFiles[i];
+          if (f && f.type.startsWith("image/")) return { link, url: URL.createObjectURL(f) };
+          // natively-read clipboard image: load the saved file for the thumbnail
+          try {
+            const path = await commands.resolveLink("Inbox/_capture.md", link);
+            return { link, url: path ? await commands.readImage(path) : "" };
+          } catch {
+            return { link, url: "" };
+          }
+        }),
+      );
+      setThumbs((t) => [...t, ...thumbsNew]);
+    } else if (fallbackText) {
+      setText(text.slice(0, at) + fallbackText + text.slice(at));
     }
     setStatus(errors.length ? `Not saved: ${errors.join("; ")}` : links.length ? "Image attached. Add a note or press Enter" : null);
+    area.current?.focus();
+  }
+
+  async function pasteButton() {
+    setBusy(true);
+    let err: string | null = null;
+    const link = await pasteImageFromClipboard((m) => (err = m));
+    setBusy(false);
+    if (link) {
+      const sep = text && !text.endsWith("\n") ? "\n" : "";
+      setText(`${text}${sep}![[${link}]]\n`);
+      try {
+        const path = await commands.resolveLink("Inbox/_capture.md", link);
+        if (path) {
+          const url = await commands.readImage(path);
+          setThumbs((t) => [...t, { link, url }]);
+        }
+      } catch {
+        /* thumbnail is optional */
+      }
+      setStatus("Image attached. Add a note or press Enter");
+    } else {
+      setStatus(`Not saved: ${err ?? "no image"}`);
+    }
     area.current?.focus();
   }
 
@@ -69,7 +105,7 @@ export function CaptureWindow() {
       const r = await commands.capture(text, localNow(), null);
       setStatus(r.spooled ? "Saved locally. It will go to the Inbox when a vault is opened ✓" : "Captured to Inbox ✓");
       setText("");
-      thumbs.forEach((t) => t.url && URL.revokeObjectURL(t.url));
+      thumbs.forEach((t) => t.url.startsWith("blob:") && URL.revokeObjectURL(t.url));
       setThumbs([]);
       window.setTimeout(() => void commands.hideCapture(), r.spooled ? 1400 : 500);
     } catch (e) {
@@ -87,6 +123,9 @@ export function CaptureWindow() {
         <strong>Capture</strong>
         <span className="badge">{kindOf(text)}</span>
         <span className="muted">→ Inbox</span>
+        <button className="small capture-paste" disabled={busy} onClick={() => void pasteButton()} title="Paste a screenshot or image from the clipboard">
+          Paste image
+        </button>
       </div>
       <textarea
         ref={area}

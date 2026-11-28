@@ -111,6 +111,7 @@ export function CommandPalette({ onClose, onQuickSwitcher }: { onClose: () => vo
     { id: "search", label: "Search notes", hint: "Ctrl+Shift+F", enabled: true, run: () => setSidebar("search") },
     { id: "files", label: "Show files", hint: "Ctrl+Shift+E", enabled: true, run: () => setSidebar("files") },
     { id: "rename", label: "Rename or move current note…", hint: "F2", enabled: !!openPath, run: () => requestNoteAction("rename") },
+    { id: "paste-image", label: "Paste image from clipboard into note", hint: "Ctrl+Shift+V", enabled: !!openPath, run: () => requestNoteAction("paste-image") },
     { id: "history", label: "Show history of current note…", enabled: !!openPath, run: () => requestNoteAction("history") },
     { id: "delete", label: "Delete current note…", enabled: !!openPath, run: () => requestNoteAction("delete") },
     { id: "vault", label: "Switch vault…", enabled: true, run: closeVault },

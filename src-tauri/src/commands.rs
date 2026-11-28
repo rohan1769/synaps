@@ -464,3 +464,40 @@ pub fn inbox_archive(state: State<'_, AppState>, path: String, now: LocalTime) -
 pub fn open_daily(state: State<'_, AppState>, day: LocalTime) -> Res<String> {
     state.with_session(|s| s.ensure_daily(&day.into()).map(|(p, _)| p.to_string()).map_err(map_op_err))
 }
+
+/// Read an image straight from the OS clipboard (fallback for WebKitGTK, which often doesn't
+/// expose pasted screenshots to the page) and save it as an attachment. `null` if the clipboard
+/// holds no image.
+#[tauri::command]
+#[specta::specta]
+pub async fn paste_clipboard_image(
+    state: State<'_, AppState>,
+    folder: String,
+    file_name: String,
+) -> Res<Option<AttachmentSaved>> {
+    let folder = vpath(&folder)?;
+    let session = {
+        let guard = state.current.lock().expect("state lock");
+        guard.as_ref().map(|o| o.session.clone()).ok_or_else(|| CmdError::new("no_vault", "No vault is open"))?
+    };
+    tauri::async_runtime::spawn_blocking(move || -> Res<Option<AttachmentSaved>> {
+        let image = match arboard::Clipboard::new().and_then(|mut c| c.get_image()) {
+            Ok(img) => img,
+            Err(arboard::Error::ContentNotAvailable) => return Ok(None),
+            Err(e) => return Err(CmdError::internal(format!("clipboard: {e}"))),
+        };
+        let mut png_bytes = Vec::new();
+        {
+            let mut enc = png::Encoder::new(&mut png_bytes, image.width as u32, image.height as u32);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            let mut writer = enc.write_header().map_err(CmdError::internal)?;
+            writer.write_image_data(&image.bytes).map_err(CmdError::internal)?;
+        }
+        let mut s = session.lock().expect("session lock");
+        let (path, link) = s.add_attachment(&folder, &file_name, &png_bytes).map_err(map_op_err)?;
+        Ok(Some(AttachmentSaved { path: path.to_string(), link }))
+    })
+    .await
+    .map_err(CmdError::internal)?
+}

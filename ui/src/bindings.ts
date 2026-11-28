@@ -58,6 +58,12 @@ export const commands = {
 	inboxArchive: (path: string, now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<string>("inbox_archive", { path, now }, options),
 	/**  Open (creating from the template if needed) the daily note for `day`; returns its path. */
 	openDaily: (day: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<string>("open_daily", { day }, options),
+	/**
+	 *  Read an image straight from the OS clipboard (fallback for WebKitGTK, which often doesn't
+	 *  expose pasted screenshots to the page) and save it as an attachment. `null` if the clipboard
+	 *  holds no image.
+	 */
+	pasteClipboardImage: (folder: string, fileName: string, options?: InvokeOptions) => __TAURI_INVOKE<AttachmentSaved | null>("paste_clipboard_image", { folder, fileName }, options),
 };
 
 /** Events */

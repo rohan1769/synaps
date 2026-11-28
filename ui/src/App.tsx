@@ -88,6 +88,11 @@ function Workspace() {
         requestNoteAction("rename");
         return;
       }
+      if (mod && e.shiftKey && e.key.toLowerCase() === "v" && useApp.getState().openPath) {
+        e.preventDefault();
+        requestNoteAction("paste-image");
+        return;
+      }
       if (!mod || !e.shiftKey) return;
       if (e.key.toLowerCase() === "f") {
         e.preventDefault();

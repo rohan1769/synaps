@@ -40,6 +40,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::inbox_move,
             commands::inbox_archive,
             commands::open_daily,
+            commands::paste_clipboard_image,
         ])
         .events(collect_events![dto::VaultChanged])
 }

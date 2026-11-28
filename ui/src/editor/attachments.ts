@@ -57,15 +57,56 @@ export async function saveFiles(files: File[], onError: (msg: string) => void): 
   return links;
 }
 
-/** Paste handler: clipboard files (e.g. screenshots) become attachments; text pastes are untouched. */
+/** Files carried by a paste event: `files`, or `items` of kind "file" (WebKitGTK uses either). */
+function pastedFiles(dt: DataTransfer): File[] {
+  const files = [...dt.files];
+  if (files.length) return files;
+  return [...dt.items].filter((i) => i.kind === "file").map((i) => i.getAsFile()).filter((f): f is File => !!f);
+}
+
+/**
+ * Decide synchronously how to handle a paste (the browser needs to know right away whether we take
+ * over). `null` = ordinary text paste, leave it alone. Otherwise returns a function that completes
+ * the paste asynchronously and yields embed links (or plain text to insert if no image was found).
+ */
+export function claimPaste(
+  dt: DataTransfer | null,
+  onError: (msg: string) => void,
+): (() => Promise<{ links: string[]; text: string }>) | null {
+  if (!dt) return null;
+  const files = pastedFiles(dt);
+  const text = dt.getData("text/plain");
+  const types = [...dt.types];
+  if (files.length) return async () => ({ links: await saveFiles(files, onError), text: "" });
+  const looksLikeImage = types.some((t) => t.startsWith("image/"));
+  if (text && !looksLikeImage) return null; // normal text paste
+  // WebKitGTK often exposes no data for pasted screenshots: read the OS clipboard natively.
+  return async () => {
+    try {
+      const saved = await commands.pasteClipboardImage(attachmentFolder(), `Pasted image ${stamp()}.png`);
+      if (saved) return { links: [saved.link], text: "" };
+    } catch (e) {
+      const err = asApiError(e);
+      onError(err.kind === "no_vault" ? "Images can only be captured while a vault is open" : `Clipboard: ${err.message}`);
+      return { links: [], text };
+    }
+    if (!text) onError(`The clipboard has no image or text (types: ${types.join(", ") || "none"})`);
+    return { links: [], text };
+  };
+}
+
+/** Paste handler: clipboard images/files (e.g. screenshots) become attachments; text pastes are untouched. */
 export function pasteAttachments(onError: (msg: string) => void) {
   return EditorView.domEventHandlers({
     paste(event, view) {
-      const files = [...(event.clipboardData?.files ?? [])];
-      if (!files.length) return false;
+      const complete = claimPaste(event.clipboardData, onError);
+      if (!complete) return false;
       event.preventDefault();
       const pos = view.state.selection.main.head;
-      void saveFiles(files, onError).then((links) => insertEmbeds(view, links, pos));
+      void complete().then(({ links, text }) => {
+        if (links.length) insertEmbeds(view, links, pos);
+        else if (text) view.dispatch({ changes: { from: pos, insert: text }, selection: { anchor: pos + text.length } });
+      });
       return true;
     },
   });
@@ -157,4 +198,17 @@ export function imagePreviews(notePath: string) {
     update: (deco, tr) => (tr.docChanged ? buildImages(tr.state, notePath) : deco),
     provide: (f) => EditorView.decorations.from(f),
   });
+}
+
+/** Explicitly paste an image from the OS clipboard (button / command; no paste event needed). */
+export async function pasteImageFromClipboard(onError: (msg: string) => void): Promise<string | null> {
+  try {
+    const saved = await commands.pasteClipboardImage(attachmentFolder(), `Pasted image ${stamp()}.png`);
+    if (!saved) onError("The clipboard has no image. Copy a screenshot first (e.g. Spectacle → Copy)");
+    return saved?.link ?? null;
+  } catch (e) {
+    const err = asApiError(e);
+    onError(err.kind === "no_vault" ? "Images can only be captured while a vault is open" : `Clipboard: ${err.message}`);
+    return null;
+  }
 }
