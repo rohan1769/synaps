@@ -286,7 +286,7 @@ mod tests {
         assert_eq!(link_c, "Other/Screen shot.png");
         assert!(matches!(s.add_attachment(&folder, "noext", b"x"), Err(OpError::Invalid(_))));
         assert!(matches!(s.add_attachment(&folder, "a.md", b"x"), Err(OpError::Invalid(_))));
-        assert!(matches!(s.add_attachment(&folder, "bad:name?.png", b"x"), Ok(_)));
+        assert!(s.add_attachment(&folder, "bad:name?.png", b"x").is_ok());
     }
 
     #[test]
