@@ -28,6 +28,18 @@ export const commands = {
 	backlinks: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<BacklinkItem_Serialize[]>("backlinks", { path }, options),
 	/**  Resolve a `[[link]]` written in `from` to a vault path (same rules as the index), or `null`. */
 	resolveLink: (from: string, target: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("resolve_link", { from, target }, options),
+	/**  Compute (but don't apply) a rename/move, including every link that will be updated. */
+	planRename: (from: string, to: string, options?: InvokeOptions) => __TAURI_INVOKE<RenamePreview>("plan_rename", { from, to }, options),
+	/**  Apply the rename most recently previewed with `plan_rename` (must match `from`/`to`). */
+	applyRename: (from: string, to: string, options?: InvokeOptions) => __TAURI_INVOKE<RenameResult>("apply_rename", { from, to }, options),
+	/**  Move a file to the system trash (a copy is kept in local history first). */
+	deleteFile: (path: string, expectedHash: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_file", { path, expectedHash }, options),
+	/**  Earlier versions of a file kept in local history, newest first. */
+	fileHistory: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<HistoryItem[]>("file_history", { path }, options),
+	/**  Text of one history version (for preview). */
+	historyVersion: (hash: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("history_version", { hash }, options),
+	/**  Restore a history version over the current file (the current version goes to history first). */
+	restoreVersion: (path: string, hash: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("restore_version", { path, hash }, options),
 };
 
 /** Events */
@@ -91,6 +103,15 @@ export type FileItem_Serialize = {
 	title: string,
 };
 
+export type HistoryItem = {
+	hash: string,
+	/**  Unix milliseconds. */
+	at: number | null,
+	/**  `overwrite` | `delete` | `sync` | `conflict` */
+	reason: string,
+	size: number | null,
+};
+
 export type NoteContent = {
 	path: string,
 	text: string,
@@ -103,6 +124,29 @@ export type RecentVault = {
 	root: string,
 	/**  Unix milliseconds. */
 	opened_at: number | null,
+};
+
+export type RenameEdit = {
+	path: string,
+	links: number,
+};
+
+export type RenameFailure = {
+	path: string,
+	reason: string,
+};
+
+/**  What a rename will change. Nothing is written until `apply_rename`. */
+export type RenamePreview = {
+	from: string,
+	to: string,
+	edits: RenameEdit[],
+	total_links: number,
+};
+
+export type RenameResult = {
+	updated: string[],
+	failed: RenameFailure[],
 };
 
 export type SearchResult = {

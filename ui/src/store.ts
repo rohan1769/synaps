@@ -6,6 +6,7 @@ import { asApiError, commands, type FileItem, type RecentVault, type VaultInfo }
 
 export type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 export type SidebarView = "files" | "search";
+export type NoteAction = "rename" | "delete" | "history";
 
 interface AppStore {
   vault: VaultInfo | null;
@@ -16,6 +17,7 @@ interface AppStore {
   saveState: SaveState;
   message: string | null;
   expanded: Set<string>;
+  noteAction: NoteAction | null;
 
   loadRecent(): Promise<void>;
   openVault(root: string, init: boolean): Promise<{ notAVault: boolean }>;
@@ -27,6 +29,7 @@ interface AppStore {
   flash(msg: string | null): void;
   toggleFolder(path: string): void;
   revealPath(path: string): void;
+  requestNoteAction(a: NoteAction | null): void;
 }
 
 export const useApp = create<AppStore>((set, get) => ({
@@ -38,6 +41,7 @@ export const useApp = create<AppStore>((set, get) => ({
   saveState: "saved",
   message: null,
   expanded: new Set(),
+  noteAction: null,
 
   async loadRecent() {
     set({ recent: await commands.recentVaults() });
@@ -93,6 +97,10 @@ export const useApp = create<AppStore>((set, get) => ({
     if (expanded.has(path)) expanded.delete(path);
     else expanded.add(path);
     set({ expanded });
+  },
+
+  requestNoteAction(noteAction) {
+    set({ noteAction });
   },
 
   revealPath(path) {

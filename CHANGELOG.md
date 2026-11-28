@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 ### Added
+- M1.2b: rename/move with link updates (preview → confirm → compare-and-swap writes; wikilinks, embeds, frontmatter links, relative Markdown links; code untouched; unique-name rule), delete to trash with backlink warning, file history with preview + restore, quick switcher (Ctrl+O, Enter creates), command palette (Ctrl+P), F2 rename.
+### Fixed
+- Relative Markdown links with `../` never resolved (index, backlinks); now resolved against the linking note's folder and clamped to the vault.
 - M1.1: `synapse-index`: derived SQLite index (documents, aliases, headings, links with resolution, tags, tasks, block IDs, inline fields, FTS5 notes), idempotent `reindex`, rebuild-equivalence test, safe FTS query builder, BM25 search with weighted title/headings; CLI `index`/`search`/`tasks`/`unresolved`.
 - M1.1: `synapse-vault`: atomic compare-and-swap writes (temp + fsync + rename), content-addressed local history with restore, trash-based deletes, case-collision-safe renames, symlink-escape protection, reconciliation scanner (racy-mtime aware), debounced watcher.
 - M1.1: `synapse-core` (ULID/UUIDv5 IDs, confined `VaultPath`, BLAKE3 `ContentHash`), `synapse-markdown` (lossless frontmatter with surgical key edits, Obsidian-compatible note parser: wikilinks/embeds/property links, tags, Tasks-plugin tasks, headings, block IDs, inline fields; link resolver), `synapse-cli` (`parse`, `scan`, `backlinks`), Obsidian-compat fixture vault.

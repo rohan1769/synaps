@@ -54,12 +54,15 @@ impl LinkResolver {
         if lower.contains('/') {
             let with_md =
                 if lower.ends_with(".md") || has_extension(&lower) { lower.clone() } else { format!("{lower}.md") };
-            // relative to the linking note's folder first (markdown-style links), then suffix match
-            if let Some(dir) = from.parent()
-                && let Ok(rel) = dir.join(&with_md)
-                && let Some(hit) = self.all.iter().find(|p| p.as_str().to_lowercase() == rel.as_str().to_lowercase())
+            // relative to the linking note's folder first (markdown-style links, incl. `../`),
+            // then suffix match
+            if let Some(rel) = join_relative(from, &with_md)
+                && let Some(hit) = self.all.iter().find(|p| p.as_str().to_lowercase() == rel)
             {
                 return Some(hit.clone());
+            }
+            if with_md.starts_with("../") {
+                return None; // an explicit relative path that doesn't exist must not suffix-match
             }
             let candidates: Vec<&VaultPath> = self
                 .all
@@ -76,6 +79,35 @@ impl LinkResolver {
             return pick(c.iter().collect(), from);
         }
         self.by_alias.get(&lower).and_then(|c| pick(c.iter().collect(), from))
+    }
+}
+
+/// Resolve `target` (lower-case, `/`-separated, may contain `.`/`..`) against the folder of
+/// `from`. `..` above the vault root yields `None` (links can never escape the vault).
+fn join_relative(from: &VaultPath, target: &str) -> Option<String> {
+    let mut parts: Vec<String> =
+        from.parent().map(|p| p.as_str().to_lowercase().split('/').map(str::to_owned).collect()).unwrap_or_default();
+    for seg in target.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            s => parts.push(s.to_owned()),
+        }
+    }
+    Some(parts.join("/"))
+}
+
+/// Number of files a bare name (file stem for notes, file name otherwise) matches.
+impl LinkResolver {
+    pub fn name_matches(&self, name: &str) -> usize {
+        self.by_name.get(&name.to_lowercase()).map_or(0, |v| {
+            let mut v: Vec<&VaultPath> = v.iter().collect();
+            v.sort();
+            v.dedup();
+            v.len()
+        })
     }
 }
 
@@ -145,6 +177,24 @@ mod tests {
         assert_eq!(r.resolve("Ideas", &p("Resources/x.md")), Some(p("Resources/Ideas.md")));
         // from the root: equal proximity → shallower/alphabetical wins, same answer every time
         assert_eq!(r.resolve("Ideas", &p("root.md")), Some(p("Resources/Ideas.md")));
+    }
+
+    #[test]
+    fn relative_parent_links_resolve_and_cannot_escape() {
+        let r = resolver();
+        let from = p("Projects/Synapse/notes.md");
+        assert_eq!(r.resolve("../../Resources/Ideas.md", &from), Some(p("Resources/Ideas.md")));
+        assert_eq!(r.resolve("./Ideas.md", &from), Some(p("Projects/Synapse/Ideas.md")));
+        assert_eq!(r.resolve("../../../Ideas.md", &from), None);
+        assert_eq!(r.resolve("../Missing.md", &from), None);
+    }
+
+    #[test]
+    fn name_match_counts() {
+        let r = resolver();
+        assert_eq!(r.name_matches("Ideas"), 2);
+        assert_eq!(r.name_matches("synapse"), 1);
+        assert_eq!(r.name_matches("nope"), 0);
     }
 
     #[test]

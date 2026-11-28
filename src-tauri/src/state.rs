@@ -31,6 +31,8 @@ impl Drop for OpenVault {
 #[derive(Default)]
 pub struct AppState {
     pub current: Mutex<Option<OpenVault>>,
+    /// The rename plan last shown to the user; `apply_rename` only executes this exact plan.
+    pub pending_rename: Mutex<Option<synapse_index::RenamePlan>>,
 }
 
 impl AppState {

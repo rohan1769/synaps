@@ -74,6 +74,43 @@ pub struct BacklinkItem {
     pub property: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct RenameEdit {
+    pub path: String,
+    pub links: u32,
+}
+
+/// What a rename will change. Nothing is written until `apply_rename`.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct RenamePreview {
+    pub from: String,
+    pub to: String,
+    pub edits: Vec<RenameEdit>,
+    pub total_links: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct RenameFailure {
+    pub path: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct RenameResult {
+    pub updated: Vec<String>,
+    pub failed: Vec<RenameFailure>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct HistoryItem {
+    pub hash: String,
+    /// Unix milliseconds.
+    pub at: f64,
+    /// `overwrite` | `delete` | `sync` | `conflict`
+    pub reason: String,
+    pub size: f64,
+}
+
 /// Emitted when files changed on disk (other apps, sync, or Synapse's own background refresh).
 #[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct VaultChanged {

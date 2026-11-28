@@ -148,6 +148,13 @@ impl Index {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Aliases declared by a note.
+    pub fn aliases(&self, path: &VaultPath) -> Result<Vec<String>> {
+        let mut st = self.conn().prepare("SELECT alias FROM aliases WHERE path = ?1")?;
+        let rows = st.query_map([path.as_str()], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Counts per document kind and note type.
     pub fn stats(&self) -> Result<Vec<(String, i64)>> {
         let mut st = self

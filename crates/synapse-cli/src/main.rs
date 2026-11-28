@@ -265,7 +265,10 @@ fn backlinks(v: &ScannedVault, note: &str) -> Result<()> {
 fn open_session(root: &Path, init: bool) -> Result<VaultSession> {
     VaultSession::open(root, init).map_err(|e| match e {
         OpenError::NotAVault(p) => {
-            anyhow::anyhow!("{} is not a Synapse vault yet. Re-run with --init to create .synapse/vault.json", p.display())
+            anyhow::anyhow!(
+                "{} is not a Synapse vault yet. Re-run with --init to create .synapse/vault.json",
+                p.display()
+            )
         }
         other => other.into(),
     })
@@ -294,7 +297,10 @@ fn index_cmd(root: &Path, init: bool, rebuild: bool) -> Result<()> {
     for (p, e) in &rep.errors {
         println!("  ⚠ {p}: {e}");
     }
-    println!("Contents: {}", session.index.stats()?.iter().map(|(k, n)| format!("{k}={n}")).collect::<Vec<_>>().join(" "));
+    println!(
+        "Contents: {}",
+        session.index.stats()?.iter().map(|(k, n)| format!("{k}={n}")).collect::<Vec<_>>().join(" ")
+    );
     println!("Index: {}", session.data_dir().join("synapse.db").display());
     Ok(())
 }

@@ -16,6 +16,7 @@ import { asApiError, commands, events, stem } from "../api";
 import { livePreview } from "../editor/livePreview";
 import { followLinkOnClick, wikilinkCompletion } from "../editor/wikilinks";
 import { useApp } from "../store";
+import { DeleteDialog, HistoryDialog, RenameDialog } from "./NoteDialogs";
 
 const AUTOSAVE_MS = 800;
 /** Marks transactions that load content from disk, so they don't count as user edits. */
@@ -34,6 +35,23 @@ export function NoteEditor({ path }: { path: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const conflictRef = useRef<Conflict | null>(null);
   conflictRef.current = conflict;
+  const [dialog, setDialog] = useState<"rename" | "delete" | "history" | null>(null);
+  const noteAction = useApp((s) => s.noteAction);
+
+  // actions requested from the command palette / shortcuts
+  useEffect(() => {
+    if (!noteAction) return;
+    setDialog(noteAction);
+    useApp.getState().requestNoteAction(null);
+  }, [noteAction]);
+
+  /** Save pending edits now. Returns false if the note is in conflict (nothing should move). */
+  async function flush(): Promise<boolean> {
+    window.clearTimeout(timer.current);
+    await save();
+    const v = view.current;
+    return !conflictRef.current && !!v && v.state.doc.toString() === savedText.current;
+  }
 
   const { setSaveState, openNote, flash, refreshFiles } = useApp.getState();
 
@@ -244,7 +262,23 @@ export function NoteEditor({ path }: { path: string }) {
     <div className="note">
       <div className="note-header">
         <span className="note-path">{path}</span>
+        <span className="note-actions">
+          <button className="link" onClick={() => setDialog("rename")} title="Rename or move (F2)">
+            Rename
+          </button>
+          <button className="link" onClick={() => setDialog("history")} title="Earlier versions">
+            History
+          </button>
+          <button className="link" onClick={() => setDialog("delete")} title="Move to trash">
+            Delete
+          </button>
+        </span>
       </div>
+      {dialog === "rename" && <RenameDialog path={path} beforeChange={flush} onClose={() => setDialog(null)} />}
+      {dialog === "delete" && <DeleteDialog path={path} hash={hash.current} onClose={() => setDialog(null)} />}
+      {dialog === "history" && (
+        <HistoryDialog path={path} beforeChange={flush} onRestored={() => void reloadFromDisk()} onClose={() => setDialog(null)} />
+      )}
       {conflict && (
         <div className="banner conflict" role="alert">
           <strong>

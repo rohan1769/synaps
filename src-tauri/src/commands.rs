@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use synapse_core::{ContentHash, VaultPath};
-use synapse_index::{OpenError, VaultSession};
+use synapse_index::{OpError, OpenError, VaultSession};
 use synapse_vault::{Expect, VaultError};
 use tauri::{AppHandle, State};
 
@@ -58,7 +58,10 @@ pub async fn open_vault(app: AppHandle, state: State<'_, AppState>, path: String
         let mut session = VaultSession::open(&root, init).map_err(|e| match e {
             OpenError::NotAVault(p) => CmdError::new(
                 "not_a_vault",
-                format!("{} is not a Synapse vault yet. Synapse will add one small file: .synapse/vault.json", p.display()),
+                format!(
+                    "{} is not a Synapse vault yet. Synapse will add one small file: .synapse/vault.json",
+                    p.display()
+                ),
             ),
             other => CmdError::internal(other),
         })?;
@@ -183,5 +186,112 @@ pub fn resolve_link(state: State<'_, AppState>, from: String, target: String) ->
     state.with_session(|s| {
         let resolver = s.index.link_resolver().map_err(CmdError::internal)?;
         Ok(resolver.resolve(&target, &from).map(|p| p.to_string()))
+    })
+}
+
+fn map_op_err(e: OpError) -> CmdError {
+    match e {
+        OpError::NotFound(p) => CmdError::new("not_found", format!("{p} does not exist")),
+        OpError::Exists(p) => CmdError::new("exists", format!("{p} already exists")),
+        OpError::Invalid(m) => CmdError::new("invalid_path", m),
+        OpError::Vault(v) => map_vault_err(v),
+        OpError::Index(i) => CmdError::internal(i),
+    }
+}
+
+/// Compute (but don't apply) a rename/move, including every link that will be updated.
+#[tauri::command]
+#[specta::specta]
+pub fn plan_rename(state: State<'_, AppState>, from: String, to: String) -> Res<RenamePreview> {
+    let (from, to) = (vpath(&from)?, vpath(&to)?);
+    let plan = state.with_session(|s| s.plan_rename(&from, &to).map_err(map_op_err))?;
+    let preview = RenamePreview {
+        from: plan.from.clone(),
+        to: plan.to.clone(),
+        edits: plan.edits.iter().map(|e| RenameEdit { path: e.path.clone(), links: e.links as u32 }).collect(),
+        total_links: plan.total_links as u32,
+    };
+    *state.pending_rename.lock().expect("lock") = Some(plan);
+    Ok(preview)
+}
+
+/// Apply the rename most recently previewed with `plan_rename` (must match `from`/`to`).
+#[tauri::command]
+#[specta::specta]
+pub fn apply_rename(state: State<'_, AppState>, from: String, to: String) -> Res<RenameResult> {
+    let plan = state
+        .pending_rename
+        .lock()
+        .expect("lock")
+        .take()
+        .filter(|p| p.from == from && p.to == to)
+        .ok_or_else(|| CmdError::new("invalid_path", "no matching rename preview; please try again"))?;
+    let out = state.with_session(|s| s.apply_rename(&plan).map_err(map_op_err))?;
+    Ok(RenameResult {
+        updated: out.updated,
+        failed: out.failed.into_iter().map(|(path, reason)| RenameFailure { path, reason }).collect(),
+    })
+}
+
+/// Move a file to the system trash (a copy is kept in local history first).
+#[tauri::command]
+#[specta::specta]
+pub fn delete_file(state: State<'_, AppState>, path: String, expected_hash: Option<String>) -> Res<()> {
+    let p = vpath(&path)?;
+    let expected = match expected_hash {
+        Some(h) => Some(ContentHash::from_hex(&h).ok_or_else(|| CmdError::new("invalid_path", "bad hash"))?),
+        None => None,
+    };
+    state.with_session(|s| s.delete(&p, expected).map_err(map_op_err))
+}
+
+/// Earlier versions of a file kept in local history, newest first.
+#[tauri::command]
+#[specta::specta]
+pub fn file_history(state: State<'_, AppState>, path: String) -> Res<Vec<HistoryItem>> {
+    let p = vpath(&path)?;
+    state.with_session(|s| {
+        let mut items: Vec<HistoryItem> = s
+            .vault
+            .history()
+            .entries(s.vault.id(), &p)
+            .map_err(map_vault_err)?
+            .into_iter()
+            .map(|e| HistoryItem {
+                hash: e.hash.to_hex(),
+                at: e.at as f64,
+                reason: serde_json::to_value(e.reason)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_owned))
+                    .unwrap_or_default(),
+                size: e.size as f64,
+            })
+            .collect();
+        items.reverse();
+        Ok(items)
+    })
+}
+
+/// Text of one history version (for preview).
+#[tauri::command]
+#[specta::specta]
+pub fn history_version(state: State<'_, AppState>, hash: String) -> Res<String> {
+    let h = ContentHash::from_hex(&hash).ok_or_else(|| CmdError::new("invalid_path", "bad hash"))?;
+    state.with_session(|s| {
+        let bytes = s.vault.history().blob(&h).map_err(map_vault_err)?;
+        String::from_utf8(bytes).map_err(|_| CmdError::new("internal", "this version is not text"))
+    })
+}
+
+/// Restore a history version over the current file (the current version goes to history first).
+#[tauri::command]
+#[specta::specta]
+pub fn restore_version(state: State<'_, AppState>, path: String, hash: String) -> Res<String> {
+    let p = vpath(&path)?;
+    let h = ContentHash::from_hex(&hash).ok_or_else(|| CmdError::new("invalid_path", "bad hash"))?;
+    state.with_session(|s| {
+        let new = s.vault.restore(&p, h).map_err(map_vault_err)?;
+        let _ = s.refresh();
+        Ok(new.to_hex())
     })
 }
