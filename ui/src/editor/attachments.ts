@@ -35,6 +35,28 @@ export function insertEmbeds(view: EditorView, links: string[], pos?: number) {
   view.focus();
 }
 
+/**
+ * Save pasted/dropped browser `File`s as vault attachments (shared by the editor and the capture
+ * window). Returns the `![[…]]` link texts of the files that were saved; errors go to `onError`.
+ */
+export async function saveFiles(files: File[], onError: (msg: string) => void): Promise<string[]> {
+  const links: string[] = [];
+  for (const f of files) {
+    const ext = f.name.includes(".") ? f.name.slice(f.name.lastIndexOf(".") + 1) : (f.type.split("/")[1] ?? "bin");
+    // clipboard images are usually called "image.png": give them a meaningful, unique name
+    const generic = !f.name || /^image\.\w+$/i.test(f.name);
+    const name = generic ? `Pasted image ${stamp()}.${ext.replace("jpeg", "jpg")}` : f.name;
+    try {
+      const saved = await commands.saveAttachment(attachmentFolder(), name, await toBase64(f));
+      links.push(saved.link);
+    } catch (e) {
+      const err = asApiError(e);
+      onError(err.kind === "no_vault" ? "Images can only be captured while a vault is open" : `Could not save ${name}: ${err.message}`);
+    }
+  }
+  return links;
+}
+
 /** Paste handler: clipboard files (e.g. screenshots) become attachments; text pastes are untouched. */
 export function pasteAttachments(onError: (msg: string) => void) {
   return EditorView.domEventHandlers({
@@ -43,22 +65,7 @@ export function pasteAttachments(onError: (msg: string) => void) {
       if (!files.length) return false;
       event.preventDefault();
       const pos = view.state.selection.main.head;
-      void (async () => {
-        const links: string[] = [];
-        for (const f of files) {
-          const ext = f.name.includes(".") ? f.name.slice(f.name.lastIndexOf(".") + 1) : (f.type.split("/")[1] ?? "bin");
-          // clipboard images are usually called "image.png": give them a meaningful, unique name
-          const generic = !f.name || /^image\.\w+$/i.test(f.name);
-          const name = generic ? `Pasted image ${stamp()}.${ext.replace("jpeg", "jpg")}` : f.name;
-          try {
-            const saved = await commands.saveAttachment(attachmentFolder(), name, await toBase64(f));
-            links.push(saved.link);
-          } catch (e) {
-            onError(`Could not save ${name}: ${asApiError(e).message}`);
-          }
-        }
-        insertEmbeds(view, links, pos);
-      })();
+      void saveFiles(files, onError).then((links) => insertEmbeds(view, links, pos));
       return true;
     },
   });
@@ -67,7 +74,8 @@ export function pasteAttachments(onError: (msg: string) => void) {
 // ---------- inline image previews ----------
 const cache = new Map<string, Promise<string>>();
 
-function loadImage(notePath: string, target: string): Promise<string> {
+/** Resolve an embed target from `notePath` and load it as a data: URL (cached). */
+export function loadImage(notePath: string, target: string): Promise<string> {
   const key = `${notePath}\u0000${target}`;
   let p = cache.get(key);
   if (!p) {

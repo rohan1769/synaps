@@ -189,3 +189,8 @@ button.danger-outline { border-color: var(--bad); color: var(--bad); }
 .rail-count { display: inline-block; margin-left: 4px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); font-size: 10.5px; }
 .rail-sep { height: 1px; background: var(--border); margin: 4px 2px; }
 .daily-nav { display: flex; gap: 2px; margin-right: auto; margin-left: 12px; }
+
+.capture-thumbs { display: flex; gap: 6px; overflow-x: auto; }
+.capture-thumbs img { height: 56px; border-radius: 4px; border: 1px solid var(--border); }
+.inbox-images { display: flex; flex-direction: column; gap: 8px; padding: 0 16px; }
+.inbox-images img { max-width: min(100%, 640px); max-height: 360px; border-radius: var(--radius); border: 1px solid var(--border); }

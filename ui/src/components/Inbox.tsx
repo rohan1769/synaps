@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { asApiError, commands, events, stem } from "../api";
 import type { InboxEntry } from "../bindings";
 import { useApp } from "../store";
+import { loadImage } from "../editor/attachments";
 import { localNow } from "../time";
 import { Modal, fuzzyScore } from "./Modal";
 
@@ -77,6 +78,38 @@ function PickerModal({
         )}
       </ul>
     </Modal>
+  );
+}
+
+const IMG_EMBED = /!\[\[([^\[\]|#]+\.(?:png|jpe?g|gif|webp|avif|bmp|svg))(?:\|[^\]]*)?\]\]/gi;
+
+/** Images embedded in an inbox item, so captured screenshots are visible while processing. */
+function InboxImages({ path, text }: { path: string; text: string }) {
+  const targets = [...text.matchAll(IMG_EMBED)].map((m) => m[1]);
+  const [srcs, setSrcs] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let alive = true;
+    for (const t of targets) {
+      loadImage(path, t)
+        .then((src) => alive && setSrcs((s) => ({ ...s, [t]: src })))
+        .catch(() => alive && setSrcs((s) => ({ ...s, [t]: "" })));
+    }
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, text]);
+  if (!targets.length) return null;
+  return (
+    <div className="inbox-images">
+      {targets.map((t) =>
+        srcs[t] === "" ? (
+          <p key={t} className="warn">⚠ image not found: {t}</p>
+        ) : srcs[t] ? (
+          <img key={t} src={srcs[t]} alt={t} />
+        ) : null,
+      )}
+    </div>
   );
 }
 
@@ -205,6 +238,7 @@ export function InboxView() {
               <span className="note-path">{current.path}</span>
             </div>
             <pre className="inbox-preview">{current.preview || "(empty)"}</pre>
+            <InboxImages path={current.path} text={current.preview} />
             {current.source && (
               <p className="muted inbox-source">
                 Source: <span className="mono">{current.source}</span>

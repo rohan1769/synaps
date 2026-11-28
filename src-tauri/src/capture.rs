@@ -26,7 +26,7 @@ pub fn is_wayland() -> bool {
 pub fn create_window(app: &AppHandle) -> tauri::Result<()> {
     let win = WebviewWindowBuilder::new(app, CAPTURE_LABEL, WebviewUrl::App("index.html#capture".into()))
         .title("Synapse · Capture")
-        .inner_size(620.0, 190.0)
+        .inner_size(640.0, 270.0)
         .resizable(false)
         .always_on_top(true)
         .skip_taskbar(true)
