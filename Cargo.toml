@@ -12,6 +12,7 @@ rust-version = "1.90"
 [workspace.dependencies]
 synapse-core = { path = "crates/synapse-core" }
 synapse-markdown = { path = "crates/synapse-markdown" }
+synapse-vault = { path = "crates/synapse-vault" }
 anyhow = "1"
 blake3 = "1.8"
 clap = { version = "4.6", features = ["derive"] }
@@ -25,10 +26,14 @@ ulid = "3"
 unicode-normalization = "0.1"
 uuid = { version = "1.29", features = ["v5", "serde"] }
 walkdir = "2.5"
+notify = "9"
+notify-debouncer-full = "0.8"
+trash = "5.4"
+tracing = "0.1"
+tempfile = "3.27"
 # dev
 insta = { version = "1.49", features = ["json"] }
 proptest = "1.12"
-tempfile = "3"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

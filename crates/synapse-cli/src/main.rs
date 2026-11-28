@@ -13,6 +13,7 @@ use clap::{Parser, Subcommand};
 use synapse_core::VaultPath;
 use synapse_markdown::parse::{LinkKind, TaskStatus};
 use synapse_markdown::{LinkResolver, ParsedNote, parse_note};
+use synapse_vault::IgnoreRules;
 
 #[derive(Parser)]
 #[command(name = "synapse", version, about = "Synapse vault tooling")]
@@ -36,10 +37,6 @@ enum Cmd {
     Backlinks { vault: PathBuf, note: String },
 }
 
-/// Folders that are never part of the knowledge base.
-const IGNORED_DIRS: [&str; 7] =
-    [".git", ".obsidian", ".synapse", ".synapse-tmp", ".trash", "node_modules", ".stversions"];
-
 struct Vault {
     notes: BTreeMap<VaultPath, ParsedNote>,
     attachments: Vec<VaultPath>,
@@ -53,8 +50,9 @@ fn load_vault(root: &Path) -> Result<Vault> {
     let root = root.canonicalize()?;
     let mut notes = BTreeMap::new();
     let mut attachments = vec![];
+    let rules = IgnoreRules::default();
     let walker = walkdir::WalkDir::new(&root).follow_links(false).into_iter().filter_entry(|e| {
-        e.depth() == 0 || !(e.file_type().is_dir() && IGNORED_DIRS.contains(&e.file_name().to_string_lossy().as_ref()))
+        e.depth() == 0 || !(e.file_type().is_dir() && rules.is_ignored_dir(&e.file_name().to_string_lossy()))
     });
     for entry in walker {
         let entry = entry?;
@@ -62,6 +60,7 @@ fn load_vault(root: &Path) -> Result<Vault> {
             continue;
         }
         let vp = match VaultPath::from_absolute(&root, entry.path()) {
+            Ok(vp) if rules.is_ignored(&vp) => continue,
             Ok(vp) => vp,
             Err(e) => {
                 eprintln!("skipping {}: {e}", entry.path().display());

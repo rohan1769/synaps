@@ -5,8 +5,8 @@ Synapse is a local-first, Markdown-first, AI-native **personal Second Brain** de
 ## Current state
 - **M0 approved 2026-11-28** (all ADRs accepted; ADR-003 conditional on the `drive.file` spike).
 - **Current milestone: M1.0 — setup & risk spikes** (see `docs/implementation/milestone-roadmap.md`). Spike results go in `docs/implementation/spikes/`.
-- **M1.1 core crates in progress.** Done: `synapse-core` (IDs, VaultPath, BLAKE3 hashes), `synapse-markdown` (frontmatter split + surgical edits, note parser, link resolver), `synapse-cli` (`parse`, `scan`, `backlinks`). Next: `synapse-vault` (atomic writes, watcher, history), `synapse-index` (SQLite), `synapse-jobs`.
-- Spikes pending user action: (c) Drive `drive.file` check, (d) Qdrant sidecar benchmark; (a)/(b) need webkit2gtk-4.1 (sudo pacman).
+- **M1.1 core crates in progress.** Done: `synapse-core` (IDs, VaultPath, BLAKE3 hashes), `synapse-markdown` (frontmatter split + surgical edits, note parser, link resolver), `synapse-vault` (atomic CAS writes, history store, trash deletes, reconciliation scanner, debounced watcher), `synapse-cli` (`parse`, `scan`, `backlinks`). Next: `synapse-index` (SQLite derived index + FTS5), `synapse-jobs`.
+- Spikes pending user action: (c) Drive `drive.file` check, (d) Qdrant sidecar benchmark; (a) editor latency and (b) Wayland shortcut spikes are now unblocked.
 
 ## Non-negotiable architecture rules
 1. **Authored or confirmed → Markdown (synced). Derived → SQLite/Qdrant (device-local, rebuildable). Rejected → per-device feedback JSONL.** (ADR-002)
@@ -32,7 +32,7 @@ Synapse is a local-first, Markdown-first, AI-native **personal Second Brain** de
 ## Environment notes (dev machine)
 - CachyOS, KDE Plasma 6 **Wayland**, **NVIDIA GTX 1050 Ti on the legacy 580 driver**. WebKitGTK may need `__NV_DISABLE_EXPLICIT_SYNC=1` / `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
 - Repo lives at `~/dev/synapse` (btrfs). `/run/media/rohans/New Volume/synapse` is a symlink to it (old NTFS location). Use the NTFS volume only for watcher/cross-OS test vaults.
-- Installed: git, Node 24, Docker 29, sqlite3 3.54, Python 3.14, KWallet 6 (Secret Service). Rust 1.100 installed via user-space rustup. **Not yet installed (needs sudo):** webkit2gtk-4.1, pnpm, just, cargo-nextest, mold (see `docs/implementation/deployment-guide.md`).
+- Installed: git, Node 24, Docker 29, sqlite3 3.54, Python 3.14, KWallet 6 (Secret Service). Rust 1.100 installed via user-space rustup. System packages installed (webkit2gtk-4.1, pnpm, just, cargo-nextest, mold, clang) (see `docs/implementation/deployment-guide.md`).
 
 ## Commands
 Rust is installed via user-space rustup (`~/.cargo/bin`; add it to PATH). `just` recipes (see `justfile`):

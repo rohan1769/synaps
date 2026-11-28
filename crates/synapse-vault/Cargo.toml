@@ -1,0 +1,26 @@
+[package]
+name = "synapse-vault"
+description = "Safe vault filesystem access: atomic compare-and-swap writes, local history, scanning and watching."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+synapse-core.workspace = true
+notify.workspace = true
+notify-debouncer-full.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+trash.workspace = true
+walkdir.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

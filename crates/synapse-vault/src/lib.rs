@@ -1,0 +1,220 @@
+//! Safe access to a Synapse vault on disk.
+//!
+//! Every write to the user's knowledge goes through [`Vault`]. It guarantees:
+//!
+//! * **Atomicity:** content is written to a temp file in the same directory, flushed to disk
+//!   (`fsync`) and then renamed over the target. A crash leaves either the old or the new file,
+//!   never a torn one.
+//! * **No silent overwrites (compare-and-swap):** each write states what it expects to replace
+//!   ([`Expect`]). If the file changed meanwhile (another editor, sync, a second window), the
+//!   write is refused with [`VaultError::Conflict`] and the caller decides (merge, prompt).
+//! * **Recoverability:** the previous content is stored in local history before any overwrite
+//!   or delete; deletes go to the OS trash.
+//! * **Confinement:** only [`VaultPath`]s are accepted, so nothing outside the vault is touched.
+//!
+//! Derived state (history, indexes) lives in the device's app-data directory, never in the vault.
+
+mod error;
+pub mod history;
+pub mod ignore;
+pub mod scan;
+pub mod watch;
+mod write;
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use synapse_core::{ContentHash, VaultId, VaultPath};
+
+pub use error::VaultError;
+pub use history::{History, HistoryEntry, HistoryReason};
+pub use ignore::IgnoreRules;
+pub use scan::{FileEntry, ScanDiff, Scanner};
+pub use watch::{VaultWatcher, WatchEvent};
+pub use write::Expect;
+
+/// Contents of `.synapse/vault.json` (synced; identifies the vault across devices).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VaultManifest {
+    pub id: VaultId,
+    /// On-disk format version of the vault conventions.
+    pub format: u32,
+}
+
+pub const VAULT_FORMAT: u32 = 1;
+const MANIFEST: &str = ".synapse/vault.json";
+
+/// A file read from the vault together with the hash that identifies this exact version.
+#[derive(Debug, Clone)]
+pub struct ReadFile {
+    pub bytes: Vec<u8>,
+    pub hash: ContentHash,
+}
+
+impl ReadFile {
+    pub fn text(&self) -> Result<&str, VaultError> {
+        std::str::from_utf8(&self.bytes).map_err(|_| VaultError::NotUtf8)
+    }
+}
+
+/// An open vault.
+#[derive(Debug)]
+pub struct Vault {
+    root: PathBuf,
+    manifest: VaultManifest,
+    history: History,
+}
+
+impl Vault {
+    /// Open a folder as a vault. If it has no `.synapse/vault.json` yet and `init` is true, one is
+    /// created (that is the only file Synapse adds on first open). `data_dir` is this device's
+    /// app-data directory for the vault (history lives there).
+    pub fn open(root: &Path, data_dir: &Path, init: bool) -> Result<Self, VaultError> {
+        let root = root.canonicalize().map_err(|e| VaultError::io(root, e))?;
+        if !root.is_dir() {
+            return Err(VaultError::NotADirectory(root));
+        }
+        let manifest_path = root.join(MANIFEST);
+        let manifest = match std::fs::read(&manifest_path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| VaultError::BadManifest(e.to_string()))?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && init => {
+                let m = VaultManifest { id: VaultId::new(), format: VAULT_FORMAT };
+                let json = serde_json::to_vec_pretty(&m).expect("manifest serialises");
+                std::fs::create_dir_all(manifest_path.parent().expect("has parent"))
+                    .map_err(|e| VaultError::io(&manifest_path, e))?;
+                write::atomic_replace(&manifest_path, &json)?;
+                m
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(VaultError::NotAVault(root)),
+            Err(e) => return Err(VaultError::io(&manifest_path, e)),
+        };
+        if manifest.format > VAULT_FORMAT {
+            return Err(VaultError::UnsupportedFormat(manifest.format));
+        }
+        if data_dir.starts_with(&root) {
+            return Err(VaultError::DataDirInsideVault);
+        }
+        let history = History::open(&data_dir.join("history"))?;
+        Ok(Self { root, manifest, history })
+    }
+
+    pub fn id(&self) -> VaultId {
+        self.manifest.id
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn history(&self) -> &History {
+        &self.history
+    }
+
+    /// Absolute path of a vault file.
+    pub fn fs_path(&self, path: &VaultPath) -> PathBuf {
+        path.to_fs_path(&self.root)
+    }
+
+    /// Read a file and its content hash.
+    pub fn read(&self, path: &VaultPath) -> Result<ReadFile, VaultError> {
+        let abs = self.checked_path(path)?;
+        let bytes = std::fs::read(&abs).map_err(|e| VaultError::io(&abs, e))?;
+        let hash = ContentHash::of(&bytes);
+        Ok(ReadFile { bytes, hash })
+    }
+
+    /// Current hash of a file, or `None` if it doesn't exist.
+    pub fn current_hash(&self, path: &VaultPath) -> Result<Option<ContentHash>, VaultError> {
+        let abs = self.checked_path(path)?;
+        match std::fs::read(&abs) {
+            Ok(b) => Ok(Some(ContentHash::of(&b))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(VaultError::io(&abs, e)),
+        }
+    }
+
+    /// Resolve a vault path to disk, refusing to follow symlinks that escape the vault.
+    fn checked_path(&self, path: &VaultPath) -> Result<PathBuf, VaultError> {
+        let abs = self.fs_path(path);
+        // Walk existing ancestors; a symlink anywhere must still resolve inside the root.
+        let mut probe = abs.as_path();
+        loop {
+            if probe.exists() {
+                let real = probe.canonicalize().map_err(|e| VaultError::io(probe, e))?;
+                if !real.starts_with(&self.root) {
+                    return Err(VaultError::EscapesVault(path.clone()));
+                }
+                break;
+            }
+            match probe.parent() {
+                Some(p) => probe = p,
+                None => break,
+            }
+        }
+        Ok(abs)
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod testutil {
+    use super::*;
+
+    pub struct TestVault {
+        pub vault: Vault,
+        pub _root: tempfile::TempDir,
+        pub _data: tempfile::TempDir,
+    }
+
+    pub fn vault() -> TestVault {
+        let root = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let vault = Vault::open(root.path(), data.path(), true).unwrap();
+        TestVault { vault, _root: root, _data: data }
+    }
+
+    pub fn p(s: &str) -> VaultPath {
+        VaultPath::new(s).unwrap()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testutil::*;
+    use super::*;
+
+    #[test]
+    fn open_creates_manifest_once_and_keeps_id() {
+        let root = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let a = Vault::open(root.path(), data.path(), true).unwrap();
+        let b = Vault::open(root.path(), data.path(), false).unwrap();
+        assert_eq!(a.id(), b.id());
+        assert!(root.path().join(".synapse/vault.json").exists());
+    }
+
+    #[test]
+    fn open_without_init_requires_manifest() {
+        let root = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        assert!(matches!(Vault::open(root.path(), data.path(), false), Err(VaultError::NotAVault(_))));
+    }
+
+    #[test]
+    fn data_dir_must_not_be_inside_vault() {
+        let root = tempfile::tempdir().unwrap();
+        let inside = root.path().join("data");
+        let err = Vault::open(root.path(), &inside, true).unwrap_err();
+        assert!(matches!(err, VaultError::DataDirInsideVault));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlink_escaping_the_vault_is_refused() {
+        let t = vault();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("secret.txt"), "s").unwrap();
+        std::os::unix::fs::symlink(outside.path(), t.vault.root().join("link")).unwrap();
+        let err = t.vault.read(&p("link/secret.txt")).unwrap_err();
+        assert!(matches!(err, VaultError::EscapesVault(_)));
+    }
+}
