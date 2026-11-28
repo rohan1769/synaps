@@ -194,4 +194,5 @@ button.danger-outline { border-color: var(--bad); color: var(--bad); }
 .capture-thumbs img { height: 56px; border-radius: 4px; border: 1px solid var(--border); }
 .inbox-images { display: flex; flex-direction: column; gap: 8px; padding: 0 16px; }
 .inbox-images img { max-width: min(100%, 640px); max-height: 360px; border-radius: var(--radius); border: 1px solid var(--border); }
-.capture-paste { margin-left: auto; }
+.capture-buttons { margin-left: auto; display: flex; gap: 6px; }
+.capture-files { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; }

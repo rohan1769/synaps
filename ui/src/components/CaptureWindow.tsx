@@ -5,8 +5,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { open } from "@tauri-apps/plugin-dialog";
 import { asApiError, commands } from "../api";
-import { claimPaste, pasteImageFromClipboard } from "../editor/attachments";
+import { attachmentFolder, claimPaste, pasteImageFromClipboard } from "../editor/attachments";
 import { localNow } from "../time";
 
 function kindOf(text: string): string {
@@ -74,6 +76,50 @@ export function CaptureWindow() {
     area.current?.focus();
   }
 
+  const IMG = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
+
+  /** Copy files from disk into the vault and append their embeds (drag & drop / file picker). */
+  async function attachPaths(paths: string[]) {
+    if (!paths.length) return;
+    setBusy(true);
+    setStatus("Attaching…");
+    const errors: string[] = [];
+    const added: Thumb[] = [];
+    for (const p of paths) {
+      try {
+        const saved = await commands.importAttachment(attachmentFolder(), p);
+        let url = "";
+        if (IMG.test(saved.path)) url = await commands.readImage(saved.path).catch(() => "");
+        added.push({ link: saved.link, url });
+      } catch (e) {
+        const err = asApiError(e);
+        errors.push(err.kind === "no_vault" ? "Files can only be attached while a vault is open" : `${p.split("/").pop()}: ${err.message}`);
+      }
+    }
+    setBusy(false);
+    if (added.length) {
+      setText((t) => `${t}${t && !t.endsWith("\n") ? "\n" : ""}${added.map((a) => `![[${a.link}]]`).join("\n")}\n`);
+      setThumbs((t) => [...t, ...added]);
+    }
+    setStatus(errors.length ? `Not saved: ${errors.join("; ")}` : `${added.length} file(s) attached. Add a note or press Enter`);
+    area.current?.focus();
+  }
+
+  async function pickFiles() {
+    const picked = await open({ multiple: true, title: "Attach files to this capture" });
+    const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
+    await attachPaths(paths);
+  }
+
+  // drag & drop files onto the capture window
+  useEffect(() => {
+    const un = getCurrentWebview().onDragDropEvent((e) => {
+      if (e.payload.type === "drop") void attachPaths(e.payload.paths);
+    });
+    return () => void un.then((f) => f());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function pasteButton() {
     setBusy(true);
     let err: string | null = null;
@@ -116,6 +162,7 @@ export function CaptureWindow() {
   }
 
   const visibleThumbs = thumbs.filter((t) => t.url && text.includes(`![[${t.link}]]`));
+  const attachedFiles = thumbs.filter((t) => !t.url && text.includes(`![[${t.link}]]`));
 
   return (
     <main className="capture">
@@ -123,14 +170,19 @@ export function CaptureWindow() {
         <strong>Capture</strong>
         <span className="badge">{kindOf(text)}</span>
         <span className="muted">→ Inbox</span>
-        <button className="small capture-paste" disabled={busy} onClick={() => void pasteButton()} title="Paste a screenshot or image from the clipboard">
-          Paste image
-        </button>
+        <span className="capture-buttons">
+          <button className="small" disabled={busy} onClick={() => void pasteButton()} title="Paste a screenshot or image from the clipboard">
+            Paste image
+          </button>
+          <button className="small" disabled={busy} onClick={() => void pickFiles()} title="Attach image or file from disk">
+            Attach file…
+          </button>
+        </span>
       </div>
       <textarea
         ref={area}
         aria-label="Capture text"
-        placeholder="Type a thought, “t task…”, paste a link or a screenshot"
+        placeholder="Type a thought, “t task…”, paste a link, paste or drop a screenshot"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onPaste={(e) => void onPaste(e)}
@@ -150,6 +202,9 @@ export function CaptureWindow() {
             <img key={t.link} src={t.url} alt={t.link} title={t.link} />
           ))}
         </div>
+      )}
+      {attachedFiles.length > 0 && (
+        <div className="capture-files">{attachedFiles.map((t) => <span key={t.link} className="badge">📎 {t.link}</span>)}</div>
       )}
       <div className="capture-foot">
         {status ? (
