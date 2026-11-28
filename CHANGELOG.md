@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Added
+- M1.2b: attachments — paste images/files (screenshots get timestamped names), drag & drop from the file manager, unique never-overwriting names in `Attachments/YYYY/MM`, inline image previews in the editor, image viewer from the file tree.
 - M1.2b: rename/move with link updates (preview → confirm → compare-and-swap writes; wikilinks, embeds, frontmatter links, relative Markdown links; code untouched; unique-name rule), delete to trash with backlink warning, file history with preview + restore, quick switcher (Ctrl+O, Enter creates), command palette (Ctrl+P), F2 rename.
 ### Fixed
 - Relative Markdown links with `../` never resolved (index, backlinks); now resolved against the linking note's folder and clamped to the vault.

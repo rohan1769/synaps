@@ -13,6 +13,8 @@ import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import { Annotation, EditorState } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, keymap } from "@codemirror/view";
 import { asApiError, commands, events, stem } from "../api";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { attachmentFolder, clearImageCache, imagePreviews, insertEmbeds, pasteAttachments } from "../editor/attachments";
 import { livePreview } from "../editor/livePreview";
 import { followLinkOnClick, wikilinkCompletion } from "../editor/wikilinks";
 import { useApp } from "../store";
@@ -151,6 +153,8 @@ export function NoteEditor({ path }: { path: string }) {
               syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
               EditorView.lineWrapping,
               livePreview,
+              imagePreviews(path),
+              pasteAttachments((m) => flash(m)),
               wikilinkCompletion(() =>
                 useApp
                   .getState()
@@ -198,9 +202,35 @@ export function NoteEditor({ path }: { path: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
 
+  // ---- drag & drop files from the file manager ---------------------------------------------
+  useEffect(() => {
+    const un = getCurrentWebview().onDragDropEvent(async (e) => {
+      if (e.payload.type !== "drop" || !view.current) return;
+      const v = view.current;
+      const scale = window.devicePixelRatio || 1;
+      const { x, y } = e.payload.position;
+      const pos = v.posAtCoords({ x: x / scale, y: y / scale }) ?? v.state.selection.main.head;
+      const links: string[] = [];
+      for (const src of e.payload.paths) {
+        try {
+          links.push((await commands.importAttachment(attachmentFolder(), src)).link);
+        } catch (err) {
+          flash(`Could not attach ${src}: ${asApiError(err).message}`);
+        }
+      }
+      insertEmbeds(v, links, pos);
+      void refreshFiles();
+    });
+    return () => {
+      void un.then((f) => f());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
+
   // ---- outside changes --------------------------------------------------------------------
   useEffect(() => {
     const un = events.vaultChanged.listen(async (e) => {
+      if (e.payload.paths.some((p) => /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(p))) clearImageCache();
       if (!e.payload.paths.includes(path) || !view.current) return;
       try {
         const disk = await commands.readNote(path);

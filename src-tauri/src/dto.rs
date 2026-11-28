@@ -111,6 +111,13 @@ pub struct HistoryItem {
     pub size: f64,
 }
 
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct AttachmentSaved {
+    pub path: String,
+    /// Text to put inside `![[…]]`.
+    pub link: String,
+}
+
 /// Emitted when files changed on disk (other apps, sync, or Synapse's own background refresh).
 #[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct VaultChanged {

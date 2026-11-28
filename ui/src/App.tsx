@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { commands, events } from "./api";
 import { Backlinks } from "./components/Backlinks";
+import { ImageViewer, isImagePath } from "./components/ImageViewer";
 import { NoteEditor } from "./components/NoteEditor";
 import { CommandPalette, QuickSwitcher } from "./components/Palettes";
 import { FilesPanel, SearchPanel } from "./components/Sidebar";
@@ -103,7 +104,9 @@ function Workspace() {
       )}
       <div className="sidebar">{sidebar === "files" ? <FilesPanel /> : <SearchPanel />}</div>
       <main className="main">
-        {openPath ? (
+        {openPath && isImagePath(openPath) ? (
+          <ImageViewer path={openPath} />
+        ) : openPath ? (
           <NoteEditor key={openPath} path={openPath} />
         ) : (
           <div className="empty-main">

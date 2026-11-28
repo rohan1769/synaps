@@ -8,6 +8,7 @@
 //!    reported, not overwritten. Every overwritten version is in local history.
 
 use serde::Serialize;
+use synapse_core::path::sanitize_file_stem;
 use synapse_core::{ContentHash, VaultPath};
 use synapse_markdown::LinkResolver;
 use synapse_markdown::rewrite::{LinkSyntax, relative_path, rewrite_links};
@@ -145,6 +146,45 @@ impl VaultSession {
         Ok(outcome)
     }
 
+    /// Store new attachment bytes in `folder` under a unique, portable name (never overwrites:
+    /// `name.png`, `name-1.png`, …). Returns the vault path and the text to put inside `![[…]]`
+    /// (the bare file name when unique in the vault, otherwise the full path).
+    pub fn add_attachment(
+        &mut self,
+        folder: &VaultPath,
+        file_name: &str,
+        bytes: &[u8],
+    ) -> Result<(VaultPath, String), OpError> {
+        let (stem, ext) = match file_name.rsplit_once('.') {
+            Some((s, e)) if !s.is_empty() && !e.is_empty() && e.len() <= 10 => (s, e.to_ascii_lowercase()),
+            _ => return Err(OpError::Invalid(format!("{file_name:?} has no file extension"))),
+        };
+        if ext == "md" {
+            return Err(OpError::Invalid("Markdown files are notes, not attachments".into()));
+        }
+        let stem = sanitize_file_stem(stem);
+        let mut chosen = None;
+        for n in 0..1000 {
+            let name = if n == 0 { format!("{stem}.{ext}") } else { format!("{stem}-{n}.{ext}") };
+            let path = folder.join(&name).map_err(|e| OpError::Invalid(e.to_string()))?;
+            match self.vault.write(&path, bytes, Expect::Absent) {
+                Ok(hash) => {
+                    chosen = Some((path, hash));
+                    break;
+                }
+                Err(VaultError::Conflict { .. }) => continue, // name taken: try the next suffix
+                Err(e) => return Err(e.into()),
+            }
+        }
+        let (path, hash) = chosen.ok_or_else(|| OpError::Invalid("too many files with that name".into()))?;
+        self.index.upsert_attachment(&path, hash, bytes.len() as u64)?;
+        self.index.relink()?;
+        let resolver = self.index.link_resolver()?;
+        let link =
+            if resolver.name_matches(path.file_name()) == 1 { path.file_name().to_owned() } else { path.to_string() };
+        Ok((path, link))
+    }
+
     /// Move a file to the OS trash (after snapshotting it into history), if it is unchanged
     /// since the caller saw `expected` (pass `None` to skip the check for attachments).
     pub fn delete(&mut self, path: &VaultPath, expected: Option<ContentHash>) -> Result<(), OpError> {
@@ -230,6 +270,23 @@ mod tests {
         let out = s.apply_rename(&plan).unwrap();
         assert_eq!(out.failed.len(), 1);
         assert_eq!(read(&s, "B.md"), "[[Old]] plus a concurrent edit");
+    }
+
+    #[test]
+    fn attachments_get_unique_names_and_short_links_when_unambiguous() {
+        let (_r, mut s) = session(&[("Note.md", "x")]);
+        let folder = p("Attachments/2026/11");
+        let (a, link_a) = s.add_attachment(&folder, "Screen shot.PNG", b"img1").unwrap();
+        assert_eq!((a.as_str(), link_a.as_str()), ("Attachments/2026/11/Screen shot.png", "Screen shot.png"));
+        let (b, _) = s.add_attachment(&folder, "Screen shot.png", b"img2").unwrap();
+        assert_eq!(b.as_str(), "Attachments/2026/11/Screen shot-1.png");
+        assert_eq!(s.vault.read(&a).unwrap().bytes, b"img1"); // never overwritten
+        // same name in another folder: links must use the full path to stay unambiguous
+        let (_, link_c) = s.add_attachment(&p("Other"), "Screen shot.png", b"img3").unwrap();
+        assert_eq!(link_c, "Other/Screen shot.png");
+        assert!(matches!(s.add_attachment(&folder, "noext", b"x"), Err(OpError::Invalid(_))));
+        assert!(matches!(s.add_attachment(&folder, "a.md", b"x"), Err(OpError::Invalid(_))));
+        assert!(matches!(s.add_attachment(&folder, "bad:name?.png", b"x"), Ok(_)));
     }
 
     #[test]

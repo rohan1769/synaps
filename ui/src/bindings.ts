@@ -40,6 +40,12 @@ export const commands = {
 	historyVersion: (hash: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("history_version", { hash }, options),
 	/**  Restore a history version over the current file (the current version goes to history first). */
 	restoreVersion: (path: string, hash: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("restore_version", { path, hash }, options),
+	/**  Save pasted bytes (base64) as a new attachment in `folder`; never overwrites. */
+	saveAttachment: (folder: string, fileName: string, dataBase64: string, options?: InvokeOptions) => __TAURI_INVOKE<AttachmentSaved>("save_attachment", { folder, fileName, dataBase64 }, options),
+	/**  Copy a file the user dropped onto the editor into the vault as an attachment. */
+	importAttachment: (folder: string, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<AttachmentSaved>("import_attachment", { folder, sourcePath }, options),
+	/**  An image attachment as a `data:` URL for inline preview (images only, ≤ 20 MB). */
+	readImage: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("read_image", { path }, options),
 };
 
 /** Events */
@@ -48,6 +54,12 @@ export const events = {
 };
 
 /* Types */
+export type AttachmentSaved = {
+	path: string,
+	/**  Text to put inside `![[…]]`. */
+	link: string,
+};
+
 export type BacklinkItem = BacklinkItem_Serialize | BacklinkItem_Deserialize;
 
 export type BacklinkItem_Deserialize = {

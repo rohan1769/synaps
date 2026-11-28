@@ -27,6 +27,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::file_history,
             commands::history_version,
             commands::restore_version,
+            commands::save_attachment,
+            commands::import_attachment,
+            commands::read_image,
         ])
         .events(collect_events![dto::VaultChanged])
 }

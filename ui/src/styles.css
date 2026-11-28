@@ -160,3 +160,10 @@ kbd { font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); bo
 .note-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .note-actions { display: flex; gap: 4px; }
 .rail-spacer { flex: 1; }
+
+/* ---------- attachments ---------- */
+.cm-image { padding: 6px 0; }
+.cm-image img { max-width: min(100%, 720px); max-height: 480px; border-radius: var(--radius); border: 1px solid var(--border); display: block; }
+.cm-image-missing { color: var(--warn); font: 12px var(--font-ui); }
+.image-viewer { flex: 1; overflow: auto; display: grid; place-items: center; padding: 16px; background: var(--bg-elev); }
+.image-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 2px 12px rgb(0 0 0 / 0.15); }

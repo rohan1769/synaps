@@ -295,3 +295,89 @@ pub fn restore_version(state: State<'_, AppState>, path: String, hash: String) -
         Ok(new.to_hex())
     })
 }
+
+const MAX_IMPORT_BYTES: u64 = 100 * 1024 * 1024;
+const MAX_PREVIEW_BYTES: u64 = 20 * 1024 * 1024;
+
+fn image_mime(path: &VaultPath) -> Option<&'static str> {
+    Some(match path.extension()?.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        "bmp" => "image/bmp",
+        "svg" => "image/svg+xml", // rendered via <img>: scripts inside SVG never run
+        _ => return None,
+    })
+}
+
+/// Save pasted bytes (base64) as a new attachment in `folder`; never overwrites.
+#[tauri::command]
+#[specta::specta]
+pub fn save_attachment(
+    state: State<'_, AppState>,
+    folder: String,
+    file_name: String,
+    data_base64: String,
+) -> Res<AttachmentSaved> {
+    use base64::Engine;
+    let folder = vpath(&folder)?;
+    if data_base64.len() as u64 > MAX_IMPORT_BYTES * 4 / 3 + 4 {
+        return Err(CmdError::new("invalid_path", "attachment is larger than 100 MB"));
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data_base64.as_bytes())
+        .map_err(|e| CmdError::new("invalid_path", format!("bad attachment data: {e}")))?;
+    state.with_session(|s| {
+        let (path, link) = s.add_attachment(&folder, &file_name, &bytes).map_err(map_op_err)?;
+        Ok(AttachmentSaved { path: path.to_string(), link })
+    })
+}
+
+/// Copy a file the user dropped onto the editor into the vault as an attachment.
+#[tauri::command]
+#[specta::specta]
+pub fn import_attachment(state: State<'_, AppState>, folder: String, source_path: String) -> Res<AttachmentSaved> {
+    let folder = vpath(&folder)?;
+    let src = PathBuf::from(&source_path);
+    let meta = std::fs::metadata(&src).map_err(|e| CmdError::new("not_found", format!("{source_path}: {e}")))?;
+    if !meta.is_file() {
+        return Err(CmdError::new("invalid_path", "only files can be attached (not folders)"));
+    }
+    if meta.len() > MAX_IMPORT_BYTES {
+        return Err(CmdError::new("invalid_path", "attachment is larger than 100 MB"));
+    }
+    let name = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let bytes = std::fs::read(&src).map_err(CmdError::internal)?;
+    state.with_session(|s| {
+        if src.starts_with(s.vault.root()) {
+            // already inside the vault: link to it instead of duplicating
+            let p = synapse_core::VaultPath::from_absolute(s.vault.root(), &src)
+                .map_err(|e| CmdError::new("invalid_path", e.to_string()))?;
+            let resolver = s.index.link_resolver().map_err(CmdError::internal)?;
+            let link = if resolver.name_matches(p.file_name()) == 1 { p.file_name().to_owned() } else { p.to_string() };
+            return Ok(AttachmentSaved { path: p.to_string(), link });
+        }
+        let (path, link) = s.add_attachment(&folder, &name, &bytes).map_err(map_op_err)?;
+        Ok(AttachmentSaved { path: path.to_string(), link })
+    })
+}
+
+/// An image attachment as a `data:` URL for inline preview (images only, ≤ 20 MB).
+#[tauri::command]
+#[specta::specta]
+pub fn read_image(state: State<'_, AppState>, path: String) -> Res<String> {
+    use base64::Engine;
+    let p = vpath(&path)?;
+    let mime = image_mime(&p).ok_or_else(|| CmdError::new("invalid_path", "not an image"))?;
+    state.with_session(|s| {
+        let abs = s.vault.fs_path(&p);
+        let len = std::fs::metadata(&abs).map_err(|e| CmdError::new("not_found", e.to_string()))?.len();
+        if len > MAX_PREVIEW_BYTES {
+            return Err(CmdError::new("invalid_path", "image is too large to preview (over 20 MB)"));
+        }
+        let file = s.vault.read(&p).map_err(map_vault_err)?;
+        Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(file.bytes)))
+    })
+}

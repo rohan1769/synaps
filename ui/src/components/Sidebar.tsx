@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { asApiError, commands, type FileItem, type SearchResult } from "../api";
 import { useApp } from "../store";
+import { isImagePath } from "./ImageViewer";
 
 // ---------- file tree ----------
 interface Folder {
@@ -45,21 +46,21 @@ function FolderView({ folder, depth }: { folder: Folder; depth: number }) {
       })}
       {files.map((f) => {
         const name = f.path.slice(f.path.lastIndexOf("/") + 1);
-        const isNote = f.kind === "markdown";
+        const openable = f.kind === "markdown" || isImagePath(f.path);
         return (
           <li key={f.path} role="treeitem">
-            {isNote ? (
+            {openable ? (
               <button
                 className={`tree-row file${openPath === f.path ? " active" : ""}`}
                 style={{ paddingLeft: 22 + depth * 14 }}
                 onClick={() => openNote(f.path)}
                 title={f.path}
               >
-                {name.replace(/\.md$/i, "")}
+                {f.kind === "markdown" ? name.replace(/\.md$/i, "") : name}
                 {f.note_type && f.note_type !== "note" && <span className="badge">{f.note_type}</span>}
               </button>
             ) : (
-              <span className="tree-row attachment" style={{ paddingLeft: 22 + depth * 14 }} title={`${f.path} (attachments open in M1.3)`}>
+              <span className="tree-row attachment" style={{ paddingLeft: 22 + depth * 14 }} title={`${f.path}: opening this file type arrives with document ingestion (M6)`}>
                 {name}
               </span>
             )}
