@@ -16,9 +16,9 @@
 
 ## Open questions → spikes (M1.0)
 1. **Blocker for M3:** are `drive.file` files created by install A visible to install B? (sync research §8)
-2. CodeMirror 6 typing latency in WebKitGTK on NVIDIA/Wayland (ADR-001 exit criterion).
-3. XDG GlobalShortcuts portal behaviour on KDE Plasma 6 for quick capture.
-4. Qdrant sidecar: measured RSS, startup time, query latency; Windows CTRL_BREAK handling.
+2. ~~CodeMirror 6 typing latency in WebKitGTK on NVIDIA/Wayland~~ **Resolved:** every keystroke within one frame; see spikes/editor-latency.md.
+3. ~~XDG GlobalShortcuts portal on KDE Plasma 6~~ **Resolved:** works (5/5 activations).
+4. ~~Qdrant sidecar measurements~~ **Resolved on Linux** (spikes/qdrant-sidecar.md); Windows shutdown handling still open.
 5. Picker folder selection: does it grant access to existing children?
 
 ## Decisions deferred to measurement

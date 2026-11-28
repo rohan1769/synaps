@@ -6,7 +6,8 @@ Synapse is a local-first, Markdown-first, AI-native **personal Second Brain** de
 - **M0 approved 2026-11-28** (all ADRs accepted; ADR-003 conditional on the `drive.file` spike).
 - **Current milestone: M1.0 — setup & risk spikes** (see `docs/implementation/milestone-roadmap.md`). Spike results go in `docs/implementation/spikes/`.
 - **M1.1 core crates in progress.** Done: `synapse-core` (IDs, VaultPath, BLAKE3 hashes), `synapse-markdown` (frontmatter split + surgical edits, note parser, link resolver), `synapse-vault` (atomic CAS writes, history store, trash deletes, reconciliation scanner, debounced watcher), `synapse-index` (SQLite WAL, migrations, per-note transactional upserts, relink, backlinks, tasks, FTS5 BM25 search; rebuild ≡ incremental proven by test), `synapse-cli` (`parse`, `scan`, `backlinks`, `index`, `search`, `tasks`, `unresolved`). Next: Tauri app shell + editor spike (M1.0 a/b), then `synapse-jobs` and the app's IPC layer.
-- Spikes pending user action: (c) Drive `drive.file` check, (d) Qdrant sidecar benchmark; (a) editor latency and (b) Wayland shortcut spikes are now unblocked.
+- M1.0 spikes: (a) editor latency ✅, (b) Wayland shortcut ✅, (d) Qdrant sidecar ✅ (tuned config adopted). (c) Drive `drive.file` cross-device check still pending (user needs a Google Cloud OAuth client). Write-ups in `docs/implementation/spikes/`.
+- crates.io downloads from this network are flaky: use `CARGO_HTTP_TIMEOUT=30 CARGO_NET_RETRY=60 CARGO_HTTP_MULTIPLEXING=false` for fetches.
 
 ## Non-negotiable architecture rules
 1. **Authored or confirmed → Markdown (synced). Derived → SQLite/Qdrant (device-local, rebuildable). Rejected → per-device feedback JSONL.** (ADR-002)
