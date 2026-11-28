@@ -28,3 +28,13 @@ scan vault="fixtures/obsidian-compat":
 
 backlinks vault note:
     cargo run -q -p synapse-cli -- backlinks "{{vault}}" "{{note}}"
+
+# Build/update the index: just index ~/Notes
+index vault="fixtures/obsidian-compat":
+    cargo run -q -p synapse-cli -- index "{{vault}}"
+
+search vault +query:
+    cargo run -q -p synapse-cli -- search "{{vault}}" {{query}}
+
+tasks vault="fixtures/obsidian-compat":
+    cargo run -q -p synapse-cli -- tasks "{{vault}}"

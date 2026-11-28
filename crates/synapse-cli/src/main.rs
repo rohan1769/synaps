@@ -1,9 +1,14 @@
 //! `synapse`: headless tooling for Synapse vaults.
 //!
-//! M1.1 commands work directly on files (no database yet):
+//! File-based commands (no database):
 //!   synapse parse <file>              structured parse of one note as JSON
 //!   synapse scan <vault>              vault health: notes, links, tasks, tags, problems
 //!   synapse backlinks <vault> <note>  which notes link to a note
+//! Index-based commands (SQLite in the device's app-data dir, rebuildable):
+//!   synapse index <vault> [--init] [--rebuild]
+//!   synapse search <vault> <query>
+//!   synapse tasks <vault> [--all] [--due YYYY-MM-DD] [--in folder]
+//!   synapse unresolved <vault>
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -11,9 +16,10 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use synapse_core::VaultPath;
+use synapse_index::{Index, TaskFilter, reindex};
 use synapse_markdown::parse::{LinkKind, TaskStatus};
 use synapse_markdown::{LinkResolver, ParsedNote, parse_note};
-use synapse_vault::IgnoreRules;
+use synapse_vault::{IgnoreRules, Scanner, Vault};
 
 #[derive(Parser)]
 #[command(name = "synapse", version, about = "Synapse vault tooling")]
@@ -35,15 +41,47 @@ enum Cmd {
     },
     /// List notes linking to the given note (path relative to the vault, or a note name).
     Backlinks { vault: PathBuf, note: String },
+    /// Build or update the vault's index (incremental; only changed files are re-parsed).
+    Index {
+        vault: PathBuf,
+        /// Make this folder a Synapse vault (writes `.synapse/vault.json`) if it isn't one yet.
+        #[arg(long)]
+        init: bool,
+        /// Delete the index and rebuild it from the files.
+        #[arg(long)]
+        rebuild: bool,
+    },
+    /// Keyword search (BM25-ranked) over the indexed vault.
+    Search {
+        vault: PathBuf,
+        query: Vec<String>,
+        #[arg(long, default_value_t = 10)]
+        limit: usize,
+    },
+    /// List tasks from the index (open tasks by default).
+    Tasks {
+        vault: PathBuf,
+        /// Include done and cancelled tasks.
+        #[arg(long)]
+        all: bool,
+        /// Only tasks due on or before this date (YYYY-MM-DD).
+        #[arg(long)]
+        due: Option<String>,
+        /// Only tasks in this folder or note.
+        #[arg(long = "in")]
+        within: Option<String>,
+    },
+    /// List links whose target doesn't exist.
+    Unresolved { vault: PathBuf },
 }
 
-struct Vault {
+struct ScannedVault {
     notes: BTreeMap<VaultPath, ParsedNote>,
     attachments: Vec<VaultPath>,
     resolver: LinkResolver,
 }
 
-fn load_vault(root: &Path) -> Result<Vault> {
+fn load_vault(root: &Path) -> Result<ScannedVault> {
     if !root.is_dir() {
         bail!("{} is not a directory", root.display());
     }
@@ -81,7 +119,7 @@ fn load_vault(root: &Path) -> Result<Vault> {
     for a in &attachments {
         resolver.add(a.clone(), &[]);
     }
-    Ok(Vault { notes, attachments, resolver })
+    Ok(ScannedVault { notes, attachments, resolver })
 }
 
 fn main() -> Result<()> {
@@ -92,6 +130,33 @@ fn main() -> Result<()> {
         }
         Cmd::Scan { vault, json } => scan(&load_vault(&vault)?, json)?,
         Cmd::Backlinks { vault, note } => backlinks(&load_vault(&vault)?, &note)?,
+        Cmd::Index { vault, init, rebuild } => index_cmd(&vault, init, rebuild)?,
+        Cmd::Search { vault, query, limit } => {
+            let (_v, idx) = open_indexed(&vault)?;
+            for h in idx.search(&query.join(" "), limit)? {
+                let snippet = h
+                    .snippet
+                    .replace('\n', " ")
+                    .replace(synapse_index::HIGHLIGHT_START, "\x1b[1;33m")
+                    .replace(synapse_index::HIGHLIGHT_END, "\x1b[0m");
+                println!("{:>7.2}  {}  — {snippet}", -h.score, h.path);
+            }
+        }
+        Cmd::Tasks { vault, all, due, within } => {
+            let (_v, idx) = open_indexed(&vault)?;
+            let filter = TaskFilter { open_only: !all, due_before: due, path_prefix: within };
+            for t in idx.tasks(&filter)? {
+                let due = t.due.map(|d| format!(" 📅 {d}")).unwrap_or_default();
+                let pri = t.priority.map(|p| format!(" [{p}]")).unwrap_or_default();
+                println!("[{}] {}{due}{pri}   ({}:{})", status_box(&t.status), t.text, t.path, t.line);
+            }
+        }
+        Cmd::Unresolved { vault } => {
+            let (_v, idx) = open_indexed(&vault)?;
+            for u in idx.unresolved_links()? {
+                println!("{}:{} → [[{}]]", u.from, u.line, u.target_raw);
+            }
+        }
     }
     Ok(())
 }
@@ -107,7 +172,7 @@ fn status_name(s: TaskStatus) -> &'static str {
     }
 }
 
-fn scan(v: &Vault, json: bool) -> Result<()> {
+fn scan(v: &ScannedVault, json: bool) -> Result<()> {
     let mut resolved = 0usize;
     let mut unresolved: Vec<(String, String, usize)> = vec![];
     let mut tasks: BTreeMap<&str, usize> = BTreeMap::new();
@@ -170,7 +235,7 @@ fn scan(v: &Vault, json: bool) -> Result<()> {
     Ok(())
 }
 
-fn backlinks(v: &Vault, note: &str) -> Result<()> {
+fn backlinks(v: &ScannedVault, note: &str) -> Result<()> {
     let target = match VaultPath::new(note).ok().filter(|p| v.notes.contains_key(p)) {
         Some(p) => p,
         None => {
@@ -195,4 +260,87 @@ fn backlinks(v: &Vault, note: &str) -> Result<()> {
         println!("  (none)");
     }
     Ok(())
+}
+
+/// Per-vault, per-device data directory, e.g. `~/.local/share/synapse/vaults/<vault-id>/`.
+fn data_dir_for(id: synapse_core::VaultId) -> Result<PathBuf> {
+    let dirs = directories::ProjectDirs::from("", "", "synapse").context("cannot determine app-data directory")?;
+    Ok(dirs.data_dir().join("vaults").join(id.to_string()))
+}
+
+fn open_vault(root: &Path, init: bool) -> Result<Vault> {
+    let id = match Vault::manifest_at(root)? {
+        Some(m) => m.id,
+        None if init => {
+            let tmp = tempfile_dir()?;
+            Vault::open(root, &tmp, true)?.id() // creates .synapse/vault.json
+        }
+        None => {
+            bail!("{} is not a Synapse vault yet. Re-run with --init to create .synapse/vault.json", root.display())
+        }
+    };
+    Ok(Vault::open(root, &data_dir_for(id)?, false)?)
+}
+
+/// Scratch history dir used only while creating a brand-new manifest (nothing is written to it).
+fn tempfile_dir() -> Result<PathBuf> {
+    let d = std::env::temp_dir().join(format!("synapse-init-{}", std::process::id()));
+    std::fs::create_dir_all(&d)?;
+    Ok(d)
+}
+
+fn open_indexed(root: &Path) -> Result<(Vault, Index)> {
+    let vault = open_vault(root, false)?;
+    let db = data_dir_for(vault.id())?.join("synapse.db");
+    if !db.exists() {
+        bail!("no index yet — run `synapse index {}` first", root.display());
+    }
+    let idx = Index::open(&db)?;
+    Ok((vault, idx))
+}
+
+fn index_cmd(root: &Path, init: bool, rebuild: bool) -> Result<()> {
+    let vault = open_vault(root, init)?;
+    let dir = data_dir_for(vault.id())?;
+    let db = dir.join("synapse.db");
+    let scanner_state = dir.join("scanner.json");
+    if rebuild {
+        for f in [&db, &scanner_state] {
+            let _ = std::fs::remove_file(f);
+        }
+        for suffix in ["-wal", "-shm"] {
+            let _ = std::fs::remove_file(dir.join(format!("synapse.db{suffix}")));
+        }
+    }
+    let mut scanner: Scanner =
+        std::fs::read(&scanner_state).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    scanner.rules = IgnoreRules::default();
+    let mut idx = Index::open(&db)?;
+    let t0 = std::time::Instant::now();
+    let rep = reindex(&vault, &mut scanner, &mut idx)?;
+    std::fs::write(&scanner_state, serde_json::to_vec(&scanner)?)?;
+    println!(
+        "Indexed {} · unchanged {} · removed {} · unresolved links {} · {:.0} ms",
+        rep.indexed,
+        rep.unchanged,
+        rep.removed,
+        rep.unresolved_links,
+        t0.elapsed().as_secs_f64() * 1000.0
+    );
+    for (p, e) in &rep.errors {
+        println!("  ⚠ {p}: {e}");
+    }
+    println!("Contents: {}", idx.stats()?.iter().map(|(k, n)| format!("{k}={n}")).collect::<Vec<_>>().join(" "));
+    println!("Index: {}", db.display());
+    Ok(())
+}
+
+fn status_box(s: &str) -> &'static str {
+    match s {
+        "done" => "x",
+        "in_progress" => "/",
+        "cancelled" => "-",
+        "deferred" => ">",
+        _ => " ",
+    }
 }

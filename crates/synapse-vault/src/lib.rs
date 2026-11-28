@@ -98,6 +98,16 @@ impl Vault {
         Ok(Self { root, manifest, history })
     }
 
+    /// Read a folder's manifest without opening it. `Ok(None)` if it isn't a vault yet.
+    pub fn manifest_at(root: &Path) -> Result<Option<VaultManifest>, VaultError> {
+        let path = root.join(MANIFEST);
+        match std::fs::read(&path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map(Some).map_err(|e| VaultError::BadManifest(e.to_string())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(VaultError::io(&path, e)),
+        }
+    }
+
     pub fn id(&self) -> VaultId {
         self.manifest.id
     }
