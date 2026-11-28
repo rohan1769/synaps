@@ -1,0 +1,104 @@
+// Global UI state (Zustand). Note *content* lives in the editor; the store tracks what is open,
+// its on-disk hash, and the save/conflict state.
+
+import { create } from "zustand";
+import { asApiError, commands, type FileItem, type RecentVault, type VaultInfo } from "./api";
+
+export type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
+export type SidebarView = "files" | "search";
+
+interface AppStore {
+  vault: VaultInfo | null;
+  recent: RecentVault[];
+  files: FileItem[];
+  sidebar: SidebarView;
+  openPath: string | null;
+  saveState: SaveState;
+  message: string | null;
+  expanded: Set<string>;
+
+  loadRecent(): Promise<void>;
+  openVault(root: string, init: boolean): Promise<{ notAVault: boolean }>;
+  closeVault(): void;
+  refreshFiles(): Promise<void>;
+  setSidebar(v: SidebarView): void;
+  openNote(path: string): void;
+  setSaveState(s: SaveState): void;
+  flash(msg: string | null): void;
+  toggleFolder(path: string): void;
+  revealPath(path: string): void;
+}
+
+export const useApp = create<AppStore>((set, get) => ({
+  vault: null,
+  recent: [],
+  files: [],
+  sidebar: "files",
+  openPath: null,
+  saveState: "saved",
+  message: null,
+  expanded: new Set(),
+
+  async loadRecent() {
+    set({ recent: await commands.recentVaults() });
+  },
+
+  async openVault(root, init) {
+    try {
+      const vault = await commands.openVault(root, init);
+      set({ vault, openPath: null, saveState: "saved", message: null, expanded: new Set() });
+      await get().refreshFiles();
+      await get().loadRecent();
+      return { notAVault: false };
+    } catch (e) {
+      const err = asApiError(e);
+      if (err.kind === "not_a_vault") return { notAVault: true };
+      set({ message: err.message });
+      throw err;
+    }
+  },
+
+  closeVault() {
+    set({ vault: null, files: [], openPath: null });
+    void get().loadRecent();
+  },
+
+  async refreshFiles() {
+    try {
+      set({ files: await commands.listFiles() });
+    } catch (e) {
+      set({ message: asApiError(e).message });
+    }
+  },
+
+  setSidebar(sidebar) {
+    set({ sidebar });
+  },
+
+  openNote(path) {
+    get().revealPath(path);
+    set({ openPath: path });
+  },
+
+  setSaveState(saveState) {
+    set({ saveState });
+  },
+
+  flash(message) {
+    set({ message });
+  },
+
+  toggleFolder(path) {
+    const expanded = new Set(get().expanded);
+    if (expanded.has(path)) expanded.delete(path);
+    else expanded.add(path);
+    set({ expanded });
+  },
+
+  revealPath(path) {
+    const expanded = new Set(get().expanded);
+    const parts = path.split("/");
+    for (let i = 1; i < parts.length; i++) expanded.add(parts.slice(0, i).join("/"));
+    set({ expanded });
+  },
+}));

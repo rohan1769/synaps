@@ -3,6 +3,14 @@
 default:
     @just --list
 
+# Run the desktop app in dev mode (hot reload for the UI)
+app:
+    cd ui && pnpm app
+
+# Regenerate ui/src/bindings.ts from the Rust commands
+bindings:
+    cargo test -q -p synapse-desktop export_bindings
+
 # Format, lint (warnings are errors) and test everything
 ci: fmt-check lint test
 

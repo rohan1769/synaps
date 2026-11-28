@@ -16,10 +16,10 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use synapse_core::VaultPath;
-use synapse_index::{Index, TaskFilter, reindex};
+use synapse_index::{Index, OpenError, TaskFilter, VaultSession};
 use synapse_markdown::parse::{LinkKind, TaskStatus};
 use synapse_markdown::{LinkResolver, ParsedNote, parse_note};
-use synapse_vault::{IgnoreRules, Scanner, Vault};
+use synapse_vault::{IgnoreRules, Vault};
 
 #[derive(Parser)]
 #[command(name = "synapse", version, about = "Synapse vault tooling")]
@@ -262,63 +262,27 @@ fn backlinks(v: &ScannedVault, note: &str) -> Result<()> {
     Ok(())
 }
 
-/// Per-vault, per-device data directory, e.g. `~/.local/share/synapse/vaults/<vault-id>/`.
-fn data_dir_for(id: synapse_core::VaultId) -> Result<PathBuf> {
-    let dirs = directories::ProjectDirs::from("", "", "synapse").context("cannot determine app-data directory")?;
-    Ok(dirs.data_dir().join("vaults").join(id.to_string()))
-}
-
-fn open_vault(root: &Path, init: bool) -> Result<Vault> {
-    let id = match Vault::manifest_at(root)? {
-        Some(m) => m.id,
-        None if init => {
-            let tmp = tempfile_dir()?;
-            Vault::open(root, &tmp, true)?.id() // creates .synapse/vault.json
+fn open_session(root: &Path, init: bool) -> Result<VaultSession> {
+    VaultSession::open(root, init).map_err(|e| match e {
+        OpenError::NotAVault(p) => {
+            anyhow::anyhow!("{} is not a Synapse vault yet. Re-run with --init to create .synapse/vault.json", p.display())
         }
-        None => {
-            bail!("{} is not a Synapse vault yet. Re-run with --init to create .synapse/vault.json", root.display())
-        }
-    };
-    Ok(Vault::open(root, &data_dir_for(id)?, false)?)
-}
-
-/// Scratch history dir used only while creating a brand-new manifest (nothing is written to it).
-fn tempfile_dir() -> Result<PathBuf> {
-    let d = std::env::temp_dir().join(format!("synapse-init-{}", std::process::id()));
-    std::fs::create_dir_all(&d)?;
-    Ok(d)
+        other => other.into(),
+    })
 }
 
 fn open_indexed(root: &Path) -> Result<(Vault, Index)> {
-    let vault = open_vault(root, false)?;
-    let db = data_dir_for(vault.id())?.join("synapse.db");
-    if !db.exists() {
+    let session = open_session(root, false)?;
+    if !session.data_dir().join("scanner.json").exists() {
         bail!("no index yet — run `synapse index {}` first", root.display());
     }
-    let idx = Index::open(&db)?;
-    Ok((vault, idx))
+    Ok((session.vault, session.index))
 }
 
 fn index_cmd(root: &Path, init: bool, rebuild: bool) -> Result<()> {
-    let vault = open_vault(root, init)?;
-    let dir = data_dir_for(vault.id())?;
-    let db = dir.join("synapse.db");
-    let scanner_state = dir.join("scanner.json");
-    if rebuild {
-        for f in [&db, &scanner_state] {
-            let _ = std::fs::remove_file(f);
-        }
-        for suffix in ["-wal", "-shm"] {
-            let _ = std::fs::remove_file(dir.join(format!("synapse.db{suffix}")));
-        }
-    }
-    let mut scanner: Scanner =
-        std::fs::read(&scanner_state).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-    scanner.rules = IgnoreRules::default();
-    let mut idx = Index::open(&db)?;
+    let mut session = open_session(root, init)?;
     let t0 = std::time::Instant::now();
-    let rep = reindex(&vault, &mut scanner, &mut idx)?;
-    std::fs::write(&scanner_state, serde_json::to_vec(&scanner)?)?;
+    let rep = if rebuild { session.rebuild()? } else { session.refresh()? };
     println!(
         "Indexed {} · unchanged {} · removed {} · unresolved links {} · {:.0} ms",
         rep.indexed,
@@ -330,8 +294,8 @@ fn index_cmd(root: &Path, init: bool, rebuild: bool) -> Result<()> {
     for (p, e) in &rep.errors {
         println!("  ⚠ {p}: {e}");
     }
-    println!("Contents: {}", idx.stats()?.iter().map(|(k, n)| format!("{k}={n}")).collect::<Vec<_>>().join(" "));
-    println!("Index: {}", db.display());
+    println!("Contents: {}", session.index.stats()?.iter().map(|(k, n)| format!("{k}={n}")).collect::<Vec<_>>().join(" "));
+    println!("Index: {}", session.data_dir().join("synapse.db").display());
     Ok(())
 }
 

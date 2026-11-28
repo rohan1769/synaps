@@ -8,6 +8,7 @@
 
 mod query;
 mod schema;
+pub mod session;
 
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -18,7 +19,8 @@ use synapse_markdown::parse::{LinkKind, TaskStatus};
 use synapse_markdown::{LinkResolver, PARSER_VERSION, ParsedNote, parse_note};
 use synapse_vault::{Scanner, Vault};
 
-pub use query::{Backlink, HIGHLIGHT_END, HIGHLIGHT_START, SearchHit, TaskFilter, TaskRow, UnresolvedLink};
+pub use session::{OpenError, VaultSession, app_data_root, vault_data_dir};
+pub use query::{Backlink, DocumentRow, HIGHLIGHT_END, HIGHLIGHT_START, SearchHit, TaskFilter, TaskRow, UnresolvedLink};
 
 #[derive(Debug, thiserror::Error)]
 pub enum IndexError {
@@ -46,6 +48,8 @@ pub struct ReindexReport {
     pub removed: usize,
     pub errors: Vec<(String, String)>,
     pub unresolved_links: usize,
+    /// Paths that were (re)indexed or removed in this pass.
+    pub changed: Vec<VaultPath>,
 }
 
 impl Index {
@@ -126,18 +130,7 @@ impl Index {
     /// Resolve every link against the current set of documents. Run after a batch of changes:
     /// adding or removing a file can change what *other* notes' links point to.
     pub fn relink(&mut self) -> Result<usize> {
-        let mut resolver = LinkResolver::new();
-        {
-            let mut docs = self.conn.prepare("SELECT path FROM documents")?;
-            let mut aliases = self.conn.prepare("SELECT alias FROM aliases WHERE path = ?1")?;
-            let paths: Vec<String> = docs.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
-            for p in paths {
-                let a: Vec<String> = aliases.query_map([&p], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
-                if let Ok(vp) = VaultPath::new(&p) {
-                    resolver.add(vp, &a);
-                }
-            }
-        }
+        let resolver = self.link_resolver()?;
         let tx = self.conn.transaction()?;
         let rows: Vec<(i64, String, String)> = tx
             .prepare("SELECT rowid, path, target_raw FROM links WHERE kind != 'external'")?
@@ -156,6 +149,29 @@ impl Index {
         }
         tx.commit()?;
         Ok(unresolved)
+    }
+
+    /// Index one Markdown file right now (after Synapse itself saved it), then re-resolve links.
+    /// The next scan will see the same hash and skip it.
+    pub fn reindex_note(&mut self, path: &VaultPath, text: &str, hash: ContentHash) -> Result<()> {
+        self.upsert_note(path, text, hash)?;
+        self.relink()?;
+        Ok(())
+    }
+
+    /// A resolver over every indexed file and alias (Obsidian link-resolution rules).
+    pub fn link_resolver(&self) -> Result<LinkResolver> {
+        let mut resolver = LinkResolver::new();
+        let mut docs = self.conn.prepare("SELECT path FROM documents")?;
+        let mut aliases = self.conn.prepare("SELECT alias FROM aliases WHERE path = ?1")?;
+        let paths: Vec<String> = docs.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        for p in paths {
+            let a: Vec<String> = aliases.query_map([&p], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+            if let Ok(vp) = VaultPath::new(&p) {
+                resolver.add(vp, &a);
+            }
+        }
+        Ok(resolver)
     }
 
     /// Drop every derived row (used before a full rebuild).
@@ -315,6 +331,7 @@ pub fn reindex(vault: &Vault, scanner: &mut Scanner, index: &mut Index) -> Resul
     for path in &diff.removed {
         index.remove(path)?;
         report.removed += 1;
+        report.changed.push(path.clone());
     }
     // Consider every known file (not only the diff), so a fresh/emptied DB or a parser upgrade
     // is caught up even when the scanner's own state says nothing changed.
@@ -334,7 +351,10 @@ pub fn reindex(vault: &Vault, scanner: &mut Scanner, index: &mut Index) -> Resul
             index.upsert_attachment(&path, hash, size)
         };
         match res {
-            Ok(()) => report.indexed += 1,
+            Ok(()) => {
+                report.indexed += 1;
+                report.changed.push(path.clone());
+            }
             Err(e) => report.errors.push((path.to_string(), e.to_string())),
         }
     }

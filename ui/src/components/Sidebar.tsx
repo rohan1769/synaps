@@ -1,0 +1,204 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { asApiError, commands, type FileItem, type SearchResult } from "../api";
+import { useApp } from "../store";
+
+// ---------- file tree ----------
+interface Folder {
+  name: string;
+  path: string;
+  folders: Map<string, Folder>;
+  files: FileItem[];
+}
+
+function buildTree(files: FileItem[]): Folder {
+  const root: Folder = { name: "", path: "", folders: new Map(), files: [] };
+  for (const f of files) {
+    const parts = f.path.split("/");
+    let node = root;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const p = parts.slice(0, i + 1).join("/");
+      if (!node.folders.has(parts[i])) node.folders.set(parts[i], { name: parts[i], path: p, folders: new Map(), files: [] });
+      node = node.folders.get(parts[i])!;
+    }
+    node.files.push(f);
+  }
+  return root;
+}
+
+function FolderView({ folder, depth }: { folder: Folder; depth: number }) {
+  const { expanded, toggleFolder, openNote, openPath } = useApp();
+  const folders = [...folder.folders.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const files = [...folder.files].sort((a, b) => a.path.localeCompare(b.path));
+  return (
+    <ul className="tree" role={depth === 0 ? "tree" : "group"}>
+      {folders.map((f) => {
+        const open = expanded.has(f.path);
+        return (
+          <li key={f.path} role="treeitem" aria-expanded={open}>
+            <button className="tree-row folder" style={{ paddingLeft: 8 + depth * 14 }} onClick={() => toggleFolder(f.path)}>
+              <span className="chev">{open ? "▾" : "▸"}</span>
+              {f.name}
+            </button>
+            {open && <FolderView folder={f} depth={depth + 1} />}
+          </li>
+        );
+      })}
+      {files.map((f) => {
+        const name = f.path.slice(f.path.lastIndexOf("/") + 1);
+        const isNote = f.kind === "markdown";
+        return (
+          <li key={f.path} role="treeitem">
+            {isNote ? (
+              <button
+                className={`tree-row file${openPath === f.path ? " active" : ""}`}
+                style={{ paddingLeft: 22 + depth * 14 }}
+                onClick={() => openNote(f.path)}
+                title={f.path}
+              >
+                {name.replace(/\.md$/i, "")}
+                {f.note_type && f.note_type !== "note" && <span className="badge">{f.note_type}</span>}
+              </button>
+            ) : (
+              <span className="tree-row attachment" style={{ paddingLeft: 22 + depth * 14 }} title={`${f.path} (attachments open in M1.3)`}>
+                {name}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function NewNote() {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState("");
+  const { refreshFiles, openNote, flash, openPath } = useApp();
+  const folder = openPath && openPath.includes("/") ? openPath.slice(0, openPath.lastIndexOf("/")) : "";
+
+  async function create() {
+    const title = name.trim().replace(/[\\/:*?"<>|]/g, "-");
+    if (!title) return;
+    const path = `${folder ? folder + "/" : ""}${title}.md`;
+    try {
+      await commands.createNote(path, `# ${title}\n\n`);
+      await refreshFiles();
+      openNote(path);
+      setEditing(false);
+      setName("");
+    } catch (e) {
+      flash(asApiError(e).message);
+    }
+  }
+
+  if (!editing) {
+    return (
+      <button className="primary small" onClick={() => setEditing(true)} title="Create a note next to the open one">
+        + New note
+      </button>
+    );
+  }
+  return (
+    <form
+      className="new-note"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void create();
+      }}
+    >
+      <input
+        autoFocus
+        aria-label="New note name"
+        placeholder={`Name${folder ? ` (in ${folder})` : ""}`}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
+      />
+    </form>
+  );
+}
+
+export function FilesPanel() {
+  const files = useApp((s) => s.files);
+  const tree = useMemo(() => buildTree(files), [files]);
+  return (
+    <div className="panel">
+      <div className="panel-head">
+        <span>Files</span>
+        <NewNote />
+      </div>
+      {files.length === 0 ? (
+        <p className="empty">This vault has no notes yet. Create the first one with “+ New note”.</p>
+      ) : (
+        <FolderView folder={tree} depth={0} />
+      )}
+    </div>
+  );
+}
+
+// ---------- search ----------
+function Snippet({ text }: { text: string }) {
+  const parts = text.split(/\u0002|\u0003/);
+  return (
+    <span className="snippet">
+      {parts.map((p, i) => (i % 2 === 1 ? <mark key={i}>{p}</mark> : <span key={i}>{p}</span>))}
+    </span>
+  );
+}
+
+export function SearchPanel() {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const openNote = useApp((s) => s.openNote);
+  const seq = useRef(0);
+
+  useEffect(() => {
+    const id = ++seq.current;
+    const t = window.setTimeout(async () => {
+      if (!q.trim()) {
+        setResults([]);
+        return;
+      }
+      try {
+        const r = await commands.search(q);
+        if (id === seq.current) {
+          setResults(r);
+          setError(null);
+        }
+      } catch (e) {
+        setError(asApiError(e).message);
+      }
+    }, 150);
+    return () => window.clearTimeout(t);
+  }, [q]);
+
+  return (
+    <div className="panel">
+      <div className="panel-head">
+        <span>Search</span>
+      </div>
+      <input
+        className="search-input"
+        autoFocus
+        aria-label="Search notes"
+        placeholder="Search notes…"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+      />
+      {error && <p className="empty">{error}</p>}
+      {q.trim() && results.length === 0 && !error && <p className="empty">No matches.</p>}
+      <ul className="results">
+        {results.map((r) => (
+          <li key={r.path}>
+            <button className="result" onClick={() => openNote(r.path)}>
+              <span className="result-title">{r.title}</span>
+              <span className="result-path">{r.path}</span>
+              <Snippet text={r.snippet} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

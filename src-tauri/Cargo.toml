@@ -1,0 +1,27 @@
+[package]
+name = "synapse-desktop"
+description = "Synapse desktop app: thin Tauri shell over the Synapse crates."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+synapse-core.workspace = true
+synapse-index.workspace = true
+synapse-vault.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+specta = { version = "=2.0.0-rc.28", features = ["derive"] }
+specta-typescript = "=0.0.15"
+tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
+
+[lints]
+workspace = true

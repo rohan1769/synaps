@@ -38,6 +38,14 @@ pub struct TaskRow {
     pub recurrence: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct DocumentRow {
+    pub path: String,
+    pub kind: String,
+    pub note_type: Option<String>,
+    pub title: String,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct TaskFilter {
     /// Only open tasks (todo / in progress).
@@ -127,6 +135,15 @@ impl Index {
         )?;
         let rows = st.query_map(params![fts, limit as i64], |r| {
             Ok(SearchHit { path: r.get(0)?, title: r.get(1)?, snippet: r.get(2)?, score: r.get(3)? })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Every indexed file, sorted by path (for the file tree).
+    pub fn documents(&self) -> Result<Vec<DocumentRow>> {
+        let mut st = self.conn().prepare("SELECT path, kind, note_type, title FROM documents ORDER BY path")?;
+        let rows = st.query_map([], |r| {
+            Ok(DocumentRow { path: r.get(0)?, kind: r.get(1)?, note_type: r.get(2)?, title: r.get(3)? })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }

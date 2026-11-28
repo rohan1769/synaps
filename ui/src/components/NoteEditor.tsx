@@ -1,0 +1,268 @@
+// The note editor. Responsibilities:
+//  * load a note and remember the on-disk hash of exactly what was loaded;
+//  * autosave ~0.8 s after typing stops (and on Ctrl+S / switching notes) with compare-and-swap:
+//    the save names the hash it expects to replace, so it can never overwrite an outside edit;
+//  * when the file changes on disk: reload silently if there are no unsaved edits, otherwise show
+//    a conflict banner and let the user choose. Nothing is ever lost without a decision.
+
+import { useEffect, useRef, useState } from "react";
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { markdown } from "@codemirror/lang-markdown";
+import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
+import { Annotation, EditorState } from "@codemirror/state";
+import { drawSelection, EditorView, highlightActiveLine, keymap } from "@codemirror/view";
+import { asApiError, commands, events, stem } from "../api";
+import { livePreview } from "../editor/livePreview";
+import { followLinkOnClick, wikilinkCompletion } from "../editor/wikilinks";
+import { useApp } from "../store";
+
+const AUTOSAVE_MS = 800;
+/** Marks transactions that load content from disk, so they don't count as user edits. */
+const fromDisk = Annotation.define<boolean>();
+
+type Conflict = { diskHash: string | null };
+
+export function NoteEditor({ path }: { path: string }) {
+  const host = useRef<HTMLDivElement>(null);
+  const view = useRef<EditorView | null>(null);
+  const hash = useRef<string | null>(null); // on-disk hash of the last loaded/saved text
+  const savedText = useRef<string>("");
+  const timer = useRef<number | undefined>(undefined);
+  const saving = useRef<Promise<void> | null>(null);
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const conflictRef = useRef<Conflict | null>(null);
+  conflictRef.current = conflict;
+
+  const { setSaveState, openNote, flash, refreshFiles } = useApp.getState();
+
+  // ---- save -------------------------------------------------------------------------------
+  async function save(): Promise<void> {
+    if (saving.current) await saving.current; // serialise saves
+    const v = view.current;
+    if (!v || hash.current === null || conflictRef.current) return;
+    const text = v.state.doc.toString();
+    if (text === savedText.current) {
+      setSaveState("saved");
+      return;
+    }
+    setSaveState("saving");
+    saving.current = (async () => {
+      try {
+        hash.current = await commands.saveNote(path, text, hash.current!);
+        savedText.current = text;
+        setSaveState(v.state.doc.toString() === text ? "saved" : "dirty");
+      } catch (e) {
+        const err = asApiError(e);
+        if (err.kind === "conflict") {
+          setConflict({ diskHash: err.current_hash });
+          setSaveState("conflict");
+        } else {
+          setSaveState("error");
+          flash(`Could not save ${path}: ${err.message}`);
+        }
+      } finally {
+        saving.current = null;
+      }
+    })();
+    await saving.current;
+  }
+
+  function scheduleSave() {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void save(), AUTOSAVE_MS);
+  }
+
+  function replaceFromDisk(text: string, diskHash: string) {
+    const v = view.current;
+    if (!v) return;
+    const anchor = Math.min(v.state.selection.main.anchor, text.length);
+    v.dispatch({
+      changes: { from: 0, to: v.state.doc.length, insert: text },
+      selection: { anchor },
+      annotations: fromDisk.of(true),
+    });
+    hash.current = diskHash;
+    savedText.current = text;
+    setSaveState("saved");
+  }
+
+  async function followLink(target: string) {
+    await save();
+    try {
+      const resolved = await commands.resolveLink(path, target);
+      if (resolved) {
+        openNote(resolved);
+        return;
+      }
+      const newPath = `${target}.md`;
+      await commands.createNote(newPath, `# ${target}\n\n`);
+      await refreshFiles();
+      openNote(newPath);
+      flash(`Created ${newPath}`);
+    } catch (e) {
+      flash(asApiError(e).message);
+    }
+  }
+
+  // ---- create the editor once per note ---------------------------------------------------
+  useEffect(() => {
+    let cancelled = false;
+    setConflict(null);
+    setLoadError(null);
+    hash.current = null;
+    (async () => {
+      try {
+        const note = await commands.readNote(path);
+        if (cancelled || !host.current) return;
+        hash.current = note.hash;
+        savedText.current = note.text;
+        setSaveState("saved");
+        view.current = new EditorView({
+          parent: host.current,
+          state: EditorState.create({
+            doc: note.text,
+            extensions: [
+              history(),
+              drawSelection(),
+              highlightActiveLine(),
+              bracketMatching(),
+              highlightSelectionMatches(),
+              markdown(),
+              syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+              EditorView.lineWrapping,
+              livePreview,
+              wikilinkCompletion(() =>
+                useApp
+                  .getState()
+                  .files.filter((f) => f.kind === "markdown")
+                  .map((f) => ({ name: stem(f.path), path: f.path })),
+              ),
+              followLinkOnClick((t) => void followLink(t)),
+              keymap.of([
+                { key: "Mod-s", preventDefault: true, run: () => (void save(), true) },
+                indentWithTab,
+                ...defaultKeymap,
+                ...historyKeymap,
+                ...searchKeymap,
+              ]),
+              EditorView.updateListener.of((u) => {
+                if (!u.docChanged || u.transactions.some((t) => t.annotation(fromDisk))) return;
+                if (conflictRef.current) return;
+                setSaveState("dirty");
+                scheduleSave();
+              }),
+              EditorView.contentAttributes.of({ "aria-label": `Editor: ${path}` }),
+            ],
+          }),
+        });
+        view.current.focus();
+      } catch (e) {
+        if (!cancelled) setLoadError(asApiError(e).message);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer.current);
+      const v = view.current;
+      // flush pending edits for this note before tearing down
+      if (v && hash.current && !conflictRef.current && v.state.doc.toString() !== savedText.current) {
+        const text = v.state.doc.toString();
+        void commands.saveNote(path, text, hash.current).catch((e) => {
+          const err = asApiError(e);
+          flash(`Unsaved changes to ${path} were NOT written: ${err.message}. They are still in local history if the file changed.`);
+        });
+      }
+      v?.destroy();
+      view.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
+
+  // ---- outside changes --------------------------------------------------------------------
+  useEffect(() => {
+    const un = events.vaultChanged.listen(async (e) => {
+      if (!e.payload.paths.includes(path) || !view.current) return;
+      try {
+        const disk = await commands.readNote(path);
+        if (disk.hash === hash.current) return; // our own save
+        const dirty = view.current.state.doc.toString() !== savedText.current;
+        if (!dirty) {
+          replaceFromDisk(disk.text, disk.hash);
+          flash(`${stem(path)} was updated on disk`);
+        } else {
+          setConflict({ diskHash: disk.hash });
+          setSaveState("conflict");
+        }
+      } catch (err) {
+        const ae = asApiError(err);
+        if (ae.kind === "not_found") {
+          setConflict({ diskHash: null });
+          setSaveState("conflict");
+        }
+      }
+    });
+    return () => {
+      void un.then((f) => f());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
+
+  // ---- conflict resolution ----------------------------------------------------------------
+  async function reloadFromDisk() {
+    try {
+      const disk = await commands.readNote(path);
+      setConflict(null);
+      replaceFromDisk(disk.text, disk.hash);
+    } catch (e) {
+      flash(asApiError(e).message);
+    }
+  }
+
+  async function keepMine() {
+    const v = view.current;
+    if (!v || !conflict) return;
+    const text = v.state.doc.toString();
+    try {
+      // Explicit user decision: replace the on-disk version (it is kept in local history).
+      hash.current =
+        conflict.diskHash === null
+          ? (await commands.createNote(path, text)).hash
+          : await commands.saveNote(path, text, conflict.diskHash);
+      savedText.current = text;
+      setConflict(null);
+      setSaveState("saved");
+    } catch (e) {
+      const err = asApiError(e);
+      if (err.kind === "conflict") setConflict({ diskHash: err.current_hash });
+      else flash(err.message);
+    }
+  }
+
+  return (
+    <div className="note">
+      <div className="note-header">
+        <span className="note-path">{path}</span>
+      </div>
+      {conflict && (
+        <div className="banner conflict" role="alert">
+          <strong>
+            {conflict.diskHash === null
+              ? "This note was deleted or moved outside Synapse."
+              : "This note was changed outside Synapse while you had unsaved edits."}
+          </strong>
+          <span> Nothing has been overwritten.</span>
+          <div className="banner-actions">
+            {conflict.diskHash !== null && <button onClick={() => void reloadFromDisk()}>Reload from disk (discard my edits)</button>}
+            <button onClick={() => void keepMine()}>
+              {conflict.diskHash === null ? "Recreate with my version" : "Keep my version (previous kept in history)"}
+            </button>
+          </div>
+        </div>
+      )}
+      {loadError && <div className="banner error" role="alert">{loadError}</div>}
+      <div className="editor-host" ref={host} />
+    </div>
+  );
+}

@@ -5,7 +5,7 @@ Synapse is a local-first, Markdown-first, AI-native **personal Second Brain** de
 ## Current state
 - **M0 approved 2026-11-28** (all ADRs accepted; ADR-003 conditional on the `drive.file` spike).
 - **Current milestone: M1.0 — setup & risk spikes** (see `docs/implementation/milestone-roadmap.md`). Spike results go in `docs/implementation/spikes/`.
-- **M1.1 core crates in progress.** Done: `synapse-core` (IDs, VaultPath, BLAKE3 hashes), `synapse-markdown` (frontmatter split + surgical edits, note parser, link resolver), `synapse-vault` (atomic CAS writes, history store, trash deletes, reconciliation scanner, debounced watcher), `synapse-index` (SQLite WAL, migrations, per-note transactional upserts, relink, backlinks, tasks, FTS5 BM25 search; rebuild ≡ incremental proven by test), `synapse-cli` (`parse`, `scan`, `backlinks`, `index`, `search`, `tasks`, `unresolved`). Next: Tauri app shell + editor spike (M1.0 a/b), then `synapse-jobs` and the app's IPC layer.
+- **M1.1 core crates in progress.** Done: `synapse-core` (IDs, VaultPath, BLAKE3 hashes), `synapse-markdown` (frontmatter split + surgical edits, note parser, link resolver), `synapse-vault` (atomic CAS writes, history store, trash deletes, reconciliation scanner, debounced watcher), `synapse-index` (SQLite WAL, migrations, per-note transactional upserts, relink, backlinks, tasks, FTS5 BM25 search; rebuild ≡ incremental proven by test), `synapse-cli` (`parse`, `scan`, `backlinks`, `index`, `search`, `tasks`, `unresolved`). **M1.2a desktop app**: `src-tauri/` (typed commands via tauri-specta, watcher thread + periodic reconcile, recent vaults) and `ui/` (React 19 + Zustand + CodeMirror 6: welcome/open/init flow, file tree, new note, editor with live preview, `[[` autocomplete, Ctrl+click links, autosave with compare-and-swap + conflict banner, search, backlinks, status bar). Next: M1.2b (command palette/quick switcher, rename with link updates, attachments, history UI), then M1.3 capture/inbox/daily.
 - M1.0 spikes: (a) editor latency ✅, (b) Wayland shortcut ✅, (d) Qdrant sidecar ✅ (tuned config adopted). (c) Drive `drive.file` cross-device check still pending (user needs a Google Cloud OAuth client). Write-ups in `docs/implementation/spikes/`.
 - crates.io downloads from this network are flaky: use `CARGO_HTTP_TIMEOUT=30 CARGO_NET_RETRY=60 CARGO_HTTP_MULTIPLEXING=false` for fetches.
 
@@ -36,6 +36,9 @@ Synapse is a local-first, Markdown-first, AI-native **personal Second Brain** de
 - Installed: git, Node 24, Docker 29, sqlite3 3.54, Python 3.14, KWallet 6 (Secret Service). Rust 1.100 installed via user-space rustup. System packages installed (webkit2gtk-4.1, pnpm, just, cargo-nextest, mold, clang) (see `docs/implementation/deployment-guide.md`).
 
 ## Commands
+- `just app` (or `cd ui && pnpm app`): run the desktop app in dev mode. Tauri CLI needs `TAURI_APP_PATH=../src-tauri` because `ui/` and `src-tauri/` are siblings (the script sets it).
+- `just bindings`: regenerate `ui/src/bindings.ts` after changing commands/DTOs in `src-tauri` (also regenerated on every debug app start).
+- `cd ui && pnpm typecheck`: TypeScript check.
 Rust is installed via user-space rustup (`~/.cargo/bin`; add it to PATH). `just` recipes (see `justfile`):
 - `cargo test --workspace` / `just test`: all tests (unit, proptest, insta snapshots)
 - `just ci`: fmt check + clippy `-D warnings` + tests
