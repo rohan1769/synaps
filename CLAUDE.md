@@ -5,7 +5,8 @@ Synapse is a local-first, Markdown-first, AI-native **personal Second Brain** de
 ## Current state
 - **M0 approved 2026-11-28** (all ADRs accepted; ADR-003 conditional on the `drive.file` spike).
 - **Current milestone: M1.0 — setup & risk spikes** (see `docs/implementation/milestone-roadmap.md`). Spike results go in `docs/implementation/spikes/`.
-- No application code yet.
+- **M1.1 core crates in progress.** Done: `synapse-core` (IDs, VaultPath, BLAKE3 hashes), `synapse-markdown` (frontmatter split + surgical edits, note parser, link resolver), `synapse-cli` (`parse`, `scan`, `backlinks`). Next: `synapse-vault` (atomic writes, watcher, history), `synapse-index` (SQLite), `synapse-jobs`.
+- Spikes pending user action: (c) Drive `drive.file` check, (d) Qdrant sidecar benchmark; (a)/(b) need webkit2gtk-4.1 (sudo pacman).
 
 ## Non-negotiable architecture rules
 1. **Authored or confirmed → Markdown (synced). Derived → SQLite/Qdrant (device-local, rebuildable). Rejected → per-device feedback JSONL.** (ADR-002)
@@ -31,10 +32,16 @@ Synapse is a local-first, Markdown-first, AI-native **personal Second Brain** de
 ## Environment notes (dev machine)
 - CachyOS, KDE Plasma 6 **Wayland**, **NVIDIA GTX 1050 Ti on the legacy 580 driver**. WebKitGTK may need `__NV_DISABLE_EXPLICIT_SYNC=1` / `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
 - Repo lives at `~/dev/synapse` (btrfs). `/run/media/rohans/New Volume/synapse` is a symlink to it (old NTFS location). Use the NTFS volume only for watcher/cross-OS test vaults.
-- Installed: git, Node 24, Docker 29, sqlite3 3.54, Python 3.14, KWallet 6 (Secret Service). **Not yet installed:** Rust toolchain, webkit2gtk-4.1, pnpm (see `docs/implementation/deployment-guide.md`).
+- Installed: git, Node 24, Docker 29, sqlite3 3.54, Python 3.14, KWallet 6 (Secret Service). Rust 1.100 installed via user-space rustup. **Not yet installed (needs sudo):** webkit2gtk-4.1, pnpm, just, cargo-nextest, mold (see `docs/implementation/deployment-guide.md`).
 
 ## Commands
-_None yet. Will be added in M1.0 (`just dev`, `just test`, `just ci`)._
+Rust is installed via user-space rustup (`~/.cargo/bin`; add it to PATH). `just` recipes (see `justfile`):
+- `cargo test --workspace` / `just test`: all tests (unit, proptest, insta snapshots)
+- `just ci`: fmt check + clippy `-D warnings` + tests
+- `cargo run -q -p synapse-cli -- scan <vault>` / `just scan <vault>`: vault health report
+- `cargo run -q -p synapse-cli -- backlinks <vault> <note>`
+- `cargo run -q -p synapse-cli -- parse <file.md>`: parser output as JSON
+- `cargo insta review`: review snapshot changes (needs `cargo install cargo-insta`)
 
 ## Conventions (planned)
 - Rust: stable toolchain, `cargo fmt`, `clippy -D warnings`, `cargo nextest`, `insta` snapshots, `proptest` for invariants, `thiserror` in libraries / `anyhow` at edges, `tracing` for logs (no note content or secrets).
