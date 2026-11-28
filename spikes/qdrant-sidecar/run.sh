@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 # Spike M1.0(d): Qdrant as a loopback-only, supervised sidecar.
 # Measures: startup→/readyz time, idle RSS, RSS + query latency after N points, loopback-only binding.
-# Usage: bash spikes/qdrant-sidecar/run.sh [N_POINTS=50000] [DIMS=384]
+# Usage: bash spikes/qdrant-sidecar/run.sh [N_POINTS=50000] [DIMS=384] [PROFILE=default|lowmem]
 set -euo pipefail
 
 QDRANT_VERSION="v1.20.2"
 N="${1:-50000}"
 DIMS="${2:-384}"
+PROFILE="${3:-default}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="${XDG_CACHE_HOME:-$HOME/.cache}/synapse-spikes/qdrant"
 mkdir -p "$WORK"
+
+# Mirror all output into a results file so it can be reviewed afterwards.
+RESULTS="$HERE/results-${N}x${DIMS}-${PROFILE}-$(date +%Y%m%d-%H%M%S).txt"
+exec > >(tee "$RESULTS") 2>&1
+echo "Synapse Qdrant spike [$PROFILE] — $(date -Is) — host $(uname -sr), $(nproc) cores, $(free -h | awk '/Mem:/{print $2}') RAM"
 BIN="$WORK/qdrant-$QDRANT_VERSION"
 
 if [[ ! -x "$BIN" ]]; then
@@ -46,28 +52,40 @@ EOF
 API_KEY="$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
 export QDRANT__SERVICE__API_KEY="$API_KEY"   # env var, never argv
 
-START=$(date +%s.%N)
-"$BIN" --config-path "$WORK/config.yaml" > "$WORK/qdrant.log" 2>&1 &
-QPID=$!
-trap 'kill -TERM $QPID 2>/dev/null; wait $QPID 2>/dev/null || true' EXIT
+# start_qdrant: launches Qdrant on the configured storage and waits for /readyz.
+start_qdrant() {
+  local start; start=$(date +%s.%N)
+  "$BIN" --config-path "$WORK/config.yaml" >> "$WORK/qdrant.log" 2>&1 &
+  QPID=$!
+  trap 'kill -TERM $QPID 2>/dev/null; wait $QPID 2>/dev/null || true' EXIT
+  until curl -fs -H "api-key: $API_KEY" "http://127.0.0.1:$HTTP_PORT/readyz" >/dev/null 2>&1; do
+    kill -0 $QPID 2>/dev/null || { echo "Qdrant exited:"; cat "$WORK/qdrant.log"; exit 1; }
+    sleep 0.02
+  done
+  echo "startup_to_readyz_ms=$(python3 -c "print(round(($(date +%s.%N)-$start)*1000))") pid=$QPID"
+}
 
-until curl -fs -H "api-key: $API_KEY" "http://127.0.0.1:$HTTP_PORT/readyz" >/dev/null 2>&1; do
-  kill -0 $QPID 2>/dev/null || { echo "Qdrant exited:"; cat "$WORK/qdrant.log"; exit 1; }
-  sleep 0.02
-done
-READY=$(python3 -c "print(round(($(date +%s.%N)-$START)*1000))")
-echo "Qdrant $("$BIN" --version 2>/dev/null | head -1) pid=$QPID http=$HTTP_PORT grpc=$GRPC_PORT"
-echo "startup_to_readyz_ms=$READY"
-echo "idle_rss_mb=$(( $(awk '/VmRSS/{print $2}' /proc/$QPID/status) / 1024 ))"
+stop_qdrant() {
+  local t0; t0=$(date +%s.%N)
+  kill -TERM $QPID; wait $QPID 2>/dev/null || true
+  trap - EXIT
+  echo "shutdown_ms=$(python3 -c "print(round(($(date +%s.%N)-$t0)*1000))")"
+}
 
+echo "=== phase 1: empty start, security checks, bulk load ==="
+start_qdrant
+echo "Qdrant $("$BIN" --version 2>/dev/null | head -1) http=$HTTP_PORT grpc=$GRPC_PORT"
+echo "idle_mem: $(awk '/^(VmRSS|RssAnon|RssFile):/{printf "%s=%dMB ", $1, $2/1024}' /proc/$QPID/status)"
 echo "--- binding check (expect only 127.0.0.1) ---"
 ss -ltnp 2>/dev/null | grep "pid=$QPID" || ss -ltn | grep -E ":($HTTP_PORT|$GRPC_PORT) "
 echo "unauthenticated request status (expect 401/403): $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$HTTP_PORT/collections")"
+python3 -I "$HERE/bench.py" "$HTTP_PORT" "$API_KEY" "$N" "$DIMS" "$QPID" "$PROFILE" load
+stop_qdrant
 
-python3 -I "$HERE/bench.py" "$HTTP_PORT" "$API_KEY" "$N" "$DIMS" "$QPID"
-
-echo "--- graceful shutdown ---"
-T0=$(date +%s.%N); kill -TERM $QPID; wait $QPID 2>/dev/null || true
-echo "shutdown_ms=$(python3 -c "print(round(($(date +%s.%N)-$T0)*1000))")"
-trap - EXIT
+echo "=== phase 2: restart on existing index (daily-use steady state) ==="
+start_qdrant
+python3 -I "$HERE/bench.py" "$HTTP_PORT" "$API_KEY" "$N" "$DIMS" "$QPID" "$PROFILE" steady
+stop_qdrant
 du -sh "$WORK/storage" | awk '{print "storage_on_disk=" $1}'
+echo
+echo "Results saved to $RESULTS"

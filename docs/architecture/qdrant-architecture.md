@@ -43,14 +43,15 @@ Payload indexes: `vault_id` (tenant), `doc_id`, `note_type`, `folder_ancestors`,
 ### Point IDs
 `UUIDv5(SYNAPSE_NS, "{vault_id}/{doc_id}/{chunk_key}")`, where `chunk_key` = heading-anchor path + `#` + ordinal within that section. An edit in one section doesn't shift other sections' IDs. The model is implied by the collection. Upserts are idempotent; deleting a note = delete by filter `doc_id`.
 
-## 4. Memory profile
+## 4. Memory profile (measured — see [spike](../implementation/spikes/qdrant-sidecar.md))
 
-| Size | Config |
-|---|---|
-| < 50k chunks | Defaults |
-| ≥ 50k chunks | `vectors.memory: cold`, int8 scalar quantization `memory: pinned`, `hnsw.memory: cached`, `payload.memory: cold` (Qdrant ≥ 1.19 memory tiers; older `on_disk` guidance is obsolete) |
+**Use Qdrant's default collection settings.** Measured at 200k × 384-d chunks: ≈ 295 MB owned (anonymous) memory in steady state, of which ≈ 200 MB is a fixed baseline; query p95 ≤ 3.3 ms; recall@10 = 1.0 on clustered data; startup 253 ms with the full index.
 
-Estimated resident memory at 200k chunks × 768 dims with that config is ≈ 200 MB + process baseline. **Measure in the M1.0 spike** (RSS, startup time, query latency) before committing to NFR numbers. Recall with quantization is validated against unquantized results using the eval set.
+- Vectors are already memory-mapped by default; the extra page cache is reclaimable by the OS and is not counted as owned memory.
+- The proposed "low-memory" profile (on-disk vectors + int8 quantization in RAM + on-disk HNSW) was **measured to be worse** (+~95 MB owned, no latency or recall gain) and is rejected.
+- Bulk upload causes a transient peak (~800 MB owned in the synthetic benchmark). The embedding pipeline's natural rate limit should keep the real peak far lower; re-measured in M5, with batch size/concurrency caps if needed.
+- **Lazy start:** Qdrant is only started once semantic features are enabled, so the ~200 MB baseline is not paid by users who don't use them.
+- Quantization is reconsidered only for much larger dimensions (e.g. 1024–3072-d remote models), which are also truncated via Matryoshka where possible.
 
 ## 5. What Qdrant is *not* used for (MVP)
 - **Lexical search:** SQLite FTS5 is the keyword engine (needed for UI search, snippets, phrase queries and degraded mode). Qdrant's local BM25 (available since 1.15.2) and 1.20 text-index BM25 are revisited only if the eval shows server-side fusion beats FTS5 + RRF.

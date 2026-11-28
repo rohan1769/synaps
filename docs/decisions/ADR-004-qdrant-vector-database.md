@@ -14,4 +14,4 @@
 ## Consequences
 - **+** Private, rebuildable, safe model migrations, keyword search independent of Qdrant.
 - **−** One more process to package, sign (macOS) and supervise; ~100 MB binary on disk; no Windows ARM64 build.
-- **−** RAM and startup figures are calculated, not measured. A spike in M1.0 measures them before NFRs are final.
+- Measured in the M1.0 spike (200k × 384-d): startup 253 ms, owned memory ≈ 295 MB steady state (≈ 200 MB fixed baseline), query p95 ≤ 3.3 ms, loopback-only and API-key enforcement verified. Default collection settings chosen; Qdrant is started lazily only when semantic features are enabled.
