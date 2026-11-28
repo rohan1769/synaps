@@ -19,14 +19,13 @@ __NV_DISABLE_EXPLICIT_SYNC=1 pnpm tauri dev
 __NV_DISABLE_EXPLICIT_SYNC=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 pnpm tauri dev
 ```
 
-## In the window
+## In the window (results autosave every 5 s; nothing to click)
 
-1. **Shortcut:** KDE may show a dialog asking to allow "Synapse: quick capture" (suggested
-   Ctrl+Alt+Space). Accept it, switch to another app and press the shortcut a few times. The top bar
-   should show "Shortcut fired ✓ (n×)".
-2. Click **Run automated tests** and don't touch anything for ~30 s (600 edits + a scroll test).
-3. Click into the note and **type normally for ~30 s** in a few places (start, middle, end); the top
-   bar shows live typing p95.
-4. Click **Save results**: a `results-<timestamp>.json` is written in this folder.
+1. **Leave it alone for ~30 s**: the automated edit + scroll test starts by itself after 2 s and the
+   log says "Automated tests done ✓".
+2. **Type** normally in the note for ~30 s (top, middle, end). The top bar shows live p95.
+3. **Shortcut:** if KDE shows a permission dialog for "Synapse: quick capture", allow it. Then switch
+   to another app and press the shortcut (suggested Ctrl+Alt+Space) a few times.
+4. Close the window. Results are in `results-<launch-time>.json` in this folder.
 
 Pass criterion (ADR-001): typing p95 < 16 ms.

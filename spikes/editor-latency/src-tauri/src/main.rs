@@ -29,11 +29,14 @@ fn env_info() -> serde_json::Value {
     })
 }
 
+static LAUNCH: std::sync::LazyLock<u64> =
+    std::sync::LazyLock::new(|| SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0));
+
 /// Save results next to the spike so they can be reviewed later.
 #[tauri::command]
 fn save_results(json: String) -> Result<String, String> {
-    let ts = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../results-{ts}.json"));
+    // One file per app launch (overwritten by autosave every few seconds).
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../results-{}.json", *LAUNCH));
     std::fs::write(&path, json).map_err(|e| e.to_string())?;
     Ok(path.canonicalize().unwrap_or(path).display().to_string())
 }

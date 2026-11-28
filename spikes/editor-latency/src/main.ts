@@ -104,21 +104,42 @@ const summary = (xs: number[]) => ({
 const nextFrame = () => new Promise<number>((r) => requestAnimationFrame(r));
 
 // ---------- 1. real typing ----------
+// Captured at the window (earliest point, before CodeMirror's own handlers). `beforeinput` is a
+// fallback for input paths that don't produce a usable keydown (IME, WebKitGTK quirks).
 const typing: number[] = [];
-view.contentDOM.addEventListener(
+const typingViaInput: number[] = [];
+let lastKeydown = -1;
+const inEditor = () => view.hasFocus;
+
+function recordFrom(t0: number, into: number[]) {
+  requestAnimationFrame((frameTs) => {
+    into.push(Math.max(0, frameTs - t0));
+    const all = typing.length ? typing : typingViaInput;
+    if (all.length % 10 === 0) {
+      const s = summary(all);
+      const el = $("typing");
+      el.textContent = `Typing: ${s.n} keys · p50 ${s.p50} ms · p95 ${s.p95} ms · max ${s.max} ms`;
+      el.className = s.p95 < 16 ? "ok" : "bad";
+    }
+  });
+}
+
+window.addEventListener(
   "keydown",
   (e) => {
-    if (e.isComposing || (e.key.length !== 1 && e.key !== "Backspace" && e.key !== "Enter")) return;
-    const t0 = e.timeStamp;
-    requestAnimationFrame((frameTs) => {
-      typing.push(Math.max(0, frameTs - t0));
-      if (typing.length % 10 === 0) {
-        const s = summary(typing);
-        const el = $("typing");
-        el.textContent = `Typing: ${s.n} keys · p50 ${s.p50} ms · p95 ${s.p95} ms · max ${s.max} ms`;
-        el.className = s.p95 < 16 ? "ok" : "bad";
-      }
-    });
+    if (!inEditor() || e.isComposing) return;
+    if (e.key.length !== 1 && e.key !== "Backspace" && e.key !== "Enter") return;
+    lastKeydown = e.timeStamp;
+    recordFrom(e.timeStamp, typing);
+  },
+  { capture: true },
+);
+window.addEventListener(
+  "beforeinput",
+  (e) => {
+    if (!inEditor()) return;
+    // only count inputs that did not come with a keydown we already measured
+    if (e.timeStamp - lastKeydown > 50) recordFrom(e.timeStamp, typingViaInput);
   },
   { capture: true },
 );
@@ -126,8 +147,12 @@ view.contentDOM.addEventListener(
 // ---------- 2 + 3. automated ----------
 const results: Record<string, unknown> = {};
 
+let automatedState = "not started";
 async function runAutomated() {
-  log("Automated edit test: 600 inserts at random positions…");
+  if (automatedState !== "not started") return;
+  automatedState = "running";
+  $("auto").setAttribute("disabled", "");
+  log("Automated edit test: 600 inserts at random positions… (don't touch the window)");
   const original = view.state.doc.toString();
   const sync: number[] = [];
   const frame: number[] = [];
@@ -162,40 +187,54 @@ async function runAutomated() {
   results.scroll_frame_ms = summary(frames);
   results.scroll_dropped_frames = frames.filter((f) => f > 20).length;
   log(`Scroll: ${JSON.stringify(summary(frames))} · dropped(>20ms)=${results.scroll_dropped_frames}`);
-  log("Automated tests done. Now type for ~30 s, then press Save results.", "ok");
+  automatedState = "done";
+  view.scrollDOM.scrollTop = 0;
+  log("Automated tests done ✓  Now click into the note and type for ~30 s, then try the shortcut.", "ok");
+  void save();
 }
 
 $("auto").addEventListener("click", () => void runAutomated());
+setTimeout(() => void runAutomated(), 2000);
 
-$("save").addEventListener("click", async () => {
+const shortcutLog: string[] = [];
+
+async function save(manual = false) {
   const payload = {
     at: new Date().toISOString(),
     userAgent: navigator.userAgent,
     devicePixelRatio: window.devicePixelRatio,
     viewport: `${window.innerWidth}x${window.innerHeight}`,
     doc_lines: view.state.doc.lines,
+    automated_state: automatedState,
     typing_ms: summary(typing),
+    typing_via_beforeinput_ms: summary(typingViaInput),
     shortcut_activations: shortcutCount,
+    shortcut_log: shortcutLog,
     ...results,
     env: isTauri ? await invoke("env_info") : {},
   };
   if (!isTauri) {
-    log(JSON.stringify(payload, null, 2));
+    if (manual) log(JSON.stringify(payload, null, 2));
     return;
   }
   const path = await invoke<string>("save_results", { json: JSON.stringify(payload, null, 2) });
-  log(`Saved to ${path}`, "ok");
-});
+  if (manual) log(`Saved to ${path}`, "ok");
+}
+
+$("save").addEventListener("click", () => void save(true));
+setInterval(() => void save(), 5000); // autosave: nothing is lost when the window is closed
 
 // ---------- quick-capture shortcut (Rust side registers via XDG portal on Wayland) ----------
 let shortcutCount = 0;
 if (isTauri) {
   void listen<string>("shortcut-status", (e) => {
     $("shortcut").textContent = `Shortcut: ${e.payload}`;
+    shortcutLog.push(`${new Date().toISOString()} ${e.payload}`);
     log(`shortcut: ${e.payload}`);
   });
   void listen<string>("shortcut-activated", (e) => {
     shortcutCount++;
+    shortcutLog.push(`${new Date().toISOString()} activated ${e.payload}`);
     $("shortcut").textContent = `Shortcut fired ✓ (${shortcutCount}×, id=${e.payload})`;
     $("shortcut").className = "ok";
     log(`shortcut activated: ${e.payload}`, "ok");
