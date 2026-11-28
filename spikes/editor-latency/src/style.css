@@ -1,0 +1,46 @@
+:root {
+  --bg: #fbfaf7;
+  --fg: #1f1e1c;
+  --muted: #6b6760;
+  --accent: #3b5bdb;
+  --bar: #efece6;
+  --ok: #2b8a3e;
+  --bad: #c92a2a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1b1d;
+    --fg: #e7e5e1;
+    --muted: #9a968f;
+    --accent: #8ca2ff;
+    --bar: #252528;
+    --ok: #69db7c;
+    --bad: #ff8787;
+  }
+}
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.4 system-ui, sans-serif;
+}
+body { display: flex; flex-direction: column; }
+#bar {
+  display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+  padding: 8px 12px; background: var(--bar);
+}
+#bar button { font: inherit; padding: 4px 10px; cursor: pointer; }
+#editor { flex: 1; min-height: 0; }
+#editor .cm-editor { height: 100%; }
+#editor .cm-scroller { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 15px; }
+#log {
+  max-height: 30vh; overflow: auto; padding: 6px 12px; background: var(--bar);
+  font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap;
+}
+.ok { color: var(--ok); }
+.bad { color: var(--bad); }
+.cm-h1 { font-size: 1.6em; font-weight: 700; }
+.cm-h2 { font-size: 1.35em; font-weight: 700; }
+.cm-h3 { font-size: 1.15em; font-weight: 600; }
+.cm-wikilink { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }

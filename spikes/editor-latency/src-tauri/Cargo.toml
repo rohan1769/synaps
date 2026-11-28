@@ -1,0 +1,18 @@
+[package]
+name = "synapse-editor-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Standalone: not part of the main workspace (spike code is throwaway).
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ashpd = { version = "0.14", default-features = false, features = ["tokio", "global_shortcuts"] }
+futures-util = "0.3"

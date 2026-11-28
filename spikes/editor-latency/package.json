@@ -1,0 +1,25 @@
+{
+  "name": "synapse-editor-spike",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6",
+    "@codemirror/lang-markdown": "^6.5",
+    "@codemirror/language": "^6.13",
+    "@codemirror/state": "^6.7",
+    "@codemirror/view": "^6.44",
+    "@tauri-apps/api": "^2.13",
+    "codemirror": "^6.0.2"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13",
+    "typescript": "^7",
+    "vite": "^8"
+  }
+}

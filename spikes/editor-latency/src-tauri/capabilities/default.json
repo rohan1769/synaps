@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Spike: core APIs (events) for the main window only",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
