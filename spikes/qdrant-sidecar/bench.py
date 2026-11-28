@@ -11,8 +11,10 @@ NOT used: in high dimensions they are nearly equidistant, which makes recall mea
 Profiles:
   default  Qdrant defaults (vectors + HNSW + payload in RAM)
   lowmem   vectors on disk + int8 quantization in RAM with rescoring, HNSW/payload on disk
+  tuned    default collection; server capped at 2 HTTP workers + 2 search threads (run.sh);
+           upload paced like the real pipeline: batches of 64 at <= 1000 points/s
 """
-import json, math, random, statistics, sys, time, urllib.request
+import json, math, random, statistics, sys, threading, time, urllib.request
 
 port, key, n, dims, pid, profile, mode = (sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]),
                                           sys.argv[5], sys.argv[6], sys.argv[7])
@@ -37,6 +39,27 @@ def mem():
             if k in ("VmRSS", "RssAnon", "RssFile"):
                 out[k] = int(line.split()[1]) // 1024
     return f"rss={out.get('VmRSS')}MB anon={out.get('RssAnon')}MB file={out.get('RssFile')}MB"
+
+
+def anon_mb():
+    with open(f"/proc/{pid}/status") as f:
+        for line in f:
+            if line.startswith("RssAnon"):
+                return int(line.split()[1]) // 1024
+    return 0
+
+
+class PeakSampler(threading.Thread):
+    """Samples Qdrant's owned memory every 100 ms to catch the true peak during upload."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.peak, self.running = 0, True
+
+    def run(self):
+        while self.running:
+            self.peak = max(self.peak, anon_mb())
+            time.sleep(0.1)
 
 
 def unit(v):
@@ -113,8 +136,15 @@ if mode == "load":
     rng = random.Random(42)
     types = ["note", "daily", "decision", "project", "resource"]
     projects = [f"p{i}" for i in range(30)]
-    t0, batch = time.time(), 500
+    paced = profile == "tuned"
+    batch, rate = (64, 1000.0) if paced else (500, None)
+    sampler = PeakSampler(); sampler.start()
+    t0 = time.time()
     for start in range(0, n, batch):
+        if rate:  # pace like the real embedding pipeline
+            ahead = start / rate - (time.time() - t0)
+            if ahead > 0:
+                time.sleep(ahead)
         pts = [{"id": i, "vector": clustered(rng), "payload": {
             "vault_id": "v1", "doc_id": f"d{i // 6}", "note_type": rng.choice(types),
             "project_ids": rng.sample(projects, rng.randint(0, 2)),
@@ -125,7 +155,9 @@ if mode == "load":
     t1 = time.time()
     while req("GET", f"/collections/{COL}")["result"]["status"] != "green" and time.time() - t1 < 900:
         time.sleep(0.5)
-    print(f"profile={profile} points={n} dims={dims} upsert_s={upsert_s:.1f} optimize_s={time.time() - t1:.1f}")
+    sampler.running = False; sampler.join()
+    print(f"profile={profile} points={n} dims={dims} batch={batch} paced={paced} upsert_s={upsert_s:.1f} optimize_s={time.time() - t1:.1f}")
+    print(f"[upload] peak_anon_mb={sampler.peak}")
     print(f"[after-load] mem: {mem()}")
     time.sleep(20)
     measure("after-load+20s")

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Spike M1.0(d): Qdrant as a loopback-only, supervised sidecar.
 # Measures: startup→/readyz time, idle RSS, RSS + query latency after N points, loopback-only binding.
-# Usage: bash spikes/qdrant-sidecar/run.sh [N_POINTS=50000] [DIMS=384] [PROFILE=default|lowmem]
+# Usage: bash spikes/qdrant-sidecar/run.sh [N_POINTS=50000] [DIMS=384] [PROFILE=default|lowmem|tuned]
 set -euo pipefail
 
 QDRANT_VERSION="v1.20.2"
@@ -42,7 +42,9 @@ storage:
   temp_path: $WORK/tmp
   optimizers:
     max_optimization_threads: 1
+$( [[ "$PROFILE" == tuned ]] && printf '  performance:\n    max_search_threads: 2\n' )
 service:
+$( [[ "$PROFILE" == tuned ]] && printf '  max_workers: 2\n' )
   host: 127.0.0.1
   http_port: $HTTP_PORT
   grpc_port: $GRPC_PORT
