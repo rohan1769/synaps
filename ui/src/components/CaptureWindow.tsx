@@ -106,8 +106,19 @@ export function CaptureWindow() {
   }
 
   async function pickFiles() {
-    const picked = await open({ multiple: true, title: "Attach files to this capture" });
+    setStatus("Choose file(s) in the dialog…");
+    await commands.captureOnTop(false); // otherwise the dialog can open behind this window
+    let picked: string | string[] | null = null;
+    try {
+      picked = await open({ multiple: true, title: "Attach files to this capture" });
+    } finally {
+      await commands.captureOnTop(true);
+    }
     const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
+    if (!paths.length) {
+      setStatus("No file chosen");
+      return;
+    }
     await attachPaths(paths);
   }
 

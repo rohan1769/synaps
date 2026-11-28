@@ -34,6 +34,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::read_image,
             commands::capture,
             commands::hide_capture,
+            commands::capture_on_top,
             commands::inbox_items,
             commands::inbox_to_task,
             commands::inbox_merge,

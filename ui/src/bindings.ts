@@ -49,6 +49,8 @@ export const commands = {
 	/**  Save a quick capture to the Inbox (or to the local spool if no vault is open). */
 	capture: (text: string, now: LocalTime, source: string | null, options?: InvokeOptions) => __TAURI_INVOKE<CaptureResult_Serialize>("capture", { text, now, source }, options),
 	hideCapture: (options?: InvokeOptions) => __TAURI_INVOKE<void>("hide_capture", undefined, options),
+	/**  Toggle "always on top" for the capture window (off while a file picker is open). */
+	captureOnTop: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("capture_on_top", { on }, options),
 	inboxItems: (options?: InvokeOptions) => __TAURI_INVOKE<InboxEntry_Serialize[]>("inbox_items", undefined, options),
 	/**  Turn an inbox item into a task in the daily note for `now`; returns the daily note path. */
 	inboxToTask: (path: string, now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<string>("inbox_to_task", { path, now }, options),

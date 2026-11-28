@@ -410,6 +410,13 @@ pub fn hide_capture(app: AppHandle) {
     crate::capture::hide(&app);
 }
 
+/// Toggle "always on top" for the capture window (off while a file picker is open).
+#[tauri::command]
+#[specta::specta]
+pub fn capture_on_top(app: AppHandle, on: bool) {
+    crate::capture::set_on_top(&app, on);
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn inbox_items(state: State<'_, AppState>) -> Res<Vec<InboxEntry>> {

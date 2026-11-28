@@ -138,3 +138,13 @@ pub fn import_spool(session: &mut VaultSession) -> usize {
     }
     imported
 }
+
+/// Temporarily drop "always on top" so a file picker opened from the capture window isn't hidden behind it.
+pub fn set_on_top(app: &AppHandle, on: bool) {
+    if let Some(w) = app.get_webview_window(CAPTURE_LABEL) {
+        let _ = w.set_always_on_top(on);
+        if on {
+            let _ = w.set_focus();
+        }
+    }
+}
