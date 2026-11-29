@@ -565,8 +565,38 @@ impl VaultSession {
         done: bool,
         today: &str,
     ) -> std::result::Result<String, OpError> {
+        self.set_task_done_guarded(path, line, Some(expected_text), None, done, today)
+    }
+
+    /// Like [`Self::set_task_done`], but guarded by the content hash of the version the caller
+    /// showed (reading mode) instead of the task text.
+    pub fn set_task_done_at(
+        &mut self,
+        path: &VaultPath,
+        line: usize,
+        expected_hash: synapse_core::ContentHash,
+        done: bool,
+        today: &str,
+    ) -> std::result::Result<String, OpError> {
+        self.set_task_done_guarded(path, line, None, Some(expected_hash), done, today)
+    }
+
+    fn set_task_done_guarded(
+        &mut self,
+        path: &VaultPath,
+        line: usize,
+        expected_text: Option<&str>,
+        expected_hash: Option<synapse_core::ContentHash>,
+        done: bool,
+        today: &str,
+    ) -> std::result::Result<String, OpError> {
         let today = synapse_core::Date::parse(today).ok_or_else(|| OpError::Invalid(format!("bad date {today:?}")))?;
         let file = self.vault.read(path)?;
+        if expected_hash.is_some_and(|h| h != file.hash) {
+            return Err(OpError::Invalid(
+                "the note changed since it was shown; it has been refreshed, try again".into(),
+            ));
+        }
         let text = file.text().map_err(OpError::from)?.to_owned();
         let mut lines: Vec<&str> = text.split_inclusive('\n').collect();
         let idx = line
@@ -578,11 +608,13 @@ impl VaultSession {
             Some(c) => (c, "\r\n"),
             None => raw.strip_suffix('\n').map_or((raw, ""), |c| (c, "\n")),
         };
-        let parsed = synapse_markdown::parse_note(content);
-        if parsed.tasks.first().map(|t| t.text.as_str()) != Some(expected_text) {
-            return Err(OpError::Invalid(
-                "the task changed or moved since it was listed; refresh and try again".into(),
-            ));
+        if let Some(expected) = expected_text {
+            let parsed = synapse_markdown::parse_note(content);
+            if parsed.tasks.first().map(|t| t.text.as_str()) != Some(expected) {
+                return Err(OpError::Invalid(
+                    "the task changed or moved since it was listed; refresh and try again".into(),
+                ));
+            }
         }
         let replacement = synapse_markdown::tasks::set_task_done(content, done, today)
             .ok_or_else(|| OpError::Invalid("that line is not a task".into()))?;

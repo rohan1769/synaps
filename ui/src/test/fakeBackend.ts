@@ -207,6 +207,13 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       return `Areas/${name}.md`;
     }),
     setProjectStatus: track("setProjectStatus", (_p: string, _s: string, _n: unknown) => null),
+    renderNote: track("renderNote", (path: string) => ({
+      html: `<h1 data-sourcepos="1:1-1:7">${stem(path)}</h1><ul><li class="task-list-item" data-sourcepos="2:1-2:12"><input type="checkbox" class="task-list-item-checkbox" disabled="" /> do it</li></ul><p><a href="Beta" data-wikilink="true">Beta</a> <a href="https://example.com">ext</a></p>`,
+      body_start_line: 4,
+      hash: hashOf(need(path)),
+      properties: [{ key: "type", value_json: JSON.stringify("project") }],
+    })),
+    toggleTaskAt: track("toggleTaskAt", (_p: string, _l: number, _d: boolean, _t: string, _h: string) => hashOf("y")),
     listDecisions: track("listDecisions", () => [decision("Decisions/Old.md", "Old way", "superseded", null, "Decisions/Use X.md"), decision("Decisions/Use X.md", "Use X", "accepted", "Decisions/Old.md", null, "2020-01-01")]),
     decisionChain: track("decisionChain", (_p: string) => [decision("Decisions/Old.md", "Old way", "superseded", null, "Decisions/Use X.md"), decision("Decisions/Use X.md", "Use X", "accepted", "Decisions/Old.md", null)]),
     createDecision: track("createDecision", (title: string, _p: string | null, _s: string, _n: unknown) => {

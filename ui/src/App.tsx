@@ -1,4 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
+import {
+  CalendarDays,
+  Command,
+  Files,
+  FolderKanban,
+  Inbox as InboxIcon,
+  ListChecks,
+  Scale,
+  Search as SearchIcon,
+  Target,
+} from "lucide-react";
 import { commands, events } from "./api";
 import { Backlinks } from "./components/Backlinks";
 import { ImageViewer, isImagePath } from "./components/ImageViewer";
@@ -45,6 +56,31 @@ function StatusBar() {
         Switch vault
       </button>
     </footer>
+  );
+}
+
+/** A left-rail navigation item: icon over a short label, optional count badge. */
+function RailItem({
+  icon: Icon,
+  label,
+  title,
+  active,
+  count,
+  onClick,
+}: {
+  icon: ComponentType<{ size?: number; strokeWidth?: number; "aria-hidden"?: boolean }>;
+  label: string;
+  title: string;
+  active?: boolean;
+  count?: number;
+  onClick: () => void;
+}) {
+  return (
+    <button className={`rail-item${active ? " active" : ""}`} aria-pressed={active === undefined ? undefined : active} onClick={onClick} title={title}>
+      <Icon size={18} strokeWidth={1.8} aria-hidden />
+      <span className="rail-label">{label}</span>
+      {!!count && <span className="rail-count">{count > 99 ? "99+" : count}</span>}
+    </button>
   );
 }
 
@@ -95,6 +131,11 @@ function Workspace() {
         void openToday();
         return;
       }
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "e" && useApp.getState().openPath) {
+        e.preventDefault();
+        requestNoteAction("toggle-mode");
+        return;
+      }
       if (mod && !e.shiftKey && e.key.toLowerCase() === "i") {
         e.preventDefault();
         setMainView("inbox");
@@ -126,40 +167,18 @@ function Workspace() {
   return (
     <div className="workspace">
       <nav className="rail" aria-label="Views">
-        <button onClick={() => void openToday()} title="Today's daily note (Ctrl+T)">
-          Today
-        </button>
-        <button
-          className={mainView === "inbox" ? "active" : ""}
-          aria-pressed={mainView === "inbox"}
-          onClick={() => setMainView("inbox")}
-          title="Process captured items (Ctrl+I)"
-        >
-          Inbox{inboxCount > 0 && <span className="rail-count">{inboxCount}</span>}
-        </button>
-        <button className={mainView === "tasks" ? "active" : ""} aria-pressed={mainView === "tasks"} onClick={() => setMainView("tasks")} title="Tasks across the vault">
-          Tasks
-        </button>
-        <button className={mainView === "decisions" ? "active" : ""} aria-pressed={mainView === "decisions"} onClick={() => setMainView("decisions")} title="Decision journal">
-          Decisions
-        </button>
-        <button className={mainView === "projects" ? "active" : ""} aria-pressed={mainView === "projects"} onClick={() => setMainView("projects")} title="Projects">
-          Projects
-        </button>
-        <button className={mainView === "areas" ? "active" : ""} aria-pressed={mainView === "areas"} onClick={() => setMainView("areas")} title="Areas">
-          Areas
-        </button>
+        <RailItem icon={CalendarDays} label="Today" title="Today's daily note (Ctrl+T)" onClick={() => void openToday()} />
+        <RailItem icon={InboxIcon} label="Inbox" title="Process captured items (Ctrl+I)" active={mainView === "inbox"} count={inboxCount} onClick={() => setMainView("inbox")} />
+        <RailItem icon={ListChecks} label="Tasks" title="Tasks across the vault" active={mainView === "tasks"} onClick={() => setMainView("tasks")} />
         <span className="rail-sep" />
-        <button className={sidebar === "files" ? "active" : ""} aria-pressed={sidebar === "files"} onClick={() => setSidebar("files")} title="Files (Ctrl+Shift+E)">
-          Files
-        </button>
-        <button className={sidebar === "search" ? "active" : ""} aria-pressed={sidebar === "search"} onClick={() => setSidebar("search")} title="Search (Ctrl+Shift+F)">
-          Search
-        </button>
+        <RailItem icon={FolderKanban} label="Projects" title="Projects" active={mainView === "projects"} onClick={() => setMainView("projects")} />
+        <RailItem icon={Target} label="Areas" title="Areas of responsibility" active={mainView === "areas"} onClick={() => setMainView("areas")} />
+        <RailItem icon={Scale} label="Decisions" title="Decision journal" active={mainView === "decisions"} onClick={() => setMainView("decisions")} />
+        <span className="rail-sep" />
+        <RailItem icon={Files} label="Files" title="File tree (Ctrl+Shift+E)" active={sidebar === "files"} onClick={() => setSidebar("files")} />
+        <RailItem icon={SearchIcon} label="Search" title="Search notes (Ctrl+Shift+F)" active={sidebar === "search"} onClick={() => setSidebar("search")} />
         <span className="rail-spacer" />
-        <button onClick={() => setPalette("commands")} title="Command palette (Ctrl+P)">
-          ⌘ Cmds
-        </button>
+        <RailItem icon={Command} label="Commands" title="Command palette (Ctrl+P)" onClick={() => setPalette("commands")} />
       </nav>
       {palette === "switcher" && <QuickSwitcher onClose={() => setPalette(null)} />}
       {palette === "commands" && (

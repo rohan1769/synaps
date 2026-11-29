@@ -21,6 +21,9 @@ vi.mock("../bindings", () => ({
 }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: async () => () => {} }) }));
+vi.mock("@tauri-apps/plugin-opener", () => ({
+  openUrl: async () => void globalThis.__fake.calls.push("opener.openUrl"),
+}));
 vi.mock("@tauri-apps/plugin-dialog", () => ({
   open: async () => {
     globalThis.__fake.calls.push("dialog.open"); // the native picker opened (user cancelled)
@@ -97,9 +100,18 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: "note in reading mode",
+    fake: {},
+    enter: async ({ useApp }) => {
+      localStorage.setItem("synapse.mode", "read");
+      await act(async () => useApp.getState().openNote("Projects/Alpha.md"));
+    },
+  },
+  {
     name: "note with properties panel",
     fake: {},
     enter: async ({ useApp }) => {
+      localStorage.setItem("synapse.mode", "edit");
       localStorage.setItem("synapse.propsOpen", "1");
       await act(async () => useApp.getState().openNote("Projects/Alpha.md"));
     },

@@ -6,6 +6,7 @@
 //    a conflict banner and let the user choose. Nothing is ever lost without a decision.
 
 import { useEffect, useRef, useState } from "react";
+import { History, PencilLine, SlidersHorizontal, Trash2 } from "lucide-react";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
@@ -21,6 +22,7 @@ import { useApp } from "../store";
 import { DAILY_RE, localDay, localNow } from "../time";
 import { DeleteDialog, HistoryDialog, RenameDialog } from "./NoteDialogs";
 import { PropertiesPanel } from "./PropertiesPanel";
+import { ReadingView } from "./ReadingView";
 
 const AUTOSAVE_MS = 800;
 /** Marks transactions that load content from disk, so they don't count as user edits. */
@@ -41,6 +43,16 @@ export function NoteEditor({ path }: { path: string }) {
   conflictRef.current = conflict;
   const [dialog, setDialog] = useState<"rename" | "delete" | "history" | null>(null);
   const [propsOpen, setPropsOpen] = useState(() => localStorage.getItem("synapse.propsOpen") === "1");
+  const [mode, setMode] = useState<"edit" | "read">(() => (localStorage.getItem("synapse.mode") === "read" ? "read" : "edit"));
+
+  /** Switch between editing and reading; unsaved edits are saved first so reading shows them. */
+  async function switchMode(next?: "edit" | "read") {
+    const target = next ?? (mode === "edit" ? "read" : "edit");
+    if (target === "read") await flush();
+    localStorage.setItem("synapse.mode", target);
+    setMode(target);
+    if (target === "edit") window.setTimeout(() => view.current?.focus(), 0);
+  }
   const [docText, setDocText] = useState("");
   const propsTimer = useRef<number | undefined>(undefined);
 
@@ -66,6 +78,10 @@ export function NoteEditor({ path }: { path: string }) {
   useEffect(() => {
     if (!noteAction) return;
     useApp.getState().requestNoteAction(null);
+    if (noteAction === "toggle-mode") {
+      void switchMode();
+      return;
+    }
     if (noteAction === "paste-image") {
       void pasteImageFromClipboard((m) => flash(m)).then((link) => {
         if (link && view.current) insertEmbeds(view.current, [link]);
@@ -331,11 +347,20 @@ export function NoteEditor({ path }: { path: string }) {
   return (
     <div className="note">
       <div className="note-header">
-        <span className="note-path">{path}</span>
+        <Breadcrumb path={path} />
         {DAILY_RE.test(path) && <DailyNav path={path} />}
         <span className="note-actions">
+          <span className="mode-switch" role="group" aria-label="View mode">
+            <button className={mode === "edit" ? "on" : ""} aria-pressed={mode === "edit"} onClick={() => void switchMode("edit")} title="Edit (Ctrl+E toggles)">
+              Edit
+            </button>
+            <button className={mode === "read" ? "on" : ""} aria-pressed={mode === "read"} onClick={() => void switchMode("read")} title="Read (Ctrl+E toggles)">
+              Read
+            </button>
+          </span>
           <button
-            className="link"
+            className="icon-btn"
+            aria-label="Properties"
             aria-pressed={propsOpen}
             onClick={() => {
               setPropsOpen((o) => {
@@ -343,18 +368,18 @@ export function NoteEditor({ path }: { path: string }) {
                 return !o;
               });
             }}
-            title="Show or hide this note's properties (frontmatter)"
+            title="Properties (frontmatter)"
           >
-            Properties
+            <SlidersHorizontal size={16} aria-hidden />
           </button>
-          <button className="link" onClick={() => setDialog("rename")} title="Rename or move (F2)">
-            Rename
+          <button className="icon-btn" aria-label="Rename or move" onClick={() => setDialog("rename")} title="Rename or move (F2)">
+            <PencilLine size={16} aria-hidden />
           </button>
-          <button className="link" onClick={() => setDialog("history")} title="Earlier versions">
-            History
+          <button className="icon-btn" aria-label="History" onClick={() => setDialog("history")} title="Earlier versions (history)">
+            <History size={16} aria-hidden />
           </button>
-          <button className="link" onClick={() => setDialog("delete")} title="Move to trash">
-            Delete
+          <button className="icon-btn danger-hover" aria-label="Delete" onClick={() => setDialog("delete")} title="Move to trash">
+            <Trash2 size={16} aria-hidden />
           </button>
         </span>
       </div>
@@ -380,8 +405,9 @@ export function NoteEditor({ path }: { path: string }) {
         </div>
       )}
       {loadError && <div className="banner error" role="alert">{loadError}</div>}
-      {propsOpen && !loadError && <PropertiesPanel text={docText} apply={applyText} />}
-      <div className="editor-host" ref={host} />
+      {propsOpen && !loadError && mode === "edit" && <PropertiesPanel text={docText} apply={applyText} />}
+      <div className="editor-host" ref={host} hidden={mode === "read"} />
+      {mode === "read" && <ReadingView path={path} />}
     </div>
   );
 }
@@ -417,6 +443,25 @@ function DailyNav({ path }: { path: string }) {
       <button className="link" disabled={!next} onClick={() => next && void go(next)} title={next ? `Next: ${next}` : "No later daily note"}>
         ▶
       </button>
+    </span>
+  );
+}
+
+/** Folder › folder › Title */
+function Breadcrumb({ path }: { path: string }) {
+  const parts = path.split("/");
+  const name = parts.pop()!.replace(/\.md$/i, "");
+  return (
+    <span className="breadcrumb" title={path}>
+      {parts.map((p, i) => (
+        <span key={i} className="crumb">
+          {p}
+          <span className="crumb-sep" aria-hidden>
+            ›
+          </span>
+        </span>
+      ))}
+      <span className="crumb-title">{name}</span>
     </span>
   );
 }

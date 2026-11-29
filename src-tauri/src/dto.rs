@@ -290,6 +290,18 @@ impl From<synapse_index::DecisionSummary> for DecisionInfo {
     }
 }
 
+/// A note rendered for reading mode.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct RenderedNote {
+    /// Sanitised HTML of the body (raw HTML escaped; blocks carry body-relative `data-sourcepos`).
+    pub html: String,
+    /// Add `body_start_line - 1` to `data-sourcepos` lines to get file lines.
+    pub body_start_line: u32,
+    /// Content hash of the rendered version (guards checkbox clicks).
+    pub hash: String,
+    pub properties: Vec<Property>,
+}
+
 /// Emitted when files changed on disk (other apps, sync, or Synapse's own background refresh).
 #[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct VaultChanged {

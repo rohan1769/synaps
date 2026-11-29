@@ -95,6 +95,10 @@ export const commands = {
 	setDecisionStatus: (path: string, status: string, now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_decision_status", { path, status, now }, options),
 	/**  Supersede a decision with a new one (same project); returns the new decision's path. */
 	supersedeDecision: (path: string, title: string, now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<string>("supersede_decision", { path, title, now }, options),
+	/**  Render a note for reading mode. */
+	renderNote: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<RenderedNote>("render_note", { path }, options),
+	/**  Tick/untick the task on `line` from reading mode, only if the note is still the version shown. */
+	toggleTaskAt: (path: string, line: number, done: boolean, today: string, expectedHash: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("toggle_task_at", { path, line, done, today, expectedHash }, options),
 };
 
 /** Events */
@@ -389,6 +393,17 @@ export type RenamePreview = {
 export type RenameResult = {
 	updated: string[],
 	failed: RenameFailure[],
+};
+
+/**  A note rendered for reading mode. */
+export type RenderedNote = {
+	/**  Sanitised HTML of the body (raw HTML escaped; blocks carry body-relative `data-sourcepos`). */
+	html: string,
+	/**  Add `body_start_line - 1` to `data-sourcepos` lines to get file lines. */
+	body_start_line: number,
+	/**  Content hash of the rendered version (guards checkbox clicks). */
+	hash: string,
+	properties: Property[],
 };
 
 export type SearchResult = {

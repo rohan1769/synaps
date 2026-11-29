@@ -58,6 +58,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::create_decision,
             commands::set_decision_status,
             commands::supersede_decision,
+            commands::render_note,
+            commands::toggle_task_at,
         ])
         .events(collect_events![dto::VaultChanged])
 }
@@ -84,7 +86,8 @@ fn main() {
                 let _ = w.set_focus();
             }
         }))
-        .plugin(tauri_plugin_dialog::init());
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init());
     if !capture::is_wayland() {
         // X11 / Windows / macOS: OS-level hotkey via the plugin (it is X11-only on Linux)
         app = app.plugin(

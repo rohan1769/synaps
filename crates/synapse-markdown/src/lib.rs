@@ -3,6 +3,7 @@
 
 pub mod frontmatter;
 pub mod parse;
+pub mod render;
 pub mod resolve;
 pub mod rewrite;
 pub mod tasks;

@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Main window: core events + folder picker. File access only through Synapse's own vault commands.",
   "windows": ["main", "capture"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": ["core:default", "dialog:allow-open", "opener:allow-open-url"]
 }

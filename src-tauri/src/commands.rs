@@ -734,3 +734,40 @@ pub fn supersede_decision(state: State<'_, AppState>, path: String, title: Strin
     let p = vpath(&path)?;
     state.with_session(|s| s.supersede_decision(&p, &title, &now.into()).map(|n| n.to_string()).map_err(map_op_err))
 }
+
+// ---------- reading mode ----------
+
+/// Render a note for reading mode.
+#[tauri::command]
+#[specta::specta]
+pub fn render_note(state: State<'_, AppState>, path: String) -> Res<RenderedNote> {
+    let p = vpath(&path)?;
+    state.with_session(|s| {
+        let file = s.vault.read(&p).map_err(map_vault_err)?;
+        let text = String::from_utf8_lossy(&file.bytes).into_owned();
+        let rendered = synapse_markdown::render::render_note_html(&text);
+        let properties = parse_properties(text).properties;
+        Ok(RenderedNote {
+            html: rendered.html,
+            body_start_line: rendered.body_start_line as u32,
+            hash: file.hash.to_hex(),
+            properties,
+        })
+    })
+}
+
+/// Tick/untick the task on `line` from reading mode, only if the note is still the version shown.
+#[tauri::command]
+#[specta::specta]
+pub fn toggle_task_at(
+    state: State<'_, AppState>,
+    path: String,
+    line: u32,
+    done: bool,
+    today: String,
+    expected_hash: String,
+) -> Res<String> {
+    let p = vpath(&path)?;
+    let h = ContentHash::from_hex(&expected_hash).ok_or_else(|| CmdError::new("invalid_path", "bad hash"))?;
+    state.with_session(|s| s.set_task_done_at(&p, line as usize, h, done, &today).map_err(map_op_err))
+}
