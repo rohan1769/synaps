@@ -7,7 +7,7 @@ import { asApiError, commands, type FileItem, type RecentVault, type VaultInfo }
 export type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 export type SidebarView = "files" | "search";
 export type NoteAction = "rename" | "delete" | "history" | "paste-image" | "toggle-mode";
-export type MainView = "note" | "inbox" | "projects" | "areas" | "tasks" | "decisions";
+export type MainView = "note" | "inbox" | "projects" | "areas" | "tasks" | "decisions" | "graph";
 
 interface AppStore {
   vault: VaultInfo | null;
@@ -20,6 +20,8 @@ interface AppStore {
   expanded: Set<string>;
   noteAction: NoteAction | null;
   mainView: MainView;
+  /** Note the local graph is centred on (null = current note). */
+  graphCenter: string | null;
   /** Project page shown inside the Projects view (null = project list). */
   projectPath: string | null;
   inboxCount: number;
@@ -40,6 +42,8 @@ interface AppStore {
   revealPath(path: string): void;
   requestNoteAction(a: NoteAction | null): void;
   setMainView(v: MainView): void;
+  setGraphCenter(path: string | null): void;
+  openGraph(center?: string | null): void;
   openProject(path: string | null): void;
   setInboxCount(n: number): void;
   refreshInboxCount(): Promise<void>;
@@ -58,6 +62,7 @@ export const useApp = create<AppStore>((set, get) => ({
   noteAction: null,
   openLine: null,
   mainView: "note",
+  graphCenter: null,
   projectPath: null,
   inboxCount: 0,
   diagnostic: null,
@@ -106,6 +111,14 @@ export const useApp = create<AppStore>((set, get) => ({
 
   setMainView(mainView) {
     set({ mainView, ...(mainView === "projects" ? { projectPath: null } : {}) });
+  },
+
+  setGraphCenter(graphCenter) {
+    set({ graphCenter });
+  },
+
+  openGraph(center = null) {
+    set({ mainView: "graph", graphCenter: center });
   },
 
   openProject(projectPath) {

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Added
+- M2: Knowledge graph — `synapse-index::graph` (explicit link/embed/property edges + derived project-folder membership, origin-tagged; global with type/orphan/archive filters; local N-hop BFS), Graph view with sigma.js 4 (WebGL) + ForceAtlas2, colour by type, size by degree, hover/neighbour highlight, search highlight, click to inspect, double-click to open, Connections panel as text alternative, list fallback without WebGL, local graph from any note.
 - Reading mode (overdue M1 item FR-3): Edit/Read toggle (Ctrl+E, remembered), rendered by the same Rust parser (comrak; raw HTML escaped, dangerous URLs dropped, Obsidian hard line breaks), properties table, wikilinks open/create notes, image embeds inline, callouts/tables/code styled, clickable task checkboxes guarded by the rendered version's hash, external links open in the system browser (opener plugin).
 - UI polish: icon rail with labels and count badges (lucide-react, ISC), breadcrumb note header with icon actions, spacing/typography pass.
 - M2: Decision Journal — decision template (context, problem, options with pros/cons, decision, reasoning, assumptions, consequences, outcome & retrospective, log), created in the project's folder or `Decisions/`, 90-day default review date, status changes logged (`decided:` set on acceptance), supersede-with-new-decision keeping both linked (`supersedes`/`superseded_by`), chain view (cycle-safe, reverse links inferred), Decisions view with due-for-review section and status/project filters, “+ Decision” on project pages.

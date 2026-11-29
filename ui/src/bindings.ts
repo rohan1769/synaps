@@ -99,6 +99,10 @@ export const commands = {
 	renderNote: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<RenderedNote>("render_note", { path }, options),
 	/**  Tick/untick the task on `line` from reading mode, only if the note is still the version shown. */
 	toggleTaskAt: (path: string, line: number, done: boolean, today: string, expectedHash: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("toggle_task_at", { path, line, done, today, expectedHash }, options),
+	/**  The whole vault as a graph (types empty = all). */
+	graphGlobal: (types: string[], hideOrphans: boolean, hideArchived: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GraphData_Serialize>("graph_global", { types, hideOrphans, hideArchived }, options),
+	/**  Notes within `depth` (1–3) hops of `center`. */
+	graphLocal: (center: string, depth: number, options?: InvokeOptions) => __TAURI_INVOKE<GraphData_Serialize>("graph_local", { center, depth }, options),
 };
 
 /** Events */
@@ -230,6 +234,45 @@ export type FileItem_Serialize = {
 	kind: string,
 	note_type: string | null,
 	title: string,
+};
+
+export type GraphData = GraphData_Serialize | GraphData_Deserialize;
+
+export type GraphData_Deserialize = {
+	nodes: GraphNodeInfo_Deserialize[],
+	edges: GraphEdgeInfo[],
+};
+
+export type GraphData_Serialize = {
+	nodes: GraphNodeInfo_Serialize[],
+	edges: GraphEdgeInfo[],
+};
+
+export type GraphEdgeInfo = {
+	source: string,
+	target: string,
+	/**  `link` | `embed` | `property:<key>` | `folder` */
+	kind: string,
+	/**  `explicit` | `derived` (`suggested` from M5) */
+	origin: string,
+};
+
+export type GraphNodeInfo = GraphNodeInfo_Serialize | GraphNodeInfo_Deserialize;
+
+export type GraphNodeInfo_Deserialize = {
+	id: string,
+	title: string,
+	note_type: string,
+	degree: number,
+	mtime?: number | null,
+};
+
+export type GraphNodeInfo_Serialize = {
+	id: string,
+	title: string,
+	note_type: string,
+	degree: number,
+	mtime: number | null,
 };
 
 export type HistoryItem = {

@@ -302,6 +302,54 @@ pub struct RenderedNote {
     pub properties: Vec<Property>,
 }
 
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct GraphNodeInfo {
+    pub id: String,
+    pub title: String,
+    pub note_type: String,
+    pub degree: u32,
+    pub mtime: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct GraphEdgeInfo {
+    pub source: String,
+    pub target: String,
+    /// `link` | `embed` | `property:<key>` | `folder`
+    pub kind: String,
+    /// `explicit` | `derived` (`suggested` from M5)
+    pub origin: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct GraphData {
+    pub nodes: Vec<GraphNodeInfo>,
+    pub edges: Vec<GraphEdgeInfo>,
+}
+
+impl From<synapse_index::Graph> for GraphData {
+    fn from(g: synapse_index::Graph) -> Self {
+        Self {
+            nodes: g
+                .nodes
+                .into_iter()
+                .map(|n| GraphNodeInfo {
+                    id: n.id,
+                    title: n.title,
+                    note_type: n.note_type,
+                    degree: n.degree as u32,
+                    mtime: n.mtime.map(|t| t as f64),
+                })
+                .collect(),
+            edges: g
+                .edges
+                .into_iter()
+                .map(|e| GraphEdgeInfo { source: e.source, target: e.target, kind: e.kind, origin: e.origin })
+                .collect(),
+        }
+    }
+}
+
 /// Emitted when files changed on disk (other apps, sync, or Synapse's own background refresh).
 #[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct VaultChanged {

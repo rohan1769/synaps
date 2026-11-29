@@ -43,6 +43,13 @@ export function createFakeBackend(opts: FakeOptions = {}) {
     unresolved_links: 0,
   });
   const err = (kind: string, message: string) => ({ kind, message, current_hash: null });
+  const graph = () => ({
+    nodes: [
+      { id: "Projects/Alpha.md", title: "Alpha", note_type: "project", degree: 1, mtime: Date.now() },
+      { id: "Beta.md", title: "Beta", note_type: "note", degree: 1, mtime: Date.now() },
+    ],
+    edges: [{ source: "Beta.md", target: "Projects/Alpha.md", kind: "property:project", origin: "explicit" }],
+  });
   const decision = (path: string, title: string, status: string, supersedes: string | null, superseded_by: string | null, review_on: string | null = null) => ({
     path,
     title,
@@ -207,6 +214,8 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       return `Areas/${name}.md`;
     }),
     setProjectStatus: track("setProjectStatus", (_p: string, _s: string, _n: unknown) => null),
+    graphGlobal: track("graphGlobal", (_t: string[], _o: boolean, _a: boolean) => graph()),
+    graphLocal: track("graphLocal", (_c: string, _d: number) => graph()),
     renderNote: track("renderNote", (path: string) => ({
       html: `<h1 data-sourcepos="1:1-1:7">${stem(path)}</h1><ul><li class="task-list-item" data-sourcepos="2:1-2:12"><input type="checkbox" class="task-list-item-checkbox" disabled="" /> do it</li></ul><p><a href="Beta" data-wikilink="true">Beta</a> <a href="https://example.com">ext</a></p>`,
       body_start_line: 4,

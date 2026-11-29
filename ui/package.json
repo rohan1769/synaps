@@ -23,9 +23,12 @@
     "@tauri-apps/api": "^2.13",
     "@tauri-apps/plugin-dialog": "^2.8",
     "@tauri-apps/plugin-opener": "^2.7.3",
+    "graphology": "^0.26.0",
+    "graphology-layout-forceatlas2": "^0.10.1",
     "lucide-react": "^1.82.0",
     "react": "^19.3",
     "react-dom": "^19.3",
+    "sigma": "^4.0.6",
     "zustand": "^5.1"
   },
   "devDependencies": {
@@ -36,6 +39,7 @@
     "@types/react": "^19.3",
     "@types/react-dom": "^19.3",
     "@vitejs/plugin-react": "^6.3",
+    "graphology-types": "^0.24.8",
     "jsdom": "^31.0.1",
     "typescript": "^7",
     "vite": "^8",

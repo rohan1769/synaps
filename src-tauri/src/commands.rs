@@ -771,3 +771,29 @@ pub fn toggle_task_at(
     let h = ContentHash::from_hex(&expected_hash).ok_or_else(|| CmdError::new("invalid_path", "bad hash"))?;
     state.with_session(|s| s.set_task_done_at(&p, line as usize, h, done, &today).map_err(map_op_err))
 }
+
+// ---------- knowledge graph ----------
+
+/// The whole vault as a graph (types empty = all).
+#[tauri::command]
+#[specta::specta]
+pub fn graph_global(
+    state: State<'_, AppState>,
+    types: Vec<String>,
+    hide_orphans: bool,
+    hide_archived: bool,
+) -> Res<GraphData> {
+    state.with_session(|s| {
+        let f = synapse_index::GraphFilter { types, hide_orphans, hide_archived };
+        Ok(s.index.global_graph(&f).map_err(CmdError::internal)?.into())
+    })
+}
+
+/// Notes within `depth` (1–3) hops of `center`.
+#[tauri::command]
+#[specta::specta]
+pub fn graph_local(state: State<'_, AppState>, center: String, depth: u32) -> Res<GraphData> {
+    state.with_session(|s| {
+        Ok(s.index.local_graph(&center, depth.clamp(1, 3) as usize).map_err(CmdError::internal)?.into())
+    })
+}

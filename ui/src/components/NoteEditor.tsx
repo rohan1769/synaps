@@ -6,7 +6,7 @@
 //    a conflict banner and let the user choose. Nothing is ever lost without a decision.
 
 import { useEffect, useRef, useState } from "react";
-import { History, PencilLine, SlidersHorizontal, Trash2 } from "lucide-react";
+import { History, Network, PencilLine, SlidersHorizontal, Trash2 } from "lucide-react";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
@@ -371,6 +371,9 @@ export function NoteEditor({ path }: { path: string }) {
             title="Properties (frontmatter)"
           >
             <SlidersHorizontal size={16} aria-hidden />
+          </button>
+          <button className="icon-btn" aria-label="Local graph" onClick={() => useApp.getState().openGraph(path)} title="Graph around this note">
+            <Network size={16} aria-hidden />
           </button>
           <button className="icon-btn" aria-label="Rename or move" onClick={() => setDialog("rename")} title="Rename or move (F2)">
             <PencilLine size={16} aria-hidden />

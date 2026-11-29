@@ -6,6 +6,7 @@ import {
   FolderKanban,
   Inbox as InboxIcon,
   ListChecks,
+  Network,
   Scale,
   Search as SearchIcon,
   Target,
@@ -17,6 +18,7 @@ import { InboxView } from "./components/Inbox";
 import { AreasView, ProjectsView } from "./components/Projects";
 import { TasksView } from "./components/Tasks";
 import { DecisionsView } from "./components/Decisions";
+import { GraphView } from "./components/GraphView";
 import { Modal } from "./components/Modal";
 import { ensureTodayExists, openToday, resetEnsuredDay } from "./actions";
 import { NoteEditor } from "./components/NoteEditor";
@@ -174,6 +176,7 @@ function Workspace() {
         <RailItem icon={FolderKanban} label="Projects" title="Projects" active={mainView === "projects"} onClick={() => setMainView("projects")} />
         <RailItem icon={Target} label="Areas" title="Areas of responsibility" active={mainView === "areas"} onClick={() => setMainView("areas")} />
         <RailItem icon={Scale} label="Decisions" title="Decision journal" active={mainView === "decisions"} onClick={() => setMainView("decisions")} />
+        <RailItem icon={Network} label="Graph" title="Knowledge graph" active={mainView === "graph"} onClick={() => useApp.getState().openGraph(null)} />
         <span className="rail-sep" />
         <RailItem icon={Files} label="Files" title="File tree (Ctrl+Shift+E)" active={sidebar === "files"} onClick={() => setSidebar("files")} />
         <RailItem icon={SearchIcon} label="Search" title="Search notes (Ctrl+Shift+F)" active={sidebar === "search"} onClick={() => setSidebar("search")} />
@@ -189,6 +192,8 @@ function Workspace() {
       <main className="main">
         {mainView === "inbox" ? (
           <InboxView />
+        ) : mainView === "graph" ? (
+          <GraphView />
         ) : mainView === "decisions" ? (
           <DecisionsView />
         ) : mainView === "tasks" ? (

@@ -65,6 +65,16 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: "graph (list fallback without WebGL)",
+    fake: {},
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().openGraph(null));
+      await settle();
+      const first = document.querySelector<HTMLButtonElement>(".graph-fallback .row-button");
+      if (first) await act(async () => void fireEvent.click(first)); // select a node so its panel is crawled too
+    },
+  },
+  {
     name: "decisions",
     fake: {},
     enter: async ({ useApp }) => {

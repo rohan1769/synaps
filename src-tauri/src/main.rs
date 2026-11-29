@@ -60,6 +60,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::supersede_decision,
             commands::render_note,
             commands::toggle_task_at,
+            commands::graph_global,
+            commands::graph_local,
         ])
         .events(collect_events![dto::VaultChanged])
 }
