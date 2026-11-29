@@ -5,6 +5,7 @@ import { ImageViewer, isImagePath } from "./components/ImageViewer";
 import { InboxView } from "./components/Inbox";
 import { AreasView, ProjectsView } from "./components/Projects";
 import { TasksView } from "./components/Tasks";
+import { DecisionsView } from "./components/Decisions";
 import { Modal } from "./components/Modal";
 import { ensureTodayExists, openToday, resetEnsuredDay } from "./actions";
 import { NoteEditor } from "./components/NoteEditor";
@@ -51,7 +52,7 @@ function Workspace() {
   const { sidebar, setSidebar, openPath, refreshFiles, requestNoteAction, mainView, setMainView, inboxCount, refreshInboxCount, diagnostic, showDiagnostic } =
     useApp();
   const [palette, setPalette] = useState<"switcher" | "commands" | null>(null);
-  const [paletteDialog, setPaletteDialog] = useState<"project" | "area" | null>(null);
+  const [paletteDialog, setPaletteDialog] = useState<"project" | "area" | "decision" | null>(null);
 
   // FR-16: today's daily note exists from the first open of the day (and after midnight)
   useEffect(() => {
@@ -139,6 +140,9 @@ function Workspace() {
         <button className={mainView === "tasks" ? "active" : ""} aria-pressed={mainView === "tasks"} onClick={() => setMainView("tasks")} title="Tasks across the vault">
           Tasks
         </button>
+        <button className={mainView === "decisions" ? "active" : ""} aria-pressed={mainView === "decisions"} onClick={() => setMainView("decisions")} title="Decision journal">
+          Decisions
+        </button>
         <button className={mainView === "projects" ? "active" : ""} aria-pressed={mainView === "projects"} onClick={() => setMainView("projects")} title="Projects">
           Projects
         </button>
@@ -166,6 +170,8 @@ function Workspace() {
       <main className="main">
         {mainView === "inbox" ? (
           <InboxView />
+        ) : mainView === "decisions" ? (
+          <DecisionsView />
         ) : mainView === "tasks" ? (
           <TasksView />
         ) : mainView === "projects" ? (

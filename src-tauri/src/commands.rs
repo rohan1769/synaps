@@ -684,3 +684,53 @@ pub fn toggle_task_line(line: String, done: bool, today: String) -> Option<Strin
     let today = synapse_core::Date::parse(&today)?;
     synapse_markdown::tasks::set_task_done(&line, done, today)
 }
+
+// ---------- decisions ----------
+
+#[tauri::command]
+#[specta::specta]
+pub fn list_decisions(state: State<'_, AppState>) -> Res<Vec<DecisionInfo>> {
+    state.with_session(|s| Ok(s.index.decisions().map_err(CmdError::internal)?.into_iter().map(Into::into).collect()))
+}
+
+/// The supersession chain through a decision, oldest first.
+#[tauri::command]
+#[specta::specta]
+pub fn decision_chain(state: State<'_, AppState>, path: String) -> Res<Vec<DecisionInfo>> {
+    state.with_session(|s| {
+        Ok(s.index.decision_chain(&path).map_err(CmdError::internal)?.into_iter().map(Into::into).collect())
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn create_decision(
+    state: State<'_, AppState>,
+    title: String,
+    project: Option<String>,
+    status: String,
+    now: LocalTime,
+) -> Res<String> {
+    let project = match project {
+        Some(p) => Some(vpath(&p)?),
+        None => None,
+    };
+    state.with_session(|s| {
+        s.create_decision(&title, project.as_ref(), &status, &now.into()).map(|p| p.to_string()).map_err(map_op_err)
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_decision_status(state: State<'_, AppState>, path: String, status: String, now: LocalTime) -> Res<()> {
+    let p = vpath(&path)?;
+    state.with_session(|s| s.set_decision_status(&p, &status, &now.into()).map_err(map_op_err))
+}
+
+/// Supersede a decision with a new one (same project); returns the new decision's path.
+#[tauri::command]
+#[specta::specta]
+pub fn supersede_decision(state: State<'_, AppState>, path: String, title: String, now: LocalTime) -> Res<String> {
+    let p = vpath(&path)?;
+    state.with_session(|s| s.supersede_decision(&p, &title, &now.into()).map(|n| n.to_string()).map_err(map_op_err))
+}

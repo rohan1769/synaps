@@ -7,7 +7,7 @@ import { asApiError, commands, type FileItem, type RecentVault, type VaultInfo }
 export type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 export type SidebarView = "files" | "search";
 export type NoteAction = "rename" | "delete" | "history" | "paste-image";
-export type MainView = "note" | "inbox" | "projects" | "areas" | "tasks";
+export type MainView = "note" | "inbox" | "projects" | "areas" | "tasks" | "decisions";
 
 interface AppStore {
   vault: VaultInfo | null;

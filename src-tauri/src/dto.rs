@@ -258,6 +258,38 @@ pub struct NoteProperties {
     pub error: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct DecisionInfo {
+    pub path: String,
+    pub title: String,
+    /// proposed | accepted | superseded | reversed | expired
+    pub status: String,
+    pub decided: Option<String>,
+    pub review_on: Option<String>,
+    pub project: Option<String>,
+    pub project_path: Option<String>,
+    pub supersedes: Option<String>,
+    pub superseded_by: Option<String>,
+    pub mtime: Option<f64>,
+}
+
+impl From<synapse_index::DecisionSummary> for DecisionInfo {
+    fn from(d: synapse_index::DecisionSummary) -> Self {
+        Self {
+            path: d.path,
+            title: d.title,
+            status: d.status,
+            decided: d.decided,
+            review_on: d.review_on,
+            project: d.project.as_ref().map(|p| p.1.clone()),
+            project_path: d.project.map(|p| p.0),
+            supersedes: d.supersedes,
+            superseded_by: d.superseded_by,
+            mtime: d.mtime.map(|t| t as f64),
+        }
+    }
+}
+
 /// Emitted when files changed on disk (other apps, sync, or Synapse's own background refresh).
 #[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct VaultChanged {

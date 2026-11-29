@@ -62,6 +62,13 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: "decisions",
+    fake: {},
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().setMainView("decisions"));
+    },
+  },
+  {
     name: "tasks",
     fake: {},
     enter: async ({ useApp }) => {

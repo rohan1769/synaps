@@ -43,6 +43,18 @@ export function createFakeBackend(opts: FakeOptions = {}) {
     unresolved_links: 0,
   });
   const err = (kind: string, message: string) => ({ kind, message, current_hash: null });
+  const decision = (path: string, title: string, status: string, supersedes: string | null, superseded_by: string | null, review_on: string | null = null) => ({
+    path,
+    title,
+    status,
+    decided: "2026-11-01",
+    review_on,
+    project: "Alpha",
+    project_path: "Projects/Alpha.md",
+    supersedes,
+    superseded_by,
+    mtime: Date.now(),
+  });
   const project = () => ({
     path: "Projects/Alpha.md",
     title: "Alpha",
@@ -195,6 +207,17 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       return `Areas/${name}.md`;
     }),
     setProjectStatus: track("setProjectStatus", (_p: string, _s: string, _n: unknown) => null),
+    listDecisions: track("listDecisions", () => [decision("Decisions/Old.md", "Old way", "superseded", null, "Decisions/Use X.md"), decision("Decisions/Use X.md", "Use X", "accepted", "Decisions/Old.md", null, "2020-01-01")]),
+    decisionChain: track("decisionChain", (_p: string) => [decision("Decisions/Old.md", "Old way", "superseded", null, "Decisions/Use X.md"), decision("Decisions/Use X.md", "Use X", "accepted", "Decisions/Old.md", null)]),
+    createDecision: track("createDecision", (title: string, _p: string | null, _s: string, _n: unknown) => {
+      files.set(`Decisions/${title}.md`, "---\ntype: decision\n---\n");
+      return `Decisions/${title}.md`;
+    }),
+    setDecisionStatus: track("setDecisionStatus", (_p: string, _s: string, _n: unknown) => null),
+    supersedeDecision: track("supersedeDecision", (_p: string, title: string, _n: unknown) => {
+      files.set(`Decisions/${title}.md`, "---\ntype: decision\n---\n");
+      return `Decisions/${title}.md`;
+    }),
     listTasks: track("listTasks", (_includeDone: boolean) => [
       { path: "Projects/Alpha.md", line: 6, status: "todo", text: "do it", due: "2020-01-01", scheduled: null, priority: "high", recurrence: null, project: "Alpha", project_path: "Projects/Alpha.md" },
       { path: "Beta.md", line: 3, status: "todo", text: "someday", due: null, scheduled: null, priority: null, recurrence: "every week", project: null, project_path: null },

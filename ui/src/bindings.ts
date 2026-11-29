@@ -88,6 +88,13 @@ export const commands = {
 	 *  Used by the editor so clicking a checkbox there behaves exactly like the Tasks view.
 	 */
 	toggleTaskLine: (line: string, done: boolean, today: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("toggle_task_line", { line, done, today }, options),
+	listDecisions: (options?: InvokeOptions) => __TAURI_INVOKE<DecisionInfo_Serialize[]>("list_decisions", undefined, options),
+	/**  The supersession chain through a decision, oldest first. */
+	decisionChain: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<DecisionInfo_Serialize[]>("decision_chain", { path }, options),
+	createDecision: (title: string, project: string | null, status: string, now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<string>("create_decision", { title, project, status, now }, options),
+	setDecisionStatus: (path: string, status: string, now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_decision_status", { path, status, now }, options),
+	/**  Supersede a decision with a new one (same project); returns the new decision's path. */
+	supersedeDecision: (path: string, title: string, now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<string>("supersede_decision", { path, title, now }, options),
 };
 
 /** Events */
@@ -171,6 +178,36 @@ export type CmdError_Serialize = {
 	message: string,
 	/**  For `conflict`: hash of what is on disk now (`null` if the file was deleted). */
 	current_hash: string | null,
+};
+
+export type DecisionInfo = DecisionInfo_Serialize | DecisionInfo_Deserialize;
+
+export type DecisionInfo_Deserialize = {
+	path: string,
+	title: string,
+	/**  proposed | accepted | superseded | reversed | expired */
+	status: string,
+	decided?: string | null,
+	review_on?: string | null,
+	project?: string | null,
+	project_path?: string | null,
+	supersedes?: string | null,
+	superseded_by?: string | null,
+	mtime?: number | null,
+};
+
+export type DecisionInfo_Serialize = {
+	path: string,
+	title: string,
+	/**  proposed | accepted | superseded | reversed | expired */
+	status: string,
+	decided: string | null,
+	review_on: string | null,
+	project: string | null,
+	project_path: string | null,
+	supersedes: string | null,
+	superseded_by: string | null,
+	mtime: number | null,
 };
 
 export type FileItem = FileItem_Serialize | FileItem_Deserialize;

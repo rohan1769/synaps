@@ -6,6 +6,7 @@
 //! Each note is replaced in **one transaction** (delete its rows, insert fresh ones), so a crash
 //! mid-index never leaves a half-indexed note, and indexing the same content twice is a no-op.
 
+pub mod decisions;
 pub mod journal;
 pub mod ops;
 pub mod para;
@@ -22,6 +23,7 @@ use synapse_markdown::parse::{LinkKind, TaskStatus};
 use synapse_markdown::{LinkResolver, PARSER_VERSION, ParsedNote, parse_note};
 use synapse_vault::{Scanner, Vault};
 
+pub use decisions::{DECISION_STATUSES, DecisionSummary};
 pub use journal::{CaptureKind, InboxItem, LocalNow};
 pub use ops::{OpError, PlannedEdit, RenameOutcome, RenamePlan};
 pub use para::{AreaSummary, Member, PROJECT_STATUSES, ProjectOverview, ProjectSummary, TaskWithProject};

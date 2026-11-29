@@ -7,6 +7,7 @@ import { relativeTime, STATUSES, STATUS_ORDER } from "../format";
 import { useApp } from "../store";
 import { localNow } from "../time";
 import { Modal } from "./Modal";
+import { NewDecisionDialog } from "./Decisions";
 
 /** Reload `load` now and whenever files change on disk. */
 function useLive<T>(load: () => Promise<T>, deps: unknown[]): [T | null, string | null, () => void] {
@@ -188,6 +189,7 @@ function ProjectList() {
 
 function ProjectPageView({ path }: { path: string }) {
   const { openNote, openProject, setMainView, flash } = useApp();
+  const [newDecision, setNewDecision] = useState(false);
   const [page, error, reload] = useLive<Page>(() => commands.projectPage(path), [path]);
 
   async function changeStatus(status: string) {
@@ -260,7 +262,10 @@ function ProjectPageView({ path }: { path: string }) {
         </section>
         <section>
           <h2 className="group-title">
-            Decisions <span className="count">{page.decisions.length}</span>
+            Decisions <span className="count">{page.decisions.length}</span>{" "}
+            <button className="link" onClick={() => setNewDecision(true)}>
+              + Decision
+            </button>
           </h2>
           {page.decisions.length === 0 ? (
             <p className="empty">No decisions recorded for this project yet.</p>
@@ -304,6 +309,7 @@ function ProjectPageView({ path }: { path: string }) {
           </ul>
         )}
       </section>
+      {newDecision && <NewDecisionDialog defaultProject={path} onClose={() => setNewDecision(false)} />}
     </div>
   );
 }

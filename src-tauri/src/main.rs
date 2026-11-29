@@ -53,6 +53,11 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::list_tasks,
             commands::set_task_done,
             commands::toggle_task_line,
+            commands::list_decisions,
+            commands::decision_chain,
+            commands::create_decision,
+            commands::set_decision_status,
+            commands::supersede_decision,
         ])
         .events(collect_events![dto::VaultChanged])
 }
