@@ -9,12 +9,17 @@
 //!   synapse search <vault> <query>
 //!   synapse tasks <vault> [--all] [--due YYYY-MM-DD] [--in folder]
 //!   synapse unresolved <vault>
+//!   synapse graph <vault> [--json out.json]   graph size + query time (benchmarks)
+//! Benchmarks:
+//!   synapse gen-vault <dir> --notes N [--seed S]   deterministic synthetic vault
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
+
+mod synth;
 use synapse_core::VaultPath;
 use synapse_index::{Index, OpenError, TaskFilter, VaultSession};
 use synapse_markdown::parse::{LinkKind, TaskStatus};
@@ -73,6 +78,21 @@ enum Cmd {
     },
     /// List links whose target doesn't exist.
     Unresolved { vault: PathBuf },
+    /// Build the global graph from the index and report its size and timings.
+    Graph {
+        vault: PathBuf,
+        /// Also write the graph (same shape the app receives) to this JSON file.
+        #[arg(long)]
+        json: Option<PathBuf>,
+    },
+    /// Write a deterministic synthetic vault (for benchmarks) into an empty folder.
+    GenVault {
+        dir: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        notes: usize,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+    },
 }
 
 struct ScannedVault {
@@ -151,6 +171,18 @@ fn main() -> Result<()> {
                 println!("[{}] {}{due}{pri}   ({}:{})", status_box(&t.status), t.text, t.path, t.line);
             }
         }
+        Cmd::GenVault { dir, notes, seed } => {
+            let t0 = std::time::Instant::now();
+            let s = synth::generate(&dir, notes, seed)?;
+            println!(
+                "Wrote {} notes ({} links) to {} in {:.0} ms",
+                s.notes,
+                s.links,
+                dir.display(),
+                t0.elapsed().as_secs_f64() * 1e3
+            );
+        }
+        Cmd::Graph { vault, json } => graph_cmd(&vault, json.as_deref())?,
         Cmd::Unresolved { vault } => {
             let (_v, idx) = open_indexed(&vault)?;
             for u in idx.unresolved_links()? {
@@ -302,6 +334,45 @@ fn index_cmd(root: &Path, init: bool, rebuild: bool) -> Result<()> {
         session.index.stats()?.iter().map(|(k, n)| format!("{k}={n}")).collect::<Vec<_>>().join(" ")
     );
     println!("Index: {}", session.data_dir().join("synapse.db").display());
+    Ok(())
+}
+
+fn graph_cmd(root: &Path, json: Option<&Path>) -> Result<()> {
+    let (_v, idx) = open_indexed(root)?;
+    let filter = synapse_index::GraphFilter { types: vec![], hide_orphans: true, hide_archived: true };
+    let mut times = vec![];
+    let mut g = idx.global_graph(&filter)?;
+    for _ in 0..5 {
+        let t0 = std::time::Instant::now();
+        g = idx.global_graph(&filter)?;
+        times.push(t0.elapsed().as_secs_f64() * 1e3);
+    }
+    times.sort_by(f64::total_cmp);
+    let t1 = std::time::Instant::now();
+    let bytes = serde_json::to_vec(&g)?;
+    let ser = t1.elapsed().as_secs_f64() * 1e3;
+    let derived = g.edges.iter().filter(|e| e.origin == "derived").count();
+    let local_center = g.nodes.iter().max_by_key(|n| n.degree).map(|n| n.id.clone());
+    let local_ms = match &local_center {
+        Some(c) => {
+            let t = std::time::Instant::now();
+            let l = idx.local_graph(c, 2)?;
+            format!(
+                "{:.1} ms ({} nodes, depth 2 around the biggest hub)",
+                t.elapsed().as_secs_f64() * 1e3,
+                l.nodes.len()
+            )
+        }
+        None => "-".into(),
+    };
+    println!("Nodes: {}   Edges: {} ({} derived)", g.nodes.len(), g.edges.len(), derived);
+    println!("global_graph: median {:.1} ms (min {:.1}, max {:.1})", times[2], times[0], times[4]);
+    println!("JSON payload: {:.2} MB, serialised in {:.1} ms", bytes.len() as f64 / 1e6, ser);
+    println!("local_graph: {local_ms}");
+    if let Some(p) = json {
+        std::fs::write(p, &bytes)?;
+        println!("Wrote {}", p.display());
+    }
     Ok(())
 }
 

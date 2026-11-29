@@ -28,7 +28,14 @@ function run() {
       post();
       return;
     }
-    sim.tick();
+    // warm-up: while the layout is still forming (and nobody is dragging), run several cheap
+    // ticks per frame within an 8 ms budget so small graphs unfold fast but still visibly
+    const t0 = performance.now();
+    let n = 0;
+    do {
+      sim.tick();
+      n++;
+    } while (alphaTarget === 0 && sim.alpha() > 0.2 && n < 3 && (performance.now() - t0) * ((n + 1) / n) < 8);
     post();
   }, 16);
 }

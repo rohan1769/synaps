@@ -178,3 +178,66 @@ describe("insight", () => {
     expect(timeRange(gd([["A", "B"]]))).toBeNull();
   });
 });
+
+import { baseRadius, prepareGraph } from "./prepare";
+
+describe("prepareGraph", () => {
+  it("dedupes edges in either direction, drops self-loops and unknown ends, keeps derived flags", () => {
+    const data = gd([["A", "B"], ["B", "A"], ["A", "A"], ["B", "C", "folder"]]);
+    data.edges[3].origin = "derived";
+    data.edges.push({ source: "A", target: "Ghost", kind: "link", origin: "explicit" });
+    const p = prepareGraph(data);
+    expect(p.edges.length / 2).toBe(2);
+    expect([...p.derived]).toEqual([0, 1]);
+    const b = p.index.get("B")!;
+    expect(p.neighbors[b].length).toBe(2);
+    expect(p.radii[p.index.get("B")!]).toBeCloseTo(baseRadius(data.nodes[b].degree));
+  });
+});
+
+import { forceCollide, forceManyBody, forceSimulation } from "d3-force";
+import { fastCollide, fastManyBody } from "./forces";
+import type { SimNode } from "./simulation";
+
+describe("fast forces", () => {
+  const cloud = (n: number, spread: number): SimNode[] =>
+    Array.from({ length: n }, (_, i) => ({ id: `n${i}`, r: 2 + (i % 5), x: Math.cos(i * 2.4) * spread * Math.sqrt(i / n) + (i % 7), y: Math.sin(i * 2.4) * spread * Math.sqrt(i / n), vx: 0, vy: 0, index: i }));
+  const velocities = (nodes: SimNode[], f: { initialize?: (n: SimNode[], r: () => number) => void } & ((a: number) => void)) => {
+    const copy = nodes.map((n) => ({ ...n, vx: 0, vy: 0 }));
+    f.initialize?.(copy, Math.random);
+    f(1);
+    return copy.map((n) => [n.vx!, n.vy!]);
+  };
+
+  it("many-body matches d3 exactly with theta 0 and closely with Barnes–Hut", () => {
+    const nodes = cloud(400, 300);
+    const exactD3 = velocities(nodes, forceManyBody<SimNode>().strength(-140).theta(0));
+    const exactFast = velocities(nodes, fastManyBody().strength(-140).theta(0));
+    exactD3.forEach(([x, y], i) => {
+      expect(exactFast[i][0]).toBeCloseTo(x, 6);
+      expect(exactFast[i][1]).toBeCloseTo(y, 6);
+    });
+    const approx = velocities(nodes, fastManyBody().strength(-140).theta(0.9));
+    const err = approx.reduce((s, [x, y], i) => s + Math.hypot(x - exactD3[i][0], y - exactD3[i][1]), 0);
+    const mag = exactD3.reduce((s, [x, y]) => s + Math.hypot(x, y), 0);
+    expect(err / mag).toBeLessThan(0.05); // Barnes–Hut error under 5%
+  });
+
+  it("collision resolves overlaps like d3's", () => {
+    const run = (collide: unknown) => {
+      const nodes = cloud(300, 40);
+      const sim = forceSimulation<SimNode>(nodes).stop().force("c", collide as never);
+      for (let i = 0; i < 200; i++) sim.tick();
+      let worst = 0;
+      for (let i = 0; i < nodes.length; i++)
+        for (let j = i + 1; j < nodes.length; j++) {
+          const overlap = nodes[i].r + nodes[j].r + 6 - Math.hypot(nodes[i].x! - nodes[j].x!, nodes[i].y! - nodes[j].y!);
+          worst = Math.max(worst, overlap);
+        }
+      return worst;
+    };
+    const fast = run(fastCollide().strength(0.7).padding(3));
+    const d3 = run(forceCollide<SimNode>((n) => n.r + 3).strength(0.7));
+    expect(fast).toBeLessThan(Math.max(1, d3 * 1.5));
+  });
+});

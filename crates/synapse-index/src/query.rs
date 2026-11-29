@@ -216,6 +216,39 @@ mod tests {
     }
 
     #[test]
+    fn reindexing_replaces_the_search_row() {
+        let mut idx = idx_with(&[("a.md", "alpha words"), ("b.md", "other alpha")]);
+        let p = VaultPath::new("a.md").unwrap();
+        idx.reindex_note(&p, "beta words", ContentHash::of(b"beta words")).unwrap();
+        let alpha: Vec<_> = idx.search("alpha", 10).unwrap().into_iter().map(|h| h.path).collect();
+        assert_eq!(alpha, ["b.md"], "old text gone, other notes untouched");
+        assert_eq!(idx.search("beta", 10).unwrap().len(), 1);
+        idx.remove(&p).unwrap();
+        assert!(idx.search("beta", 10).unwrap().is_empty());
+    }
+
+    #[test]
+    fn saving_a_note_resolves_links_with_the_minimum_work_but_correctly() {
+        let mut idx = idx_with(&[("A.md", "see [[B]] and [[Bee]]"), ("C.md", "x")]);
+        let unresolved =
+            |idx: &Index| idx.unresolved_links().unwrap().into_iter().map(|u| u.target_raw).collect::<Vec<_>>();
+        assert_eq!(unresolved(&idx), ["B", "Bee"]);
+        // a new note resolves links elsewhere (full relink)
+        let b = VaultPath::new("B.md").unwrap();
+        idx.reindex_note(&b, "# B", ContentHash::of(b"# B")).unwrap();
+        assert_eq!(unresolved(&idx), ["Bee"]);
+        // a new alias on an existing note does too
+        let t = "---\naliases: [Bee]\n---\n# B";
+        idx.reindex_note(&b, t, ContentHash::of(t.as_bytes())).unwrap();
+        assert!(unresolved(&idx).is_empty());
+        // a plain edit only re-resolves the edited note's own links
+        let c = VaultPath::new("C.md").unwrap();
+        idx.reindex_note(&c, "now [[A]] and [[Nope]]", ContentHash::of(b"now [[A]] and [[Nope]]")).unwrap();
+        assert_eq!(unresolved(&idx), ["Nope"]);
+        assert_eq!(idx.backlinks(&VaultPath::new("A.md").unwrap()).unwrap().len(), 1);
+    }
+
+    #[test]
     fn title_matches_rank_above_body_mentions() {
         let idx = idx_with(&[
             ("Mentions.md", "# Mentions\nSomething about qdrant in passing.\n"),

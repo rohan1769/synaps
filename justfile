@@ -50,3 +50,20 @@ search vault +query:
 
 tasks vault="fixtures/obsidian-compat":
     cargo run -q -p synapse-cli -- tasks "{{vault}}"
+
+# Graph benchmarks on synthetic 1k/5k/20k vaults (results: <dir>/ui-bench.md + console).
+# Vaults are kept in <dir> for reuse; open one in the app to read the graph's FPS meter.
+# Their indexes live in ~/.local/share/synapse/vaults/ like any other vault's.
+bench-graph dir="~/.cache/synapse-bench" sizes="1000 5000 20000":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir=$(eval echo "{{dir}}")
+    mkdir -p "$dir"
+    cargo build -q --release -p synapse-cli
+    for n in {{sizes}}; do
+      [ -d "$dir/v$n" ] || ./target/release/synapse gen-vault "$dir/v$n" --notes "$n"
+      ./target/release/synapse index "$dir/v$n" --init | head -1
+      ./target/release/synapse graph "$dir/v$n" --json "$dir/g$n.json"
+    done
+    cd ui && GRAPH_BENCH_DIR="$dir" GRAPH_BENCH_SIZES="$(echo {{sizes}} | tr ' ' ',')" pnpm -s bench:graph
+    cat "$dir/ui-bench.md"

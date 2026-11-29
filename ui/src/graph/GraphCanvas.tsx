@@ -11,6 +11,7 @@ import type { GraphData, GraphNodeInfo } from "../bindings";
 import { type Camera, ease, fitBounds, screenToWorld, worldToScreen, zoomAt } from "./camera";
 import { pickNode, placeLabels, screenRadiusScale, type LabelCandidate } from "./picking";
 import { type ForceParams, type FromWorker, type ToWorker } from "./simulation";
+import { prepareGraph } from "./prepare";
 
 export interface GraphCanvasProps {
   data: GraphData;
@@ -54,7 +55,6 @@ function cssVar(name: string, fallback: string): string {
 }
 
 /** Base node radius (world units) from degree: ~3 for isolated notes, capped for hubs. */
-const baseRadius = (degree: number) => Math.min(11, 3 + Math.sqrt(degree) * 1.4);
 
 interface Scene {
   app: Application;
@@ -83,6 +83,9 @@ export function GraphCanvas(props: GraphCanvasProps) {
     clusters: [] as { name: string; members: number[] }[],
     clusterTexts: new Map<string, Text>(),
     lastReset: 0,
+    /** What the last drawn frame depended on; an identical frame is skipped (idle = no GPU work). */
+    drawn: [] as unknown[],
+    animating: true,
     forcesSent: null as ForceParams | null,
     types: [] as string[],
     titles: [] as string[],
@@ -293,32 +296,19 @@ export function GraphCanvas(props: GraphCanvasProps) {
     } else saveLayout();
     const { data } = props;
     s.nodeData = data.nodes;
-    const index = new Map(data.nodes.map((n, i) => [n.id, i]));
+    const prep = prepareGraph(data);
     s.ids = data.nodes.map((n) => n.id);
     s.types = data.nodes.map((n) => n.note_type);
     s.titles = data.nodes.map((n) => n.title);
     s.degree = Uint32Array.from(data.nodes.map((n) => n.degree));
-    s.radii = Float32Array.from(data.nodes.map((n) => baseRadius(n.degree)));
+    s.radii = prep.radii;
     s.colors = data.nodes.map((n) => props.colorFor(n));
     s.alpha = new Float32Array(data.nodes.length).fill(0); // everything fades in
-    const pairs: number[] = [];
-    const derived: number[] = [];
-    const seen = new Set<string>();
-    s.neighbors = data.nodes.map(() => []);
-    for (const e of data.edges) {
-      const a = index.get(e.source);
-      const b = index.get(e.target);
-      if (a === undefined || b === undefined || a === b) continue;
-      const key = a < b ? `${a}-${b}` : `${b}-${a}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      pairs.push(a, b);
-      derived.push(e.origin === "derived" ? 1 : 0);
-      s.neighbors[a].push(b);
-      s.neighbors[b].push(a);
-    }
-    s.edges = Uint32Array.from(pairs);
-    s.derived = Uint8Array.from(derived);
+    s.neighbors = prep.neighbors;
+    s.edges = prep.edges;
+    s.derived = prep.derived;
+    const pairs = prep.edges;
+    const derived = prep.derived;
     const cached = loadLayout(props.cacheKey);
     // keep known notes where they were; place newly shown notes next to their (known) neighbours
     // so filtering never re-shuffles the graph
@@ -467,6 +457,8 @@ export function GraphCanvas(props: GraphCanvasProps) {
       s.pan.vy *= 0.9;
     }
     s.cam = ease(s.cam, s.target, 0.2);
+    // snap when close, so a still camera has exactly stable values (lets idle frames be skipped)
+    if (Math.abs(s.cam.k - s.target.k) < 1e-4 && Math.abs(s.cam.x - s.target.x) < 0.01 && Math.abs(s.cam.y - s.target.y) < 0.01) s.cam = s.target;
     const cam = s.cam;
     const rScale = screenRadiusScale(cam.k) * scale;
 
@@ -474,6 +466,12 @@ export function GraphCanvas(props: GraphCanvasProps) {
     const focus = s.drag.index >= 0 ? s.drag.index : s.hover;
     const near = focus >= 0 ? new Set([focus, ...s.neighbors[focus]]) : null;
     const searching = matches.size > 0;
+
+    // skip the frame entirely when nothing it depends on changed (settled graph, still camera)
+    const deps = [cam.x, cam.y, cam.k, w, h, focus, s.positions, s.colors, s.hiddenIdx, s.pathIdx, s.clusters, s.theme, matches, scale, s.sprites];
+    if (!s.animating && deps.length === s.drawn.length && deps.every((d, i) => d === s.drawn[i])) return;
+    s.drawn = deps;
+    let animating = false;
 
     const n = s.ids.length;
     const sxs = new Float32Array(n);
@@ -498,7 +496,9 @@ export function GraphCanvas(props: GraphCanvasProps) {
                 ? 1
                 : 0.22
               : 1;
-      s.alpha[i] += (targetAlpha - s.alpha[i]) * 0.18;
+      const da = targetAlpha - s.alpha[i];
+      if (Math.abs(da) > 0.004) animating = true;
+      s.alpha[i] += da * 0.18;
       const sp = s.sprites[i];
       if (!sp) continue;
       const r = s.radii[i] * rScale * (i === focus ? 1.35 : 1);
@@ -520,6 +520,8 @@ export function GraphCanvas(props: GraphCanvasProps) {
         const a = s.edges[2 * e];
         const b = s.edges[2 * e + 1];
         if (s.hiddenIdx[a] || s.hiddenIdx[b]) continue;
+        // off-screen: both ends beyond the same edge of the view (crossing edges still draw)
+        if ((sxs[a] < 0 && sxs[b] < 0) || (sxs[a] > w && sxs[b] > w) || (sys[a] < 0 && sys[b] < 0) || (sys[a] > h && sys[b] > h)) continue;
         const onPathEdge = near === null && s.pathEdges.has(a < b ? `${a}-${b}` : `${b}-${a}`);
         const hot = (near !== null && (a === focus || b === focus)) || onPathEdge;
         if ((pass === 2) !== hot) continue;
@@ -580,6 +582,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
       }
     }
 
+    s.animating = animating || Math.abs(s.cam.k - s.target.k) > 1e-4 || Math.abs(s.cam.x - s.target.x) > 0.01 || Math.abs(s.cam.y - s.target.y) > 0.01;
     const shown = new Set(placeLabels(cands));
     for (const [i, t] of s.texts) {
       const c = shown.has(i);

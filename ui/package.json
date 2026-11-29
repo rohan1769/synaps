@@ -10,7 +10,8 @@
     "tauri": "tauri",
     "app": "TAURI_APP_PATH=../src-tauri TAURI_FRONTEND_PATH=. tauri dev",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "bench:graph": "vitest run --config vitest.bench.config.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6",

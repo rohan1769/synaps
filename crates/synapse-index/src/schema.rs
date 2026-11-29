@@ -6,7 +6,7 @@
 use rusqlite_migration::{M, Migrations};
 
 pub fn migrations() -> Migrations<'static> {
-    Migrations::new(vec![M::up(V1), M::up(V2)])
+    Migrations::new(vec![M::up(V1), M::up(V2), M::up(V3)])
 }
 
 const V1: &str = r#"
@@ -109,6 +109,20 @@ CREATE VIRTUAL TABLE notes_fts USING fts5(
 const V2: &str = r#"
 ALTER TABLE documents ADD COLUMN mtime INTEGER;   -- unix ms (file system mtime)
 CREATE INDEX documents_mtime ON documents(mtime);
+"#;
+
+/// V3 (M2, G-E): find a note's search row by key instead of scanning the FTS table.
+/// `path` is UNINDEXED in FTS5, so `DELETE … WHERE path = ?` read every row: re-indexing one
+/// note cost O(vault) and a full index O(vault²). The search table is recreated empty and every
+/// note is marked stale (`parser_version = 0`), so the next refresh refills it.
+const V3: &str = r#"
+DROP TABLE notes_fts;
+CREATE VIRTUAL TABLE notes_fts USING fts5(
+    path UNINDEXED, title, headings, body, tags,
+    tokenize = 'unicode61 remove_diacritics 2'
+);
+ALTER TABLE documents ADD COLUMN fts_rowid INTEGER;   -- rowid of this note's notes_fts row
+UPDATE documents SET parser_version = 0 WHERE kind = 'markdown';
 "#;
 
 #[cfg(test)]

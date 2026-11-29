@@ -101,6 +101,13 @@ impl Index {
             .optional()?)
     }
 
+    /// `indexed_state` for every document at once (path → (hash, parser version)).
+    pub fn all_indexed_states(&self) -> Result<std::collections::HashMap<String, (String, u32)>> {
+        let mut st = self.conn.prepare("SELECT path, content_hash, parser_version FROM documents")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, (r.get(1)?, r.get(2)?))))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Replace everything indexed for one Markdown note.
     pub fn upsert_note(&mut self, path: &VaultPath, text: &str, hash: ContentHash) -> Result<()> {
         let note = parse_note(text);
@@ -144,11 +151,18 @@ impl Index {
     /// Resolve every link against the current set of documents. Run after a batch of changes:
     /// adding or removing a file can change what *other* notes' links point to.
     pub fn relink(&mut self) -> Result<usize> {
+        self.relink_where(None)
+    }
+
+    /// Resolve links (all of them, or only those written in `from`).
+    pub(crate) fn relink_where(&mut self, from: Option<&str>) -> Result<usize> {
         let resolver = self.link_resolver()?;
         let tx = self.conn.transaction()?;
         let rows: Vec<(i64, String, String)> = tx
-            .prepare("SELECT rowid, path, target_raw FROM links WHERE kind != 'external'")?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .prepare(
+                "SELECT rowid, path, target_raw FROM links WHERE kind != 'external' AND (?1 IS NULL OR path = ?1)",
+            )?
+            .query_map([from], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
             .collect::<rusqlite::Result<_>>()?;
         let mut unresolved = 0;
         {
@@ -168,9 +182,38 @@ impl Index {
     /// Index one Markdown file right now (after Synapse itself saved it), then re-resolve links.
     /// The next scan will see the same hash and skip it.
     pub fn reindex_note(&mut self, path: &VaultPath, text: &str, hash: ContentHash) -> Result<()> {
+        let before = self.aliases_of(path)?;
         self.upsert_note(path, text, hash)?;
-        self.relink()?;
+        // Same note names as before (the usual autosave): only this note's own links can change.
+        // A new note or changed aliases can change what other notes' links resolve to.
+        if before.is_some() && before == self.aliases_of(path)? {
+            self.relink_where(Some(path.as_str()))?;
+        } else {
+            self.relink()?;
+        }
         Ok(())
+    }
+
+    /// Number of links whose target doesn't exist.
+    pub fn unresolved_count(&self) -> Result<usize> {
+        let n: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM links WHERE kind != 'external' AND target_path IS NULL",
+            [],
+            |r| r.get(0),
+        )?;
+        Ok(n as usize)
+    }
+
+    /// The note's aliases, or `None` if it isn't indexed.
+    pub(crate) fn aliases_of(&self, path: &VaultPath) -> Result<Option<Vec<String>>> {
+        let exists: bool =
+            self.conn
+                .query_row("SELECT EXISTS(SELECT 1 FROM documents WHERE path = ?1)", [path.as_str()], |r| r.get(0))?;
+        if !exists {
+            return Ok(None);
+        }
+        let mut st = self.conn.prepare_cached("SELECT alias FROM aliases WHERE path = ?1 ORDER BY alias")?;
+        Ok(Some(st.query_map([path.as_str()], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?))
     }
 
     /// Documents with no recorded modification time.
@@ -219,7 +262,10 @@ impl Index {
 }
 
 fn delete_doc(tx: &rusqlite::Transaction<'_>, path: &VaultPath) -> rusqlite::Result<()> {
-    tx.execute("DELETE FROM notes_fts WHERE path = ?1", [path.as_str()])?;
+    tx.execute(
+        "DELETE FROM notes_fts WHERE rowid = (SELECT fts_rowid FROM documents WHERE path = ?1)",
+        [path.as_str()],
+    )?;
     tx.execute("DELETE FROM documents WHERE path = ?1", [path.as_str()])?; // children cascade
     Ok(())
 }
@@ -323,6 +369,7 @@ fn insert_note(
         "INSERT INTO notes_fts (path, title, headings, body, tags) VALUES (?1, ?2, ?3, ?4, ?5)",
         params![path.as_str(), title, headings, body, tags],
     )?;
+    tx.execute("UPDATE documents SET fts_rowid = last_insert_rowid() WHERE path = ?1", [path.as_str()])?;
     Ok(())
 }
 
@@ -374,11 +421,17 @@ pub fn reindex(vault: &Vault, scanner: &mut Scanner, index: &mut Index) -> Resul
     // is caught up even when the scanner's own state says nothing changed.
     let files: Vec<(VaultPath, ContentHash, u64)> =
         scanner.files().iter().map(|(p, e)| (p.clone(), e.hash, e.size)).collect();
+    // Re-resolving every link is O(links); only needed when the set of names changed
+    // (a file added or removed, or aliases edited). Otherwise just the edited notes' own links.
+    let mut names_changed = !diff.removed.is_empty();
+    let mut edited: Vec<VaultPath> = vec![];
+    let states = index.all_indexed_states()?; // one query instead of one per file
     for (path, hash, size) in files {
-        if index.indexed_state(&path)? == Some((hash.to_hex(), PARSER_VERSION)) {
+        if states.get(path.as_str()).is_some_and(|(h, v)| *v == PARSER_VERSION && *h == hash.to_hex()) {
             report.unchanged += 1;
             continue;
         }
+        let aliases_before = index.aliases_of(&path)?;
         let res = if path.is_markdown() {
             vault.read(&path).map_err(IndexError::from).and_then(|f| {
                 let text = String::from_utf8_lossy(&f.bytes);
@@ -391,11 +444,26 @@ pub fn reindex(vault: &Vault, scanner: &mut Scanner, index: &mut Index) -> Resul
             Ok(()) => {
                 report.indexed += 1;
                 report.changed.push(path.clone());
+                if aliases_before.is_none() || aliases_before != index.aliases_of(&path)? {
+                    names_changed = true;
+                } else {
+                    edited.push(path.clone());
+                }
             }
-            Err(e) => report.errors.push((path.to_string(), e.to_string())),
+            Err(e) => {
+                names_changed = true; // be safe: the document may be half-gone
+                report.errors.push((path.to_string(), e.to_string()));
+            }
         }
     }
-    report.unresolved_links = index.relink()?;
+    if names_changed {
+        report.unresolved_links = index.relink()?;
+    } else {
+        for p in &edited {
+            index.relink_where(Some(p.as_str()))?;
+        }
+        report.unresolved_links = index.unresolved_count()?;
+    }
     // file modification times for everything that is new or changed (cheap, one UPDATE each)
     let removed: std::collections::HashSet<&VaultPath> = diff.removed.iter().collect();
     let mtimes: Vec<(VaultPath, i64)> = report

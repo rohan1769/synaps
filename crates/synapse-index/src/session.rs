@@ -47,7 +47,10 @@ impl VaultSession {
             Some(m) => m.id,
             None if init => {
                 // Create the manifest (the only file Synapse adds to a folder by itself).
-                let scratch = std::env::temp_dir().join(format!("synapse-init-{}", std::process::id()));
+                // unique per call: two vaults initialised concurrently in one process must not share it
+                static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+                let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let scratch = std::env::temp_dir().join(format!("synapse-init-{}-{n}", std::process::id()));
                 let id = Vault::open(root, &scratch, true)?.id();
                 let _ = std::fs::remove_dir_all(&scratch);
                 id

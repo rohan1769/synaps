@@ -2,12 +2,13 @@
 //
 // Forces (Obsidian-like feel):
 //  * link    springs pull connected notes together (distance/strength tunable)
-//  * charge  many-body repulsion (Barnes–Hut, theta 0.9) spreads the graph out
+//  * charge  many-body repulsion (Barnes–Hut, theta 0.9) spreads the graph out (forces.ts)
 //  * x/y     weak gravity toward the centre keeps islands from drifting away
 //  * collide prevents overlapping nodes
 // Velocity decay controls "flow": lower = floatier and more momentum.
 
-import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type Simulation, type SimulationLinkDatum, type SimulationNodeDatum } from "d3-force";
+import { forceLink, forceSimulation, forceX, forceY, type Simulation, type SimulationLinkDatum, type SimulationNodeDatum } from "d3-force";
+import { fastCollide, fastManyBody } from "./forces";
 
 export interface SimNode extends SimulationNodeDatum {
   id: string;
@@ -64,10 +65,10 @@ export function applyForces(sim: Simulation<SimNode, SimLink>, links: SimLink[] 
     });
   sim
     .force("link", linkForce)
-    .force("charge", forceManyBody<SimNode>().strength(-p.repel).theta(0.9).distanceMax(800))
+    .force("charge", fastManyBody().strength(-p.repel).theta(0.9).distanceMax(800))
     .force("x", forceX<SimNode>(0).strength(p.gravity))
     .force("y", forceY<SimNode>(0).strength(p.gravity))
-    .force("collide", forceCollide<SimNode>((n) => n.r + 3).strength(0.7))
+    .force("collide", fastCollide().strength(0.7).padding(3))
     .velocityDecay(p.velocityDecay);
 }
 

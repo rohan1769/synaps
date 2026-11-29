@@ -87,32 +87,40 @@ impl Index {
             }
         }
         // derived: notes inside a project folder belong to the project note
-        let projects: Vec<String> = self
-            .conn()
-            .prepare("SELECT path FROM documents WHERE note_type = 'project'")?
-            .query_map([], |r| r.get(0))?
-            .collect::<rusqlite::Result<_>>()?;
-        for p in projects {
+        // (one pass over the paths; hash lookups only, so this stays linear in vault size)
+        let explicit_project: HashSet<(&str, &str)> = edges
+            .iter()
+            .filter(|e| e.kind.starts_with("property:"))
+            .map(|e| (e.source.as_str(), e.target.as_str()))
+            .collect();
+        let mut owner: HashMap<String, String> = HashMap::new(); // folder → project note
+        let mut st = self.conn().prepare("SELECT path FROM documents WHERE note_type = 'project'")?;
+        for p in st.query_map([], |r| r.get::<_, String>(0))? {
+            let p = p?;
             let Some((dir, file)) = p.rsplit_once('/') else { continue };
             let folder_name = dir.rsplit('/').next().unwrap_or(dir);
-            if file.trim_end_matches(".md") != folder_name {
-                continue;
+            if file.trim_end_matches(".md") == folder_name {
+                owner.insert(dir.to_owned(), p.clone());
             }
-            let members: Vec<String> = self
-                .conn()
-                .prepare("SELECT path FROM documents WHERE path LIKE ?1 || '/%' AND path != ?2 AND kind = 'markdown'")?
-                .query_map([dir, p.as_str()], |r| r.get(0))?
-                .collect::<rusqlite::Result<_>>()?;
-            for m in members {
-                let explicit = seen.iter().any(|(s, t, k)| s == &m && t == &p && k.starts_with("property:"));
-                if !explicit && seen.insert((m.clone(), p.clone(), "folder".into())) {
-                    edges.push(GraphEdge {
-                        source: m,
-                        target: p.clone(),
-                        kind: "folder".into(),
-                        origin: "derived".into(),
-                    });
+        }
+        let mut derived = vec![];
+        if !owner.is_empty() {
+            let mut st = self.conn().prepare("SELECT path FROM documents WHERE kind = 'markdown'")?;
+            for m in st.query_map([], |r| r.get::<_, String>(0))? {
+                let m = m?;
+                let mut dir = m.as_str();
+                while let Some((parent, _)) = dir.rsplit_once('/') {
+                    dir = parent;
+                    let Some(p) = owner.get(dir) else { continue };
+                    if p != &m && !explicit_project.contains(&(m.as_str(), p.as_str())) {
+                        derived.push((m.clone(), p.clone()));
+                    }
                 }
+            }
+        }
+        for (m, p) in derived {
+            if seen.insert((m.clone(), p.clone(), "folder".into())) {
+                edges.push(GraphEdge { source: m, target: p, kind: "folder".into(), origin: "derived".into() });
             }
         }
         Ok(edges)
@@ -190,16 +198,39 @@ impl Index {
                 })
             })
             .collect();
-        let mut project_cache: HashMap<String, Option<(String, String)>> = HashMap::new();
-        for n in &mut g.nodes {
-            let project = match project_cache.get(&n.id) {
-                Some(p) => p.clone(),
-                None => {
-                    let p = self.project_of(&n.id)?;
-                    project_cache.insert(n.id.clone(), p.clone());
-                    p
+        // project membership, same rules as `project_of` (own note > `project:` link > enclosing
+        // project folder) but from three bulk queries instead of several queries per note
+        let project_notes: HashSet<String> = self
+            .conn()
+            .prepare("SELECT path FROM documents WHERE note_type = 'project'")?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let project_links: HashMap<String, String> = self
+            .conn()
+            .prepare("SELECT path, target_path FROM links WHERE kind = 'property' AND property = 'project' AND target_path IS NOT NULL ORDER BY ord DESC")?
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let title_of = |p: &str| titles.get(p).cloned().unwrap_or_else(|| p.to_owned());
+        let project_for = |id: &str| -> Option<(String, String)> {
+            if project_notes.contains(id) {
+                return Some((title_of(id), id.to_owned()));
+            }
+            if let Some(t) = project_links.get(id) {
+                return Some((title_of(t), t.clone()));
+            }
+            let mut dir = id;
+            while let Some((parent, _)) = dir.rsplit_once('/') {
+                dir = parent;
+                let name = dir.rsplit('/').next().unwrap_or(dir);
+                let candidate = format!("{dir}/{name}.md");
+                if project_notes.contains(&candidate) {
+                    return Some((title_of(&candidate), candidate));
                 }
-            };
+            }
+            None
+        };
+        for n in &mut g.nodes {
+            let project = project_for(&n.id);
             let area_path =
                 area_links.get(&n.id).or_else(|| project.as_ref().and_then(|(_, pp)| area_links.get(pp))).cloned();
             n.area = area_path.map(|a| titles.get(&a).cloned().unwrap_or(a));

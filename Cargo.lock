@@ -4404,6 +4404,7 @@ dependencies = [
  "synapse-index",
  "synapse-markdown",
  "synapse-vault",
+ "tempfile",
  "walkdir",
 ]
 

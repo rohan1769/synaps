@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Added
+- Graph quality (G-E): `synapse gen-vault` (deterministic synthetic vaults shaped like real ones), `synapse graph` (graph size, query timings, payload), `just bench-graph` + `pnpm bench:graph`; results in `docs/implementation/spikes/graph-v2.md`. Worker protocol tests, fast-force parity tests, crawler scenarios for WebGL-only controls.
 - Graph insight (G-D): time-lapse (watch the vault grow by creation date, Play/scrub), "Path from here…" shortest path between two notes with step-by-step explanation (Esc clears), "Topic cluster" colouring (seeded Louvain, clusters named after their hub, names drawn while zoomed out), live mini-graph tab beside Backlinks in the note view.
 - Graph controls (G-C): colour by type/project/area/folder/tag with legend, forces panel with presets, animated filtering.
 - Graph v2 (ADR-007): live d3-force physics in a Web Worker + PixiJS renderer replacing sigma.js — springy dragging (Shift pins), pan inertia, smooth zoom at pointer, hover neighbourhood fade, click opens, collision-free labels, per-device layout cache, FPS readout, reduced-motion support.
@@ -16,6 +17,14 @@
 - M1.2b: attachments — paste images/files (screenshots get timestamped names), drag & drop from the file manager, unique never-overwriting names in `Attachments/YYYY/MM`, inline image previews in the editor, image viewer from the file tree.
 - M1.2b: rename/move with link updates (preview → confirm → compare-and-swap writes; wikilinks, embeds, frontmatter links, relative Markdown links; code untouched; unique-name rule), delete to trash with backlink warning, file history with preview + restore, quick switcher (Ctrl+O, Enter creates), command palette (Ctrl+P), F2 rename.
 ### Fixed
+- Performance (found by the G-E benchmarks):
+  - Graph queries 8× faster at 20k notes (linear derived edges, bulk project membership).
+  - Full index 4× faster and linear (FTS rows deleted by key, schema V3; the search table refills on first open).
+  - Saves and refreshes only re-resolve the edited notes' links unless note names changed.
+  - Physics 4.4× faster (typed-array Barnes–Hut repulsion and grid collision, same force formulas).
+  - First readable layout of a 1k-note graph in 0.38 s.
+  - Idle graph frames skipped; off-screen edges culled.
+- Flaky tests: concurrent vault initialisation shared a scratch directory.
 - Relative Markdown links with `../` never resolved (index, backlinks); now resolved against the linking note's folder and clamped to the vault.
 - M1.1: `synapse-index`: derived SQLite index (documents, aliases, headings, links with resolution, tags, tasks, block IDs, inline fields, FTS5 notes), idempotent `reindex`, rebuild-equivalence test, safe FTS query builder, BM25 search with weighted title/headings; CLI `index`/`search`/`tasks`/`unresolved`.
 - M1.1: `synapse-vault`: atomic compare-and-swap writes (temp + fsync + rename), content-addressed local history with restore, trash-based deletes, case-collision-safe renames, symlink-escape protection, reconciliation scanner (racy-mtime aware), debounced watcher.

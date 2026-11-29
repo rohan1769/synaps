@@ -31,6 +31,13 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
   },
 }));
 
+// The WebGL canvas can't run in jsdom; WebGL scenarios render this stand-in so the controls
+// that only exist with WebGL (time-lapse, display panel, right-panel graph tab) are crawled too.
+vi.mock("../graph/GraphCanvas", () => ({
+  GraphCanvas: (p: { data: { nodes: unknown[] } }) => <div className="graph-canvas" data-nodes={p.data.nodes.length} />,
+}));
+const realGetContext = HTMLCanvasElement.prototype.getContext;
+
 const settle = async (ms = 30) => {
   for (let i = 0; i < 4; i++) await act(async () => void (await new Promise((r) => setTimeout(r, ms))));
 };
@@ -38,6 +45,8 @@ const settle = async (ms = 30) => {
 interface Scenario {
   name: string;
   fake: FakeOptions;
+  /** Pretend WebGL is available (graph canvas replaced by a stand-in). */
+  webgl?: boolean;
   /** Bring the freshly rendered app into the screen under test. */
   enter?: (store: typeof import("../store")) => Promise<void> | void;
 }
@@ -72,6 +81,26 @@ const SCENARIOS: Scenario[] = [
       await settle();
       const first = document.querySelector<HTMLButtonElement>(".graph-fallback .row-button");
       if (first) await act(async () => void fireEvent.click(first)); // select a node so its panel is crawled too
+    },
+  },
+  {
+    name: "graph with WebGL (time-lapse, display panel)",
+    fake: {},
+    webgl: true,
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().openGraph(null));
+      await settle();
+      const tl = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Time-lapse");
+      if (!tl) throw new Error("no Time-lapse button");
+      await act(async () => void fireEvent.click(tl)); // open the time-lapse bar so its controls are crawled
+    },
+  },
+  {
+    name: "note with WebGL (right panel graph tab)",
+    fake: {},
+    webgl: true,
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().openNote("Projects/Alpha.md"));
     },
   },
   {
@@ -166,6 +195,7 @@ const SCENARIOS: Scenario[] = [
 async function mount(s: Scenario) {
   vi.resetModules(); // fresh store and launch state per instance
   globalThis.__fake = createFakeBackend(s.fake);
+  HTMLCanvasElement.prototype.getContext = s.webgl ? ((() => ({})) as unknown as typeof realGetContext) : realGetContext;
   const store = await import("../store");
   const { App } = await import("../App");
   render(<App />);
