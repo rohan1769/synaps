@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { ease, fitBounds, screenToWorld, worldToScreen, zoomAt } from "./camera";
+import { pickNode, placeLabels } from "./picking";
+import { createSimulation, DEFAULT_FORCES, writePositions } from "./simulation";
+
+describe("simulation", () => {
+  it("pulls linked nodes together and pushes unlinked ones apart", () => {
+    const nodes = Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, r: 4 }));
+    // two tight clusters of 15 (chains), no link between them
+    const links = [];
+    for (let i = 0; i < 14; i++) links.push({ source: i, target: i + 1 }, { source: 15 + i, target: 16 + i });
+    const sim = createSimulation({ nodes, links, params: DEFAULT_FORCES });
+    for (let i = 0; i < 300; i++) sim.tick();
+    const pos = new Float32Array(60);
+    writePositions(sim.nodes(), pos);
+    const d = (a: number, b: number) => Math.hypot(pos[2 * a] - pos[2 * b], pos[2 * a + 1] - pos[2 * b + 1]);
+    const linked = d(0, 1);
+    expect(linked).toBeLessThan(DEFAULT_FORCES.linkDistance * 2);
+    expect(Number.isFinite(pos[0])).toBe(true);
+    // nodes never sit on top of each other (collision force)
+    for (let i = 0; i < 30; i++) for (let j = i + 1; j < 30; j++) expect(d(i, j)).toBeGreaterThan(4);
+  });
+
+  it("keeps cached positions as the starting layout", () => {
+    const sim = createSimulation({ nodes: [{ id: "a", r: 4, x: 100, y: -50 }], links: [], params: DEFAULT_FORCES });
+    expect(sim.nodes()[0].x).toBe(100);
+    expect(sim.nodes()[0].y).toBe(-50);
+  });
+});
+
+describe("camera", () => {
+  const cam = { x: 10, y: -5, k: 2 };
+  it("round-trips screen and world coordinates", () => {
+    const [sx, sy] = worldToScreen(cam, 800, 600, 42, 17);
+    const [wx, wy] = screenToWorld(cam, 800, 600, sx, sy);
+    expect(wx).toBeCloseTo(42);
+    expect(wy).toBeCloseTo(17);
+  });
+  it("zooms toward the pointer, keeping the point under it fixed", () => {
+    const before = screenToWorld(cam, 800, 600, 100, 100);
+    const z = zoomAt(cam, 800, 600, 100, 100, 1.5);
+    const after = screenToWorld(z, 800, 600, 100, 100);
+    expect(z.k).toBeCloseTo(3);
+    expect(after[0]).toBeCloseTo(before[0]);
+    expect(after[1]).toBeCloseTo(before[1]);
+    expect(zoomAt(cam, 800, 600, 0, 0, 1e9).k).toBe(8);
+  });
+  it("fits bounds and eases toward a target", () => {
+    const f = fitBounds(new Float32Array([-100, -50, 100, 50]), 800, 600, 50);
+    expect(f.x).toBeCloseTo(0);
+    expect(f.k).toBeCloseTo(Math.min(700 / 200, 500 / 100, 2));
+    const half = ease({ x: 0, y: 0, k: 1 }, { x: 10, y: 0, k: 4 }, 0.5);
+    expect(half.x).toBeCloseTo(5);
+    expect(half.k).toBeCloseTo(2); // geometric midpoint of 1 and 4
+  });
+});
+
+describe("picking and labels", () => {
+  it("picks the nearest node under the pointer", () => {
+    const positions = new Float32Array([0, 0, 30, 0]);
+    const radii = new Float32Array([5, 5]);
+    const cam = { x: 0, y: 0, k: 1 };
+    expect(pickNode(positions, radii, cam, 200, 200, 100, 100)).toBe(0);
+    expect(pickNode(positions, radii, cam, 200, 200, 128, 101)).toBe(1);
+    expect(pickNode(positions, radii, cam, 200, 200, 160, 160)).toBe(-1);
+  });
+  it("never places overlapping labels and prefers higher priority", () => {
+    const placed = placeLabels([
+      { index: 0, sx: 100, sy: 100, width: 60, height: 14, priority: 1 },
+      { index: 1, sx: 110, sy: 104, width: 60, height: 14, priority: 5 },
+      { index: 2, sx: 300, sy: 100, width: 60, height: 14, priority: 0 },
+    ]);
+    expect(placed).toContain(1);
+    expect(placed).not.toContain(0);
+    expect(placed).toContain(2);
+  });
+});

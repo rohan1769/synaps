@@ -1,6 +1,6 @@
 # Graph v2: a living knowledge graph (plan)
 
-> Status: **proposed 2026-11-29**, awaiting approval · Supersedes the renderer choice in ADR-006 via [ADR-007](../decisions/ADR-007-graph-renderer.md) · Data layer (`synapse-index::graph`) is unchanged.
+> Status: **approved 2026-11-29** · Supersedes the renderer choice in ADR-006 via [ADR-007](../decisions/ADR-007-graph-renderer.md) · Data layer (`synapse-index::graph`) is unchanged.
 
 ## 1. Why v2
 

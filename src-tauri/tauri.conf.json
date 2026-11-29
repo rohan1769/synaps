@@ -12,7 +12,7 @@
   "app": {
     "windows": [{ "label": "main", "title": "Synapse", "width": 1280, "height": 840, "minWidth": 720, "minHeight": 480 }],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: http://asset.localhost; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1430"
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: http://asset.localhost; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1430; worker-src 'self' blob:"
     }
   },
   "bundle": { "active": false, "icon": ["icons/icon.png"] }

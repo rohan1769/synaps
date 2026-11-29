@@ -1,6 +1,6 @@
 # ADR-007: Graph rendering — d3-force simulation in a Web Worker + PixiJS, replacing sigma.js
 
-- **Status:** Proposed (2026-11-29), awaiting approval
+- **Status:** Accepted (2026-11-29)
 - **Supersedes:** the rendering choice in [ADR-006](ADR-006-knowledge-graph.md) ("sigma.js + graphology"). ADR-006's data model (SQLite property graph, origin-tagged edges) is unchanged.
 - **Details:** [graph-v2-plan](../architecture/graph-v2-plan.md)
 

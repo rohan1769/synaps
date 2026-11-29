@@ -1,11 +1,10 @@
 // Knowledge graph: global (filterable) or local (N hops around a note).
-// Rendering: sigma.js (WebGL) + graphology + ForceAtlas2 layout. Where WebGL is unavailable
+// Rendering: live d3-force physics in a Web Worker + PixiJS (see src/graph). Where WebGL is unavailable
 // (some WebKitGTK setups, tests) the view falls back to a searchable list; the Connections panel
 // is always shown, as the accessible text alternative to the canvas.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Graph from "graphology";
-import forceAtlas2 from "graphology-layout-forceatlas2";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { GraphCanvas } from "../graph/GraphCanvas";
 import { asApiError, commands, events, stem } from "../api";
 import type { GraphData } from "../bindings";
 import { useApp } from "../store";
@@ -24,8 +23,6 @@ const TYPE_COLORS: Record<string, string> = {
   note: "#74a7d9",
 };
 const colorOf = (t: string) => TYPE_COLORS[t] ?? TYPE_COLORS.note;
-/** Node radius in screen pixels: ~3 px for an isolated note, gently growing, capped for hubs. */
-const nodeSize = (degree: number) => Math.min(12, 2.5 + Math.sqrt(degree) * 1.5);
 
 function webglAvailable(): boolean {
   try {
@@ -34,13 +31,6 @@ function webglAvailable(): boolean {
   } catch {
     return false;
   }
-}
-
-/** Deterministic pseudo-random positions so layouts are stable between renders. */
-function seeded(id: string): [number, number] {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
-  return [((h >>> 0) % 1000) / 10, (((h >>> 0) / 1000) % 1000) / 10];
 }
 
 type Neighbor = { id: string; title: string; kind: string; direction: "out" | "in"; origin: string };
@@ -70,7 +60,7 @@ export function GraphView() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [allTypes, setAllTypes] = useState<string[]>([]);
-  const container = useRef<HTMLDivElement>(null);
+  const [fps, setFps] = useState<number | null>(null);
   const hasWebgl = useMemo(webglAvailable, []);
   const center = graphCenter ?? openPath;
 
@@ -101,91 +91,13 @@ export function GraphView() {
     return new Set(data.nodes.filter((n) => fuzzyScore(query, n.title) > 0).map((n) => n.id));
   }, [query, data]);
 
-  // ---- sigma rendering ----
-  const hovered = useRef<string | null>(null);
+  // node size slider (remembered)
   const [scale, setScale] = useState(() => {
     const v = Number(localStorage.getItem("synapse.graphNodeScale"));
     return v >= 0.5 && v <= 2 ? v : 1;
   });
-  const sizeScale = useRef(scale);
-  sizeScale.current = scale;
-  useEffect(() => {
-    localStorage.setItem("synapse.graphNodeScale", String(scale));
-    sigmaRef.current?.refresh();
-  }, [scale]);
-  const sigmaRef = useRef<{ refresh: () => void; kill: () => void } | null>(null);
-  const stateRef = useRef({ matches, selected });
-  stateRef.current = { matches, selected };
-
-  useEffect(() => {
-    if (!hasWebgl || !data || !container.current) return;
-    let killed = false;
-    const graph = new Graph({ multi: false, type: "directed" });
-    for (const n of data.nodes) {
-      const [x, y] = seeded(n.id);
-      graph.addNode(n.id, { x, y, label: n.title, size: nodeSize(n.degree), color: colorOf(n.note_type), noteType: n.note_type });
-    }
-    for (const e of data.edges) {
-      if (e.source !== e.target && graph.hasNode(e.source) && graph.hasNode(e.target) && !graph.hasEdge(e.source, e.target)) {
-        graph.addEdge(e.source, e.target, { size: e.origin === "derived" ? 0.6 : 1, color: e.origin === "derived" ? "#c9cdd4" : "#9aa3b2", origin: e.origin });
-      }
-    }
-    if (graph.order > 1) {
-      forceAtlas2.assign(graph, {
-        iterations: graph.order > 1500 ? 120 : 300,
-        settings: { ...forceAtlas2.inferSettings(graph), barnesHutOptimize: graph.order > 400, gravity: 1, scalingRatio: 8 },
-      });
-    }
-
-    void import("sigma").then(({ default: Sigma }) => {
-      if (killed || !container.current) return;
-      const dim = "rgba(150,150,150,0.18)";
-      const sigma = new Sigma(graph, container.current, {
-        // sizes are screen pixels (sigma 4 defaults to graph-position units, which made nodes huge)
-        settings: { renderEdgeLabels: false, itemSizesReference: "screen", labelRenderedSizeThreshold: 6, labelDensity: 0.7 },
-        nodeReducer: (key, d) => {
-          const { matches: m, selected: sel } = stateRef.current;
-          const focus = hovered.current ?? sel;
-          const res: Record<string, unknown> = { size: d.size * sizeScale.current };
-          if (m.size && !m.has(key)) Object.assign(res, { color: dim, label: null });
-          if (m.has(key)) Object.assign(res, { highlighted: true, labelVisibility: "visible", zIndex: 2 });
-          if (focus && graph.hasNode(focus)) {
-            const near = key === focus || graph.areNeighbors(key, focus);
-            if (!near) Object.assign(res, { color: dim, label: null, zIndex: 0 });
-            else Object.assign(res, { labelVisibility: "visible", zIndex: key === focus ? 3 : 1, highlighted: key === focus });
-          }
-          return { ...d, ...res };
-        },
-        edgeReducer: (key, d) => {
-          const focus = hovered.current ?? stateRef.current.selected;
-          if (focus && graph.hasNode(focus) && !graph.hasExtremity(key, focus)) return { ...d, visibility: "hidden" };
-          return d;
-        },
-      });
-      sigma.on("enterNode", ({ node }) => {
-        hovered.current = node;
-        setSelected(node); // the Connections panel follows the pointer
-        container.current?.style.setProperty("cursor", "pointer");
-        sigma.refresh();
-      });
-      sigma.on("leaveNode", () => {
-        hovered.current = null;
-        container.current?.style.removeProperty("cursor");
-        sigma.refresh();
-      });
-      // Obsidian-style: a single click opens the note (double-click stays camera zoom)
-      sigma.on("clickNode", ({ node }) => openNote(node));
-      sigma.on("clickStage", () => setSelected(null));
-      sigmaRef.current = sigma;
-    });
-    return () => {
-      killed = true;
-      sigmaRef.current?.kill();
-      sigmaRef.current = null;
-    };
-  }, [data, hasWebgl, openNote]);
-
-  useEffect(() => sigmaRef.current?.refresh(), [matches, selected]);
+  useEffect(() => localStorage.setItem("synapse.graphNodeScale", String(scale)), [scale]);
+  const cacheKey = mode === "local" && center ? `local:${center}:${depth}` : "global";
 
   const neighbors = useMemo(() => (data && selected ? neighborsOf(data, selected) : []), [data, selected]);
   const selNode = data?.nodes.find((n) => n.id === selected) ?? null;
@@ -274,12 +186,24 @@ export function GraphView() {
         <input className="graph-search" aria-label="Highlight notes" placeholder="Highlight…" value={query} onChange={(e) => setQuery(e.target.value)} />
         <span className="muted">
           {data ? `${data.nodes.length} notes · ${data.edges.length} links` : ""}
+          {hasWebgl && fps !== null && ` · ${fps} fps`}
         </span>
       </div>
       {error && <p className="error">{error}</p>}
       <div className="graph-body">
         {hasWebgl ? (
-          <div className="graph-canvas" ref={container} aria-label="Graph canvas (see Connections for a text version)" />
+          data && (
+            <GraphCanvas
+              data={data}
+              colorOf={colorOf}
+              matches={matches}
+              scale={scale}
+              cacheKey={cacheKey}
+              onOpen={openNote}
+              onHover={(id) => id && setSelected(id)}
+              onFps={setFps}
+            />
+          )
         ) : (
           <div className="graph-fallback">
             <p className="muted">The graph canvas needs WebGL, which isn't available here. Browse connections as a list instead:</p>
