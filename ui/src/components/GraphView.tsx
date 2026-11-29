@@ -164,17 +164,17 @@ export function GraphView() {
       });
       sigma.on("enterNode", ({ node }) => {
         hovered.current = node;
+        setSelected(node); // the Connections panel follows the pointer
+        container.current?.style.setProperty("cursor", "pointer");
         sigma.refresh();
       });
       sigma.on("leaveNode", () => {
         hovered.current = null;
+        container.current?.style.removeProperty("cursor");
         sigma.refresh();
       });
-      sigma.on("clickNode", ({ node }) => setSelected(node));
-      sigma.on("doubleClickNode", ({ node, preventSigmaDefault }) => {
-        preventSigmaDefault?.();
-        openNote(node);
-      });
+      // Obsidian-style: a single click opens the note (double-click stays camera zoom)
+      sigma.on("clickNode", ({ node }) => openNote(node));
       sigma.on("clickStage", () => setSelected(null));
       sigmaRef.current = sigma;
     });
@@ -336,7 +336,7 @@ export function GraphView() {
             </>
           ) : (
             <p className="empty">
-              Click a note to see its connections. Double-click opens it. Thin grey lines are <em>derived</em> (a note inside a project's folder);
+              Hover a note to see its connections; click it to open. Thin grey lines are <em>derived</em> (a note inside a project's folder);
               darker lines are links you wrote.
             </p>
           )}
