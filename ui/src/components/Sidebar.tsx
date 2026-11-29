@@ -52,6 +52,7 @@ function FolderView({ folder, depth }: { folder: Folder; depth: number }) {
             {openable ? (
               <button
                 className={`tree-row file${openPath === f.path ? " active" : ""}`}
+                aria-current={openPath === f.path ? "page" : undefined}
                 style={{ paddingLeft: 22 + depth * 14 }}
                 onClick={() => openNote(f.path)}
                 title={f.path}

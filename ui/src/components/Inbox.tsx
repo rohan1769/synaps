@@ -221,7 +221,7 @@ export function InboxView() {
         <ul className="results">
           {items.map((it, i) => (
             <li key={it.path}>
-              <button className={`result${i === sel ? " sel" : ""}`} onClick={() => setSel(i)}>
+              <button className={`result${i === sel ? " sel" : ""}`} aria-current={i === sel ? "true" : undefined} onClick={() => setSel(i)}>
                 <span className="result-title">{it.preview.split("\n")[0].replace(/^- \[ \] /, "☐ ").slice(0, 80) || stem(it.path)}</span>
                 <span className="result-path">
                   {it.kind ?? "note"} · {it.captured ? new Date(it.captured).toLocaleString() : it.path}

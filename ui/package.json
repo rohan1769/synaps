@@ -8,7 +8,9 @@
     "build": "tsc -p . && vite build",
     "typecheck": "tsc -p .",
     "tauri": "tauri",
-    "app": "TAURI_APP_PATH=../src-tauri TAURI_FRONTEND_PATH=. tauri dev"
+    "app": "TAURI_APP_PATH=../src-tauri TAURI_FRONTEND_PATH=. tauri dev",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6",
@@ -26,10 +28,15 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.3",
     "@types/react-dom": "^19.3",
     "@vitejs/plugin-react": "^6.3",
+    "jsdom": "^31.0.1",
     "typescript": "^7",
-    "vite": "^8"
+    "vite": "^8",
+    "vitest": "^5.1.2"
   }
 }

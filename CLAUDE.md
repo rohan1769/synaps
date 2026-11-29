@@ -39,7 +39,7 @@ Synapse is a local-first, Markdown-first, AI-native **personal Second Brain** de
 - Quick capture from a desktop shortcut: `target/debug/synapse-desktop --capture` (forwards to the running app).
 - `just app` (or `cd ui && pnpm app`): run the desktop app in dev mode. Tauri CLI needs `TAURI_APP_PATH=../src-tauri` because `ui/` and `src-tauri/` are siblings (the script sets it).
 - `just bindings`: regenerate `ui/src/bindings.ts` after changing commands/DTOs in `src-tauri` (also regenerated on every debug app start).
-- `cd ui && pnpm typecheck`: TypeScript check.
+- `cd ui && pnpm typecheck`: TypeScript check. `cd ui && pnpm test`: Vitest (units + **no-dead-buttons crawler** against an in-memory fake backend in `ui/src/test/fakeBackend.ts`; add a fake for every new command, the type check enforces it; mark current-state controls with `aria-pressed`/`aria-current`). `just ci` runs Rust + UI checks.
 Rust is installed via user-space rustup (`~/.cargo/bin`; add it to PATH). `just` recipes (see `justfile`):
 - `cargo test --workspace` / `just test`: all tests (unit, proptest, insta snapshots)
 - `just ci`: fmt check + clippy `-D warnings` + tests

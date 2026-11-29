@@ -1,0 +1,152 @@
+// "No dead buttons" gate (CLAUDE.md rule 9, M1 gap G1).
+// For every screen, click every enabled button, each on a fresh app instance, and fail if a click
+// throws, logs an error, rejects a promise, or does nothing at all (no DOM change and no backend call).
+
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createFakeBackend, type FakeBackend, type FakeOptions } from "./fakeBackend";
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __fake: FakeBackend;
+}
+
+vi.mock("../bindings", () => ({
+  get commands() {
+    return globalThis.__fake.commands;
+  },
+  get events() {
+    return globalThis.__fake.events;
+  },
+}));
+vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: async () => () => {} }) }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({
+  open: async () => {
+    globalThis.__fake.calls.push("dialog.open"); // the native picker opened (user cancelled)
+    return null;
+  },
+}));
+
+const settle = async (ms = 30) => {
+  for (let i = 0; i < 4; i++) await act(async () => void (await new Promise((r) => setTimeout(r, ms))));
+};
+
+interface Scenario {
+  name: string;
+  fake: FakeOptions;
+  /** Bring the freshly rendered app into the screen under test. */
+  enter?: (store: typeof import("../store")) => Promise<void> | void;
+}
+
+const SCENARIOS: Scenario[] = [
+  { name: "welcome (no vault)", fake: { vaultOpen: false, recent: [] } },
+  {
+    name: "welcome with recent vaults",
+    // currentVault=null and auto-open fails → stays on welcome with the recent list
+    fake: { vaultOpen: false, recent: [{ name: "Old", root: "/nonexistent", opened_at: 1 }], openVaultFails: true },
+  },
+  { name: "workspace, no note open", fake: {} },
+  {
+    name: "workspace, note open",
+    fake: {},
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().openNote("Projects/Alpha.md"));
+    },
+  },
+  {
+    name: "inbox",
+    fake: {},
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().setMainView("inbox"));
+    },
+  },
+  {
+    name: "command palette",
+    fake: {},
+    enter: async () => {
+      await act(async () => void fireEvent.keyDown(window, { key: "p", ctrlKey: true }));
+    },
+  },
+  {
+    name: "search sidebar with results",
+    fake: {},
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().setSidebar("search"));
+      await settle();
+      const input = document.querySelector<HTMLInputElement>(".search-input");
+      if (input) await act(async () => void fireEvent.change(input, { target: { value: "alpha" } }));
+      await settle(200);
+    },
+  },
+];
+
+async function mount(s: Scenario) {
+  vi.resetModules(); // fresh store and launch state per instance
+  globalThis.__fake = createFakeBackend(s.fake);
+  const store = await import("../store");
+  const { App } = await import("../App");
+  render(<App />);
+  await settle();
+  await s.enter?.(store);
+  await settle();
+  return store;
+}
+
+/**
+ * Buttons a user could actually click: enabled, inside the open dialog if there is one (an overlay
+ * covers everything else), and not the control for the state that is already current
+ * (`aria-pressed=true` / `aria-current`): clicking those is a correct no-op.
+ */
+const enabledButtons = () => {
+  const modal = document.querySelector('[aria-modal="true"]');
+  const scope: ParentNode = modal ?? document;
+  return [...scope.querySelectorAll<HTMLButtonElement>("button")].filter(
+    (b) => !b.disabled && b.getAttribute("aria-pressed") !== "true" && !b.hasAttribute("aria-current"),
+  );
+};
+
+let errors: string[] = [];
+const onRejection = (e: unknown) => errors.push(`unhandled rejection: ${String((e as { message?: string })?.message ?? e)}`);
+
+beforeEach(() => {
+  errors = [];
+  vi.spyOn(console, "error").mockImplementation((...a: unknown[]) => void errors.push(a.map(String).join(" ")));
+  process.on("unhandledRejection", onRejection);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  process.off("unhandledRejection", onRejection);
+});
+
+describe("no dead buttons", () => {
+  for (const s of SCENARIOS) {
+    it(s.name, async () => {
+      await mount(s);
+      const labels = enabledButtons().map((b) => b.textContent?.trim() || b.title || b.getAttribute("aria-label") || "(unlabelled)");
+      expect(labels.length, `${s.name}: expected some buttons`).toBeGreaterThan(0);
+      expect(errors, `${s.name}: errors while rendering`).toEqual([]);
+      cleanup();
+
+      const dead: string[] = [];
+      const broken: string[] = [];
+      for (let i = 0; i < labels.length; i++) {
+        await mount(s);
+        const btn = enabledButtons()[i];
+        if (!btn) continue;
+        errors = [];
+        const before = document.body.innerHTML;
+        const callsBefore = globalThis.__fake.calls.length;
+        await act(async () => void fireEvent.click(btn));
+        await settle();
+        const changed = document.body.innerHTML !== before || globalThis.__fake.calls.length > callsBefore;
+        if (errors.length) broken.push(`"${labels[i]}": ${errors.join(" | ")}`);
+        else if (!changed) dead.push(`"${labels[i]}"`);
+        cleanup();
+      }
+      expect(broken, `${s.name}: buttons that error`).toEqual([]);
+      expect(dead, `${s.name}: buttons that do nothing`).toEqual([]);
+    });
+  }
+});

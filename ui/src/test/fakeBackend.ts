@@ -1,0 +1,180 @@
+// In-memory stand-in for the Rust backend, typed against the generated `commands` object:
+// adding a command in Rust without a fake here fails the TypeScript check.
+
+import type { commands as RealCommands } from "../bindings";
+
+type Commands = typeof RealCommands;
+type Listener = (e: { payload: unknown }) => void;
+
+export interface FakeOptions {
+  vaultOpen?: boolean;
+  recent?: { name: string; root: string; opened_at: number }[];
+  files?: Record<string, string>;
+  /** Make openVault fail (e.g. a recent vault that no longer exists). */
+  openVaultFails?: boolean;
+}
+
+const hashOf = (s: string) => {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(16).padStart(64, "0");
+};
+
+export function createFakeBackend(opts: FakeOptions = {}) {
+  const files = new Map<string, string>(
+    Object.entries(
+      opts.files ?? {
+        "Projects/Alpha.md": "---\ntype: project\n---\n# Alpha\nSee [[Beta]] and ![[pic.png]].\n- [ ] do it\n",
+        "Beta.md": "# Beta\nBack to [[Alpha]].\n",
+        "Inbox/2026-11-29 0900 an idea.md": "---\ntype: inbox\ncaptured: \"2026-11-29T09:00:00+05:30\"\ncapture_kind: thought\n---\nAn idea\n",
+        "Attachments/pic.png": "PNG",
+      },
+    ),
+  );
+  let vaultOpen = opts.vaultOpen ?? true;
+  const calls: string[] = [];
+  const listeners = new Map<string, Set<Listener>>();
+  const vault = () => ({
+    id: "01TESTVAULT0000000000000000",
+    name: "Test vault",
+    root: "/tmp/test-vault",
+    notes: [...files.keys()].filter((p) => p.endsWith(".md")).length,
+    attachments: [...files.keys()].filter((p) => !p.endsWith(".md")).length,
+    unresolved_links: 0,
+  });
+  const err = (kind: string, message: string) => ({ kind, message, current_hash: null });
+  const need = (path: string) => {
+    if (!files.has(path)) throw err("not_found", `${path} not found`);
+    return files.get(path)!;
+  };
+  const stem = (p: string) => p.slice(p.lastIndexOf("/") + 1).replace(/\.md$/, "");
+  const track =
+    <A extends unknown[], R>(name: string, fn: (...a: A) => R) =>
+    async (...a: A): Promise<Awaited<R>> => {
+      calls.push(name);
+      return await fn(...a);
+    };
+
+  const commands: Commands = {
+    openVault: track("openVault", (_path: string, _init: boolean) => {
+      if (opts.openVaultFails) throw err("internal", "vault folder is gone");
+      vaultOpen = true;
+      return vault();
+    }),
+    currentVault: track("currentVault", () => (vaultOpen ? vault() : null)),
+    recentVaults: track("recentVaults", () => opts.recent ?? []),
+    listFiles: track("listFiles", () =>
+      [...files.keys()].sort().map((path) => ({
+        path,
+        kind: path.endsWith(".md") ? "markdown" : "attachment",
+        note_type: path.endsWith(".md") ? (/type: (\w+)/.exec(files.get(path)!)?.[1] ?? "note") : null,
+        title: stem(path),
+      })),
+    ),
+    readNote: track("readNote", (path: string) => ({ path, text: need(path), hash: hashOf(need(path)) })),
+    saveNote: track("saveNote", (path: string, text: string, expected: string) => {
+      if (hashOf(need(path)) !== expected) throw { kind: "conflict", message: "changed", current_hash: hashOf(need(path)) };
+      files.set(path, text);
+      return hashOf(text);
+    }),
+    createNote: track("createNote", (path: string, text: string) => {
+      if (files.has(path)) throw err("exists", `${path} already exists`);
+      files.set(path, text);
+      return { path, text, hash: hashOf(text) };
+    }),
+    search: track("search", (q: string) =>
+      [...files.entries()]
+        .filter(([p, t]) => p.endsWith(".md") && t.toLowerCase().includes(q.toLowerCase()))
+        .map(([path]) => ({ path, title: stem(path), snippet: `…\u0002${q}\u0003…` })),
+    ),
+    backlinks: track("backlinks", (path: string) =>
+      [...files.entries()]
+        .filter(([p, t]) => p !== path && t.includes(`[[${stem(path)}]]`))
+        .map(([from]) => ({ from, line: 1, kind: "wiki", property: null })),
+    ),
+    resolveLink: track("resolveLink", (_from: string, target: string) => [...files.keys()].find((p) => stem(p) === target || p.endsWith(`/${target}`) || p === target) ?? null),
+    planRename: track("planRename", (from: string, to: string) => {
+      need(from);
+      if (files.has(to)) throw err("exists", `${to} already exists`);
+      return { from, to, edits: [{ path: "Beta.md", links: 1 }], total_links: 1 };
+    }),
+    applyRename: track("applyRename", (from: string, to: string) => {
+      files.set(to, need(from));
+      files.delete(from);
+      return { updated: ["Beta.md"], failed: [] };
+    }),
+    deleteFile: track("deleteFile", (path: string, _h: string | null) => {
+      need(path);
+      files.delete(path);
+      return null;
+    }),
+    fileHistory: track("fileHistory", (_path: string) => [{ hash: hashOf("old"), at: Date.now() - 60_000, reason: "overwrite", size: 120 }]),
+    historyVersion: track("historyVersion", (_hash: string) => "# Old version\n"),
+    restoreVersion: track("restoreVersion", (path: string, _hash: string) => {
+      files.set(path, "# Old version\n");
+      return hashOf("# Old version\n");
+    }),
+    saveAttachment: track("saveAttachment", (folder: string, name: string, _b64: string) => {
+      files.set(`${folder}/${name}`, "BIN");
+      return { path: `${folder}/${name}`, link: name };
+    }),
+    importAttachment: track("importAttachment", (folder: string, src: string) => {
+      const name = src.slice(src.lastIndexOf("/") + 1);
+      files.set(`${folder}/${name}`, "BIN");
+      return { path: `${folder}/${name}`, link: name };
+    }),
+    readImage: track("readImage", (_path: string) => "data:image/png;base64,iVBORw0KGgo="),
+    capture: track("capture", (text: string, now: { date: string }, _src: string | null) => {
+      const path = `Inbox/${now.date} capture.md`;
+      files.set(path, `---\ntype: inbox\n---\n${text}\n`);
+      return { path, spooled: false };
+    }),
+    hideCapture: track("hideCapture", () => undefined),
+    captureOnTop: track("captureOnTop", (_on: boolean) => undefined),
+    inboxItems: track("inboxItems", () =>
+      [...files.entries()]
+        .filter(([p]) => p.startsWith("Inbox/"))
+        .map(([path, t]) => ({ path, captured: "2026-11-29T09:00:00+05:30", kind: "thought", source: null, preview: t.split("---\n").pop()!.trim() })),
+    ),
+    inboxToTask: track("inboxToTask", (path: string, now: { date: string }) => {
+      files.delete(path);
+      return `Journal/Daily/2026/${now.date}.md`;
+    }),
+    inboxMerge: track("inboxMerge", (path: string, _t: string, _now: unknown) => {
+      files.delete(path);
+      return null;
+    }),
+    inboxMove: track("inboxMove", (path: string, folder: string) => {
+      const to = `${folder}/${path.slice(path.lastIndexOf("/") + 1)}`;
+      files.set(to, need(path));
+      files.delete(path);
+      return to;
+    }),
+    inboxArchive: track("inboxArchive", (path: string, _now: unknown) => {
+      files.delete(path);
+      return `Archive/Inbox/${path}`;
+    }),
+    openDaily: track("openDaily", (day: { date: string; weekday: string }) => {
+      const path = `Journal/Daily/${day.date.slice(0, 4)}/${day.date}.md`;
+      if (!files.has(path)) files.set(path, `---\ntype: daily\n---\n# ${day.date} · ${day.weekday}\n`);
+      return path;
+    }),
+    pasteClipboardImage: track("pasteClipboardImage", (_f: string, _n: string) => null),
+  } satisfies Commands;
+
+  const events = {
+    vaultChanged: {
+      listen: async (cb: Listener) => {
+        const set = listeners.get("vault-changed") ?? new Set();
+        set.add(cb);
+        listeners.set("vault-changed", set);
+        return () => set.delete(cb);
+      },
+      emit: async (payload: unknown) => listeners.get("vault-changed")?.forEach((l) => l({ payload })),
+    },
+  };
+
+  return { commands, events, files, calls };
+}
+
+export type FakeBackend = ReturnType<typeof createFakeBackend>;

@@ -125,14 +125,19 @@ function Workspace() {
         <button onClick={() => void openToday()} title="Today's daily note (Ctrl+T)">
           Today
         </button>
-        <button className={mainView === "inbox" ? "active" : ""} onClick={() => setMainView("inbox")} title="Process captured items (Ctrl+I)">
+        <button
+          className={mainView === "inbox" ? "active" : ""}
+          aria-pressed={mainView === "inbox"}
+          onClick={() => setMainView("inbox")}
+          title="Process captured items (Ctrl+I)"
+        >
           Inbox{inboxCount > 0 && <span className="rail-count">{inboxCount}</span>}
         </button>
         <span className="rail-sep" />
-        <button className={sidebar === "files" ? "active" : ""} onClick={() => setSidebar("files")} title="Files (Ctrl+Shift+E)">
+        <button className={sidebar === "files" ? "active" : ""} aria-pressed={sidebar === "files"} onClick={() => setSidebar("files")} title="Files (Ctrl+Shift+E)">
           Files
         </button>
-        <button className={sidebar === "search" ? "active" : ""} onClick={() => setSidebar("search")} title="Search (Ctrl+Shift+F)">
+        <button className={sidebar === "search" ? "active" : ""} aria-pressed={sidebar === "search"} onClick={() => setSidebar("search")} title="Search (Ctrl+Shift+F)">
           Search
         </button>
         <span className="rail-spacer" />

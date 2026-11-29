@@ -11,8 +11,12 @@ app:
 bindings:
     cargo test -q -p synapse-desktop export_bindings
 
-# Format, lint (warnings are errors) and test everything
-ci: fmt-check lint test
+# Format, lint (warnings are errors) and test everything (Rust + UI)
+ci: fmt-check lint test ui-check
+
+# UI: TypeScript check + Vitest (unit tests + no-dead-buttons crawler)
+ui-check:
+    cd ui && pnpm typecheck && pnpm test
 
 fmt:
     cargo fmt --all

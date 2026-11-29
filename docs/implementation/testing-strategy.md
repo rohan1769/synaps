@@ -39,7 +39,7 @@
 5. No AI code path can write to the vault without an approval event.
 
 ## 5. "No dead UI" gate
-An automated E2E crawler visits every route and activates every enabled control, failing on unhandled errors, no-op handlers or "not implemented" toasts. Controls for unfinished features must not be rendered at all.
+**Implemented (M2 wk 1):** `ui/src/test/crawler.test.tsx` renders each screen against an in-memory fake backend and clicks every enabled button on a fresh app instance, failing on thrown errors, console errors, unhandled rejections, or a click that changes neither the DOM nor calls the backend. Buttons for the already-current state carry `aria-pressed`/`aria-current` and are skipped; only buttons inside an open dialog are clicked. Verified to catch a planted dead button. Controls for unfinished features must not be rendered at all. A Playwright/tauri-driver E2E layer against the real app remains planned.
 
 ## 6. CI
 GitHub Actions (or local `just ci` until a remote exists): fmt + clippy (deny warnings) → nextest → vitest → conformance → Qdrant integration (Docker) → E2E (Linux) → build matrix (Linux/Windows/macOS) on tags.
