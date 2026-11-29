@@ -1,6 +1,6 @@
 # M1 Milestone Report: Core Workspace & Capture
 
-> Period: 2026-11-28 · Status: **submitted for approval** · Commits `856cbe9`…`614fa55` (21 commits)
+> Period: 2026-11-28 · Status: **accepted 2026-11-29** (gaps G1–G8 carried into M2) · Commits `856cbe9`…`614fa55` (21 commits)
 
 ## 1. Summary
 
