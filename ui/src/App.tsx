@@ -4,7 +4,7 @@ import { Backlinks } from "./components/Backlinks";
 import { ImageViewer, isImagePath } from "./components/ImageViewer";
 import { InboxView } from "./components/Inbox";
 import { Modal } from "./components/Modal";
-import { openToday } from "./actions";
+import { ensureTodayExists, openToday, resetEnsuredDay } from "./actions";
 import { NoteEditor } from "./components/NoteEditor";
 import { CommandPalette, QuickSwitcher } from "./components/Palettes";
 import { FilesPanel, SearchPanel } from "./components/Sidebar";
@@ -49,6 +49,19 @@ function Workspace() {
   const { sidebar, setSidebar, openPath, refreshFiles, requestNoteAction, mainView, setMainView, inboxCount, refreshInboxCount, diagnostic, showDiagnostic } =
     useApp();
   const [palette, setPalette] = useState<"switcher" | "commands" | null>(null);
+
+  // FR-16: today's daily note exists from the first open of the day (and after midnight)
+  useEffect(() => {
+    resetEnsuredDay();
+    void ensureTodayExists();
+    const onFocus = () => void ensureTodayExists();
+    window.addEventListener("focus", onFocus);
+    const timer = window.setInterval(onFocus, 5 * 60 * 1000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(timer);
+    };
+  }, []);
 
   // keep the file list fresh when files change on disk
   useEffect(() => {

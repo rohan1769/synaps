@@ -57,3 +57,28 @@ export function sampleNote(lines = 5000): string {
   }
   return out.slice(0, lines).join("\n");
 }
+
+// ---------- capture window show time (shared between windows via localStorage: same origin) ----------
+const CAPTURE_KEY = "synapse.diag.captureShowMs";
+
+export function recordCaptureShow(ms: number) {
+  try {
+    const xs: number[] = JSON.parse(localStorage.getItem(CAPTURE_KEY) ?? "[]");
+    xs.push(Math.max(0, ms));
+    localStorage.setItem(CAPTURE_KEY, JSON.stringify(xs.slice(-50)));
+  } catch {
+    /* diagnostics only */
+  }
+}
+
+export function captureShowSummary(): string {
+  try {
+    const xs: number[] = JSON.parse(localStorage.getItem(CAPTURE_KEY) ?? "[]");
+    if (!xs.length) return "No captures measured yet. Press Ctrl+Alt+Space a few times, then run this again.";
+    const s = [...xs].sort((a, b) => a - b);
+    const p = (q: number) => s[Math.min(s.length - 1, Math.floor(q * s.length))];
+    return `Capture window show → first frame: ${s.length} opens · p50 ${p(0.5)} ms · p95 ${p(0.95)} ms · max ${s[s.length - 1]} ms (target < 300 ms; excludes the desktop's shortcut delivery)`;
+  } catch {
+    return "No data";
+  }
+}

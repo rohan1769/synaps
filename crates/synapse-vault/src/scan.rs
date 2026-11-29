@@ -42,13 +42,30 @@ impl ScanDiff {
 }
 
 /// Holds the previous scan's view. Serializable so it can be persisted between runs.
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+/// Temp files from interrupted saves (crash, power cut) older than this are deleted by a scan.
+pub const STALE_TEMP_AGE: Duration = Duration::from_secs(60 * 60);
+const TEMP_PREFIXES: [&str; 2] = [".synapse-tmp-", ".synapse-rename-"];
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Scanner {
     files: BTreeMap<VaultPath, FileEntry>,
     /// When the previous scan started (ns since epoch).
     last_scan_ns: u128,
     #[serde(skip)]
     pub rules: IgnoreRules,
+    /// Leftover `.synapse-tmp-*` files older than this are removed during a scan.
+    #[serde(skip, default = "default_stale_age")]
+    pub stale_temp_age: Duration,
+}
+
+fn default_stale_age() -> Duration {
+    STALE_TEMP_AGE
+}
+
+impl Default for Scanner {
+    fn default() -> Self {
+        Self { files: BTreeMap::new(), last_scan_ns: 0, rules: IgnoreRules::default(), stale_temp_age: STALE_TEMP_AGE }
+    }
 }
 
 impl Scanner {
@@ -79,6 +96,22 @@ impl Scanner {
                 }
             };
             if !entry.file_type().is_file() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy();
+            if TEMP_PREFIXES.iter().any(|p| name.starts_with(p)) {
+                // Synapse's own temp files: an interrupted save left this behind. The real file
+                // is intact (atomic rename), so a stale temp file is garbage. Fresh ones may
+                // belong to a save in progress and are left alone.
+                let stale = entry
+                    .metadata()
+                    .ok()
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|t| t.elapsed().ok())
+                    .is_some_and(|age| age >= self.stale_temp_age);
+                if stale {
+                    let _ = std::fs::remove_file(entry.path());
+                }
                 continue;
             }
             let path = match VaultPath::from_absolute(root, entry.path()) {

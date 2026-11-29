@@ -50,7 +50,12 @@ pub fn show(app: &AppHandle) {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
-        let _ = app.emit_to(CAPTURE_LABEL, "capture-shown", ());
+        // payload: when we started showing (Unix ms), so the window can measure time-to-first-frame
+        let started = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as f64)
+            .unwrap_or(0.0);
+        let _ = app.emit_to(CAPTURE_LABEL, "capture-shown", started);
     }
 }
 

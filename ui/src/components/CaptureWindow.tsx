@@ -9,6 +9,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { asApiError, commands } from "../api";
 import { attachmentFolder, claimPaste, pasteImageFromClipboard } from "../editor/attachments";
+import { recordCaptureShow } from "../diagnostics";
 import { localNow } from "../time";
 
 function kindOf(text: string): string {
@@ -32,10 +33,12 @@ export function CaptureWindow() {
   const area = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    const un = listen("capture-shown", () => {
+    const un = listen<number>("capture-shown", (e) => {
       setStatus(null);
       area.current?.focus();
       area.current?.select();
+      // Diagnostics: time from "show window" in Rust to the first painted frame here.
+      requestAnimationFrame(() => recordCaptureShow(Date.now() - e.payload));
     });
     area.current?.focus();
     return () => void un.then((f) => f());

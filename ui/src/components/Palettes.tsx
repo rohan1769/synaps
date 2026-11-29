@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { asApiError, commands, stem } from "../api";
 import { openToday } from "../actions";
-import { measureTyping, sampleNote, summarize } from "../diagnostics";
+import { captureShowSummary, measureTyping, sampleNote, summarize } from "../diagnostics";
 import { useApp } from "../store";
 import { Modal, fuzzyScore } from "./Modal";
 
@@ -131,6 +131,12 @@ export function CommandPalette({ onClose, onQuickSwitcher }: { onClose: () => vo
             flash(asApiError(e).message);
           }
         })(),
+    },
+    {
+      id: "diag-capture",
+      label: "Diagnostics: capture window open time",
+      enabled: true,
+      run: () => showDiagnostic(captureShowSummary()),
     },
     {
       id: "diag-typing",
