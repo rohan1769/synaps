@@ -169,6 +169,13 @@ impl Index {
         Ok(())
     }
 
+    /// Documents with no recorded modification time.
+    pub fn paths_missing_mtime(&self) -> Result<Vec<VaultPath>> {
+        let mut st = self.conn.prepare("SELECT path FROM documents WHERE mtime IS NULL")?;
+        let rows: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(rows.into_iter().filter_map(|p| VaultPath::new(&p).ok()).collect())
+    }
+
     /// Record file modification times (unix ms).
     pub fn set_mtimes(&mut self, items: &[(VaultPath, i64)]) -> Result<()> {
         if items.is_empty() {
@@ -396,6 +403,13 @@ pub fn reindex(vault: &Vault, scanner: &mut Scanner, index: &mut Index) -> Resul
         .filter_map(|p| scanner.files().get(p).map(|e| (p.clone(), (e.mtime_ns / 1_000_000) as i64)))
         .collect();
     index.set_mtimes(&mtimes)?;
+    // backfill documents indexed before mtimes were recorded (schema v1 → v2 upgrade)
+    let missing: Vec<(VaultPath, i64)> = index
+        .paths_missing_mtime()?
+        .into_iter()
+        .filter_map(|p| scanner.files().get(&p).map(|e| (p, (e.mtime_ns / 1_000_000) as i64)))
+        .collect();
+    index.set_mtimes(&missing)?;
     report.changed.extend(diff.added.iter().cloned());
     report.changed.extend(diff.modified.iter().cloned());
     report.changed.sort();
