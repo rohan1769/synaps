@@ -1,6 +1,6 @@
 # M2 Milestone Report: Knowledge Organisation & Second Brain Structure
 
-> Period: 2026-11-29 · Status: **submitted for approval** · Commits `ebb0db8`…`47c4b7e` (23 commits)
+> Period: 2026-11-29 · Status: **accepted 2026-11-29** (G2/G3 diagnostics numbers still to record; carried into M3) · Commits `ebb0db8`…`47c4b7e` (23 commits)
 
 ## 1. Summary
 
