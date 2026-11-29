@@ -62,7 +62,7 @@ bench-graph dir="~/.cache/synapse-bench" sizes="1000 5000 20000":
     cargo build -q --release -p synapse-cli
     for n in {{sizes}}; do
       [ -d "$dir/v$n" ] || ./target/release/synapse gen-vault "$dir/v$n" --notes "$n"
-      ./target/release/synapse index "$dir/v$n" --init | head -1
+      ./target/release/synapse index "$dir/v$n" --init | grep "^Indexed" || true
       ./target/release/synapse graph "$dir/v$n" --json "$dir/g$n.json"
     done
     cd ui && GRAPH_BENCH_DIR="$dir" GRAPH_BENCH_SIZES="$(echo {{sizes}} | tr ' ' ',')" pnpm -s bench:graph
