@@ -333,3 +333,4 @@ select { font: inherit; color: var(--fg); background: var(--bg); border: 1px sol
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .derived { font-style: italic; }
 @media (max-width: 1100px) { .graph-body { grid-template-columns: 1fr; } .graph-side { display: none; } }
+.graph-toolbar input[type="range"] { width: 90px; }

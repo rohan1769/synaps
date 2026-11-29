@@ -24,6 +24,8 @@ const TYPE_COLORS: Record<string, string> = {
   note: "#74a7d9",
 };
 const colorOf = (t: string) => TYPE_COLORS[t] ?? TYPE_COLORS.note;
+/** Node radius in screen pixels: ~3 px for an isolated note, gently growing, capped for hubs. */
+const nodeSize = (degree: number) => Math.min(12, 2.5 + Math.sqrt(degree) * 1.5);
 
 function webglAvailable(): boolean {
   try {
@@ -101,6 +103,16 @@ export function GraphView() {
 
   // ---- sigma rendering ----
   const hovered = useRef<string | null>(null);
+  const [scale, setScale] = useState(() => {
+    const v = Number(localStorage.getItem("synapse.graphNodeScale"));
+    return v >= 0.5 && v <= 2 ? v : 1;
+  });
+  const sizeScale = useRef(scale);
+  sizeScale.current = scale;
+  useEffect(() => {
+    localStorage.setItem("synapse.graphNodeScale", String(scale));
+    sigmaRef.current?.refresh();
+  }, [scale]);
   const sigmaRef = useRef<{ refresh: () => void; kill: () => void } | null>(null);
   const stateRef = useRef({ matches, selected });
   stateRef.current = { matches, selected };
@@ -111,7 +123,7 @@ export function GraphView() {
     const graph = new Graph({ multi: false, type: "directed" });
     for (const n of data.nodes) {
       const [x, y] = seeded(n.id);
-      graph.addNode(n.id, { x, y, label: n.title, size: 3 + Math.sqrt(n.degree) * 2.2, color: colorOf(n.note_type), noteType: n.note_type });
+      graph.addNode(n.id, { x, y, label: n.title, size: nodeSize(n.degree), color: colorOf(n.note_type), noteType: n.note_type });
     }
     for (const e of data.edges) {
       if (e.source !== e.target && graph.hasNode(e.source) && graph.hasNode(e.target) && !graph.hasEdge(e.source, e.target)) {
@@ -129,11 +141,12 @@ export function GraphView() {
       if (killed || !container.current) return;
       const dim = "rgba(150,150,150,0.18)";
       const sigma = new Sigma(graph, container.current, {
-        settings: { renderEdgeLabels: false, labelRenderedSizeThreshold: 7 },
+        // sizes are screen pixels (sigma 4 defaults to graph-position units, which made nodes huge)
+        settings: { renderEdgeLabels: false, itemSizesReference: "screen", labelRenderedSizeThreshold: 6, labelDensity: 0.7 },
         nodeReducer: (key, d) => {
           const { matches: m, selected: sel } = stateRef.current;
           const focus = hovered.current ?? sel;
-          const res: Record<string, unknown> = {};
+          const res: Record<string, unknown> = { size: d.size * sizeScale.current };
           if (m.size && !m.has(key)) Object.assign(res, { color: dim, label: null });
           if (m.has(key)) Object.assign(res, { highlighted: true, labelVisibility: "visible", zIndex: 2 });
           if (focus && graph.hasNode(focus)) {
@@ -243,6 +256,20 @@ export function GraphView() {
               <input type="checkbox" checked={hideArchived} onChange={(e) => setHideArchived(e.target.checked)} /> <span>Hide archive</span>
             </label>
           </>
+        )}
+        {hasWebgl && (
+        <label className="inline-field" title="Node size">
+          <span className="muted">Size</span>
+          <input
+            type="range"
+            aria-label="Node size"
+            min={0.5}
+            max={2}
+            step={0.1}
+            value={scale}
+            onChange={(e) => setScale(Number(e.target.value))}
+          />
+        </label>
         )}
         <input className="graph-search" aria-label="Highlight notes" placeholder="Highlight…" value={query} onChange={(e) => setQuery(e.target.value)} />
         <span className="muted">
