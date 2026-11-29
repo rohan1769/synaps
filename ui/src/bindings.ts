@@ -81,6 +81,8 @@ export const commands = {
 	editProperty: (text: string, key: string, valueJson: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("edit_property", { text, key, valueJson }, options),
 	/**  Tasks across the vault (open only unless `include_done`), with their project. */
 	listTasks: (includeDone: boolean, options?: InvokeOptions) => __TAURI_INVOKE<TaskItem_Serialize[]>("list_tasks", { includeDone }, options),
+	/**  Home overview for the user's local date `today` (`YYYY-MM-DD`). */
+	homeOverview: (today: string, options?: InvokeOptions) => __TAURI_INVOKE<HomeData_Serialize>("home_overview", { today }, options),
 	/**  Complete/reopen the task at `line` of `path` (guarded by its text; compare-and-swap write). */
 	setTaskDone: (path: string, line: number, text: string, done: boolean, today: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("set_task_done", { path, line, text, done, today }, options),
 	/**
@@ -298,6 +300,47 @@ export type HistoryItem = {
 	size: number | null,
 };
 
+/**  Everything the Home view shows (lists capped; `*_total` = full counts). */
+export type HomeData = HomeData_Serialize | HomeData_Deserialize;
+
+/**  Everything the Home view shows (lists capped; `*_total` = full counts). */
+export type HomeData_Deserialize = {
+	today: string,
+	daily_path: string,
+	daily_exists: boolean,
+	inbox_count: number,
+	overdue: TaskItem_Deserialize[],
+	overdue_total: number,
+	due_today: TaskItem_Deserialize[],
+	due_today_total: number,
+	upcoming: TaskItem_Deserialize[],
+	upcoming_total: number,
+	/**  Accepted decisions with a review date up to 7 days ahead. */
+	decisions: DecisionInfo_Deserialize[],
+	active_projects: ProjectInfo_Deserialize[],
+	active_projects_total: number,
+	recent: RecentNoteInfo_Deserialize[],
+};
+
+/**  Everything the Home view shows (lists capped; `*_total` = full counts). */
+export type HomeData_Serialize = {
+	today: string,
+	daily_path: string,
+	daily_exists: boolean,
+	inbox_count: number,
+	overdue: TaskItem_Serialize[],
+	overdue_total: number,
+	due_today: TaskItem_Serialize[],
+	due_today_total: number,
+	upcoming: TaskItem_Serialize[],
+	upcoming_total: number,
+	/**  Accepted decisions with a review date up to 7 days ahead. */
+	decisions: DecisionInfo_Serialize[],
+	active_projects: ProjectInfo_Serialize[],
+	active_projects_total: number,
+	recent: RecentNoteInfo_Serialize[],
+};
+
 export type InboxEntry = InboxEntry_Serialize | InboxEntry_Deserialize;
 
 export type InboxEntry_Deserialize = {
@@ -420,6 +463,24 @@ export type Property = {
 	key: string,
 	/**  The value as JSON (string, number, bool, list, …). */
 	value_json: string,
+};
+
+export type RecentNoteInfo = RecentNoteInfo_Serialize | RecentNoteInfo_Deserialize;
+
+export type RecentNoteInfo_Deserialize = {
+	path: string,
+	title: string,
+	note_type?: string | null,
+	/**  Unix ms. */
+	mtime?: number | null,
+};
+
+export type RecentNoteInfo_Serialize = {
+	path: string,
+	title: string,
+	note_type: string | null,
+	/**  Unix ms. */
+	mtime: number | null,
 };
 
 export type RecentVault = {

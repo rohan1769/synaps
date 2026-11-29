@@ -7,7 +7,7 @@ import { asApiError, commands, type FileItem, type RecentVault, type VaultInfo }
 export type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 export type SidebarView = "files" | "search";
 export type NoteAction = "rename" | "delete" | "history" | "paste-image" | "toggle-mode";
-export type MainView = "note" | "inbox" | "projects" | "areas" | "tasks" | "decisions" | "graph";
+export type MainView = "home" | "note" | "inbox" | "projects" | "areas" | "tasks" | "decisions" | "graph";
 
 interface AppStore {
   vault: VaultInfo | null;
@@ -61,7 +61,7 @@ export const useApp = create<AppStore>((set, get) => ({
   expanded: new Set(),
   noteAction: null,
   openLine: null,
-  mainView: "note",
+  mainView: "home",
   graphCenter: null,
   projectPath: null,
   inboxCount: 0,
@@ -74,7 +74,7 @@ export const useApp = create<AppStore>((set, get) => ({
   async openVault(root, init) {
     try {
       const vault = await commands.openVault(root, init);
-      set({ vault, openPath: null, saveState: "saved", message: null, expanded: new Set(), mainView: "note" });
+      set({ vault, openPath: null, saveState: "saved", message: null, expanded: new Set(), mainView: "home" });
       await get().refreshFiles();
       await get().refreshInboxCount();
       await get().loadRecent();

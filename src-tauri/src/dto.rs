@@ -226,6 +226,83 @@ pub struct TaskItem {
     pub project_path: Option<String>,
 }
 
+impl From<synapse_index::TaskWithProject> for TaskItem {
+    fn from(t: synapse_index::TaskWithProject) -> Self {
+        Self {
+            path: t.task.path,
+            line: t.task.line as u32,
+            status: t.task.status,
+            text: t.task.text,
+            due: t.task.due,
+            scheduled: t.task.scheduled,
+            priority: t.task.priority,
+            recurrence: t.task.recurrence,
+            project: t.project.as_ref().map(|p| p.0.clone()),
+            project_path: t.project.map(|p| p.1),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct RecentNoteInfo {
+    pub path: String,
+    pub title: String,
+    pub note_type: Option<String>,
+    /// Unix ms.
+    pub mtime: Option<f64>,
+}
+
+/// Everything the Home view shows (lists capped; `*_total` = full counts).
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct HomeData {
+    pub today: String,
+    pub daily_path: String,
+    pub daily_exists: bool,
+    pub inbox_count: u32,
+    pub overdue: Vec<TaskItem>,
+    pub overdue_total: u32,
+    pub due_today: Vec<TaskItem>,
+    pub due_today_total: u32,
+    pub upcoming: Vec<TaskItem>,
+    pub upcoming_total: u32,
+    /// Accepted decisions with a review date up to 7 days ahead.
+    pub decisions: Vec<DecisionInfo>,
+    pub active_projects: Vec<ProjectInfo>,
+    pub active_projects_total: u32,
+    pub recent: Vec<RecentNoteInfo>,
+}
+
+impl From<synapse_index::HomeOverview> for HomeData {
+    fn from(h: synapse_index::HomeOverview) -> Self {
+        let tasks = |v: Vec<synapse_index::TaskWithProject>| v.into_iter().map(Into::into).collect();
+        Self {
+            today: h.today,
+            daily_path: h.daily_path,
+            daily_exists: h.daily_exists,
+            inbox_count: h.inbox_count as u32,
+            overdue: tasks(h.overdue),
+            overdue_total: h.overdue_total as u32,
+            due_today: tasks(h.due_today),
+            due_today_total: h.due_today_total as u32,
+            upcoming: tasks(h.upcoming),
+            upcoming_total: h.upcoming_total as u32,
+            decisions: h.decisions.into_iter().map(Into::into).collect(),
+            active_projects: h.active_projects.into_iter().map(Into::into).collect(),
+            active_projects_total: h.active_projects_total as u32,
+            recent: h
+                .recent
+                .into_iter()
+                .map(|r| RecentNoteInfo {
+                    path: r.path,
+                    title: r.title,
+                    note_type: r.note_type,
+                    mtime: r.mtime.map(|t| t as f64),
+                })
+                .collect(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct ProjectPage {
     pub project: ProjectInfo,

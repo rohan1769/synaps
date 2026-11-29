@@ -67,6 +67,10 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: "home (nothing due, empty inbox)",
+    fake: { homeEmpty: true },
+  },
+  {
     name: "inbox",
     fake: {},
     enter: async ({ useApp }) => {

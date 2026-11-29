@@ -51,6 +51,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::parse_properties,
             commands::edit_property,
             commands::list_tasks,
+            commands::home_overview,
             commands::set_task_done,
             commands::toggle_task_line,
             commands::list_decisions,

@@ -4,6 +4,7 @@ import {
   Command,
   Files,
   FolderKanban,
+  Home as HomeIcon,
   Inbox as InboxIcon,
   ListChecks,
   Network,
@@ -15,6 +16,7 @@ import { commands, events } from "./api";
 import { RightPanel } from "./components/Backlinks";
 import { ImageViewer, isImagePath } from "./components/ImageViewer";
 import { InboxView } from "./components/Inbox";
+import { HomeView } from "./components/Home";
 import { AreasView, ProjectsView } from "./components/Projects";
 import { TasksView } from "./components/Tasks";
 import { DecisionsView } from "./components/Decisions";
@@ -169,6 +171,7 @@ function Workspace() {
   return (
     <div className="workspace">
       <nav className="rail" aria-label="Views">
+        <RailItem icon={HomeIcon} label="Home" title="Home: what needs attention today" active={mainView === "home"} onClick={() => setMainView("home")} />
         <RailItem icon={CalendarDays} label="Today" title="Today's daily note (Ctrl+T)" onClick={() => void openToday()} />
         <RailItem icon={InboxIcon} label="Inbox" title="Process captured items (Ctrl+I)" active={mainView === "inbox"} count={inboxCount} onClick={() => setMainView("inbox")} />
         <RailItem icon={ListChecks} label="Tasks" title="Tasks across the vault" active={mainView === "tasks"} onClick={() => setMainView("tasks")} />
@@ -190,7 +193,9 @@ function Workspace() {
       <PaletteDialogs dialog={paletteDialog} onClose={() => setPaletteDialog(null)} />
       <div className="sidebar">{sidebar === "files" ? <FilesPanel /> : <SearchPanel />}</div>
       <main className="main">
-        {mainView === "inbox" ? (
+        {mainView === "home" ? (
+          <HomeView />
+        ) : mainView === "inbox" ? (
           <InboxView />
         ) : mainView === "graph" ? (
           <GraphView />
@@ -207,9 +212,7 @@ function Workspace() {
         ) : openPath ? (
           <NoteEditor key={openPath} path={openPath} />
         ) : (
-          <div className="empty-main">
-            <p>Ctrl+T today's note · Ctrl+I inbox · Ctrl+O go to note · Ctrl+P all commands · Ctrl+Alt+Space capture from anywhere</p>
-          </div>
+          <HomeView />
         )}
       </main>
       {openPath && mainView === "note" && <RightPanel path={openPath} />}

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Added
+- M2: Home overview (default screen): greeting + date, today's note (open/start), inbox count, tasks overdue / today / next 7 days with tick-to-complete (same rules and row as the Tasks view), decisions due for review within a week, active projects by recent activity, recently edited notes; one backend query (`VaultSession::home`), live refresh on vault changes.
 - Graph quality (G-E): `synapse gen-vault` (deterministic synthetic vaults shaped like real ones), `synapse graph` (graph size, query timings, payload), `just bench-graph` + `pnpm bench:graph`; results in `docs/implementation/spikes/graph-v2.md`. Worker protocol tests, fast-force parity tests, crawler scenarios for WebGL-only controls.
 - Graph insight (G-D): time-lapse (watch the vault grow by creation date, Play/scrub), "Path from here…" shortest path between two notes with step-by-step explanation (Esc clears), "Topic cluster" colouring (seeded Louvain, clusters named after their hub, names drawn while zoomed out), live mini-graph tab beside Backlinks in the note view.
 - Graph controls (G-C): colour by type/project/area/folder/tag with legend, forces panel with presets, animated filtering.

@@ -52,14 +52,12 @@ How the metrics are defined:
 - **Settled:** alpha < alphaMin, after which the worker stops and uses no CPU.
 - The worker steps at most every 16 ms, and back to back when a step takes longer. During warm-up it runs up to three steps per frame within an 8 ms budget.
 
-### In the app (to be filled in by the user: graph FPS readout)
+### In the app (user check, 2026-11-29)
 
-| Vault | Idle | Panning / zooming | Dragging a node |
-|---|---|---|---|
-| Own vault | smooth (G-A sign-off) | | |
-| 1k (`~/.cache/synapse-bench/v1000`) | | | |
-| 5k | | | |
-| 20k | | | |
+| Vault | Idle, panning/zooming, dragging |
+|---|---|
+| Own vault | smooth (G-A sign-off) |
+| 1k / 5k / 20k synthetic (`~/.cache/synapse-bench`) | **smooth on all three** (user report) |
 
 ## What the benchmarks found, and the fixes
 
@@ -92,7 +90,7 @@ How the metrics are defined:
 | Criterion | Status |
 |---|---|
 | First readable layout < 1 s for 1k nodes | **0.38 s** ✅ |
-| 60 fps at 2k nodes on the dev machine | Smooth per the user's G-A sign-off; FPS table above for the user to fill in |
+| 60 fps at 2k nodes on the dev machine | ✅ smooth up to 20k (user check) |
 | Benchmarks recorded; all tests green | ✅ (Rust workspace, 43 UI tests including worker protocol, fast-force parity and WebGL-control crawler scenarios) |
 
 ## Known limits / next steps

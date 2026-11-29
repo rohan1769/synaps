@@ -641,24 +641,17 @@ pub fn edit_property(text: String, key: String, value_json: Option<String>) -> R
 pub fn list_tasks(state: State<'_, AppState>, include_done: bool) -> Res<Vec<TaskItem>> {
     state.with_session(|s| {
         let filter = synapse_index::TaskFilter { open_only: !include_done, ..Default::default() };
-        Ok(s.index
-            .tasks_with_projects(&filter)
-            .map_err(CmdError::internal)?
-            .into_iter()
-            .map(|t| TaskItem {
-                path: t.task.path,
-                line: t.task.line as u32,
-                status: t.task.status,
-                text: t.task.text,
-                due: t.task.due,
-                scheduled: t.task.scheduled,
-                priority: t.task.priority,
-                recurrence: t.task.recurrence,
-                project: t.project.as_ref().map(|p| p.0.clone()),
-                project_path: t.project.map(|p| p.1),
-            })
-            .collect())
+        Ok(s.index.tasks_with_projects(&filter).map_err(CmdError::internal)?.into_iter().map(Into::into).collect())
     })
+}
+
+// ---------- home ----------
+
+/// Home overview for the user's local date `today` (`YYYY-MM-DD`).
+#[tauri::command]
+#[specta::specta]
+pub fn home_overview(state: State<'_, AppState>, today: String) -> Res<HomeData> {
+    state.with_session(|s| Ok(s.home(&today).map_err(CmdError::internal)?.into()))
 }
 
 /// Complete/reopen the task at `line` of `path` (guarded by its text; compare-and-swap write).

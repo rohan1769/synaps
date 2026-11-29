@@ -8,6 +8,7 @@
 
 pub mod decisions;
 pub mod graph;
+pub mod home;
 pub mod journal;
 pub mod ops;
 pub mod para;
@@ -26,6 +27,7 @@ use synapse_vault::{Scanner, Vault};
 
 pub use decisions::{DECISION_STATUSES, DecisionSummary};
 pub use graph::{Graph, GraphEdge, GraphFilter, GraphNode};
+pub use home::{HomeOverview, RecentNote};
 pub use journal::{CaptureKind, InboxItem, LocalNow};
 pub use ops::{OpError, PlannedEdit, RenameOutcome, RenamePlan};
 pub use para::{AreaSummary, Member, PROJECT_STATUSES, ProjectOverview, ProjectSummary, TaskWithProject};

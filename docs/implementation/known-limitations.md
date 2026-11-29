@@ -13,6 +13,8 @@
 | Single user, no real-time collaboration | Non-goal | — |
 | No macOS WebDriver E2E | tauri-driver limitation | Manual smoke tests on macOS |
 | Qdrant sidecar can't run on iOS | Mobile is post-M7 | `VectorStore` trait → Qdrant Edge / sqlite-vec |
+| Home widgets are fixed (not hideable/reorderable, as IA §Home allows); no suggestions count | Ship the useful overview first; suggestions arrive with the AI queue | M5 (suggestions), widget layout after user feedback |
+| Topic clusters at 20k notes take ~0.4 s on the UI thread; `local_graph` builds the full edge list (~0.25 s at 20k) | Only noticeable in very large vaults (see `spikes/graph-v2.md`) | Move to the worker / frontier query if reported |
 
 ## Open questions → spikes (M1.0)
 1. **Blocker for M3:** are `drive.file` files created by install A visible to install B? (sync research §8)

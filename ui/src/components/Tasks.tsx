@@ -7,7 +7,7 @@ import type { TaskItem } from "../bindings";
 import { useApp } from "../store";
 import { localNow } from "../time";
 
-const addDays = (date: string, n: number) => {
+export const addDays = (date: string, n: number) => {
   const [y, m, d] = date.split("-").map(Number);
   const t = new Date(y, m - 1, d + n);
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
@@ -110,37 +110,41 @@ export function TasksView() {
             {b.title} <span className="count">{b.items.length}</span>
           </h2>
           <ul className="rows tasks">
-            {b.items.map((t) => {
-              const key = `${t.path}:${t.line}`;
-              const done = t.status === "done" || t.status === "cancelled";
-              return (
-                <li key={key} className={done ? "task done" : "task"}>
-                  <input
-                    type="checkbox"
-                    aria-label={`${done ? "Reopen" : "Complete"}: ${t.text}`}
-                    checked={done}
-                    disabled={busy === key || t.status === "cancelled"}
-                    onChange={() => void toggle(t)}
-                  />
-                  <button className="row-button" onClick={() => openNote(t.path, t.line)} title={`${t.path}:${t.line}`}>
-                    <span>
-                      {t.status === "in_progress" && "◐ "}
-                      {t.priority && PRIORITY[t.priority] ? `${PRIORITY[t.priority]} ` : ""}
-                      {t.text}
-                      {t.recurrence && <span className="muted"> 🔁 {t.recurrence}</span>}
-                    </span>
-                    <span className="muted">
-                      {t.due && `📅 ${t.due} · `}
-                      {!t.due && t.scheduled && `⏳ ${t.scheduled} · `}
-                      {t.project ?? stem(t.path)}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+            {b.items.map((t) => (
+              <TaskRow key={`${t.path}:${t.line}`} t={t} busy={busy === `${t.path}:${t.line}`} onToggle={toggle} onOpen={openNote} />
+            ))}
           </ul>
         </section>
       ))}
     </div>
+  );
+}
+
+/** One task: checkbox (completes/reopens the exact source line) + text that opens the note there. */
+export function TaskRow({ t, busy, onToggle, onOpen }: { t: TaskItem; busy: boolean; onToggle: (t: TaskItem) => void; onOpen: (path: string, line: number) => void }) {
+  const done = t.status === "done" || t.status === "cancelled";
+  return (
+    <li className={done ? "task done" : "task"}>
+      <input
+        type="checkbox"
+        aria-label={`${done ? "Reopen" : "Complete"}: ${t.text}`}
+        checked={done}
+        disabled={busy || t.status === "cancelled"}
+        onChange={() => void onToggle(t)}
+      />
+      <button className="row-button" onClick={() => onOpen(t.path, t.line)} title={`${t.path}:${t.line}`}>
+        <span>
+          {t.status === "in_progress" && "◐ "}
+          {t.priority && PRIORITY[t.priority] ? `${PRIORITY[t.priority]} ` : ""}
+          {t.text}
+          {t.recurrence && <span className="muted"> 🔁 {t.recurrence}</span>}
+        </span>
+        <span className="muted">
+          {t.due && `📅 ${t.due} · `}
+          {!t.due && t.scheduled && `⏳ ${t.scheduled} · `}
+          {t.project ?? stem(t.path)}
+        </span>
+      </button>
+    </li>
   );
 }

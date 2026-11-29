@@ -12,6 +12,8 @@ export interface FakeOptions {
   files?: Record<string, string>;
   /** Make openVault fail (e.g. a recent vault that no longer exists). */
   openVaultFails?: boolean;
+  /** Home overview with nothing due (fresh vault). */
+  homeEmpty?: boolean;
 }
 
 const hashOf = (s: string) => {
@@ -238,6 +240,26 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       { path: "Projects/Alpha.md", line: 6, status: "todo", text: "do it", due: "2020-01-01", scheduled: null, priority: "high", recurrence: null, project: "Alpha", project_path: "Projects/Alpha.md" },
       { path: "Beta.md", line: 3, status: "todo", text: "someday", due: null, scheduled: null, priority: null, recurrence: "every week", project: null, project_path: null },
     ]),
+    homeOverview: track("homeOverview", (today: string) => {
+      const task = (text: string, due: string, line: number) => ({ path: "Projects/Alpha.md", line, status: "todo", text, due, scheduled: null, priority: null, recurrence: null, project: "Alpha", project_path: "Projects/Alpha.md" });
+      const empty = !!opts.homeEmpty;
+      return {
+        today,
+        daily_path: `Journal/Daily/${today.slice(0, 4)}/${today}.md`,
+        daily_exists: files.has(`Journal/Daily/${today.slice(0, 4)}/${today}.md`),
+        inbox_count: empty ? 0 : 2,
+        overdue: empty ? [] : [task("late thing", "2020-01-01", 6)],
+        overdue_total: empty ? 0 : 1,
+        due_today: empty ? [] : [task("today thing", today, 7)],
+        due_today_total: empty ? 0 : 1,
+        upcoming: empty ? [] : [task("soon thing", "2999-01-01", 8)],
+        upcoming_total: empty ? 0 : 12,
+        decisions: empty ? [] : [decision("Decisions/Use X.md", "Use X", "accepted", null, null, "2020-01-01")],
+        active_projects: empty ? [] : [project()],
+        active_projects_total: empty ? 0 : 9,
+        recent: empty ? [] : [{ path: "Beta.md", title: "Beta", note_type: null, mtime: Date.now() - 60_000 }],
+      };
+    }),
     setTaskDone: track("setTaskDone", (_p: string, _l: number, _t: string, _d: boolean, _today: string) => hashOf("x")),
     toggleTaskLine: track("toggleTaskLine", (line: string, done: boolean, _today: string) => line.replace(/\[.\]/, done ? "[x]" : "[ ]")),
     parseProperties: track("parseProperties", (text: string) => {
