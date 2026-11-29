@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 ### Added
+- M2: Resources view (resource/concept notes and `Resources/`, grouped by topic = subfolder or first tag; filter; "+ Resource") and Archive view (completed/abandoned projects with Reactivate, inactive areas, `Archive/` notes by folder).
+- M2: project activity timeline on the project page (status log, decisions, notes created and last edited, tasks completed), grouped by day.
+- M2: search everywhere (`Ctrl+K`): note names, note text, open tasks, projects and commands in one grouped list.
+- M2: a note can belong to several projects everywhere: tasks list every project (`projects:` links, `project:` link, project folder), the Tasks project filter shows a task under each of its projects, Home shows them all.
 - M2: Journal view (FR-17/18) — month calendar (Monday first, ISO week numbers) with daily-note dots and an activity heatmap; Day / Week / Month views that gather daily notes (rendered inline; month entries expand on demand) with notes created, notes edited, tasks completed (✅ dates) and captures for the period; "On this day" from earlier years; create a missing day's daily note from the calendar.
 - M2: templates with variables (FR-24) — `.synapse/templates/*.md` (plus the Obsidian templates folder if configured); `{{title}}`, `{{date}}`, `{{time}}`, `{{weekday}}`, `{{date:FORMAT}}` (moment-style tokens), `{{prompt:Question|default}}` asked once before creating; frontmatter values YAML-escaped and validated; unknown placeholders kept. "New note from template" dialog (Files panel and command palette) with title, folder and prompts; create/edit templates in the editor (never indexed as notes); four starter templates (Meeting, Resource, Person, Weekly review). The daily-note template uses the same engine.
 - M2: search filters (FR-50) — type, folder (with subfolders), project (same membership rules as project pages), tags (nested tags included), modified date; typed operators `#tag`, `tag:`, `type:`, `in:`/`path:` in the search box and the CLI; filters without words list matching notes by recency; filter controls fed by vault facets, removable chips, type badges and edit times on results. < 75 ms at 20k notes.

@@ -93,6 +93,12 @@ export const commands = {
 	 *  local boundaries, computed by the UI, which knows the time zone).
 	 */
 	journalActivity: (start: string, end: string, startMs: number | null, endMs: number | null, options?: InvokeOptions) => __TAURI_INVOKE<JournalActivity_Serialize>("journal_activity", { start, end, startMs, endMs }, options),
+	/**  Resource and concept notes (and everything under Resources/), with their topic. */
+	listResources: (options?: InvokeOptions) => __TAURI_INVOKE<ResourceInfo_Serialize[]>("list_resources", undefined, options),
+	/**  Completed/abandoned projects, inactive areas and notes under Archive/. */
+	archiveOverview: (options?: InvokeOptions) => __TAURI_INVOKE<ArchiveInfo_Serialize>("archive_overview", undefined, options),
+	/**  A project's activity, newest first. */
+	projectTimeline: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<TimelineItem_Serialize[]>("project_timeline", { path }, options),
 	/**  Daily notes and notes created on this month-day in earlier years. */
 	onThisDay: (date: string, options?: InvokeOptions) => __TAURI_INVOKE<JournalNote_Serialize[]>("on_this_day", { date }, options),
 	/**  Create `folder/<title>.md` from a template, filling its variables and prompt answers. */
@@ -131,6 +137,44 @@ export const events = {
 };
 
 /* Types */
+export type ArchiveInfo = ArchiveInfo_Serialize | ArchiveInfo_Deserialize;
+
+export type ArchiveInfo_Deserialize = {
+	projects: ProjectInfo_Deserialize[],
+	areas: ArchivedAreaInfo[],
+	notes: ArchivedNoteInfo_Deserialize[],
+};
+
+export type ArchiveInfo_Serialize = {
+	projects: ProjectInfo_Serialize[],
+	areas: ArchivedAreaInfo[],
+	notes: ArchivedNoteInfo_Serialize[],
+};
+
+export type ArchivedAreaInfo = {
+	path: string,
+	title: string,
+	status: string,
+};
+
+export type ArchivedNoteInfo = ArchivedNoteInfo_Serialize | ArchivedNoteInfo_Deserialize;
+
+export type ArchivedNoteInfo_Deserialize = {
+	path: string,
+	title: string,
+	note_type?: string | null,
+	group: string,
+	mtime?: number | null,
+};
+
+export type ArchivedNoteInfo_Serialize = {
+	path: string,
+	title: string,
+	note_type: string | null,
+	group: string,
+	mtime: number | null,
+};
+
 export type AreaInfo = AreaInfo_Serialize | AreaInfo_Deserialize;
 
 export type AreaInfo_Deserialize = {
@@ -607,6 +651,30 @@ export type RenderedNote = {
 	properties: Property[],
 };
 
+export type ResourceInfo = ResourceInfo_Serialize | ResourceInfo_Deserialize;
+
+export type ResourceInfo_Deserialize = {
+	path: string,
+	title: string,
+	note_type?: string | null,
+	/**  Subfolder of Resources/, else first tag, else "". */
+	topic: string,
+	tags: string[],
+	source?: string | null,
+	mtime?: number | null,
+};
+
+export type ResourceInfo_Serialize = {
+	path: string,
+	title: string,
+	note_type: string | null,
+	/**  Subfolder of Resources/, else first tag, else "". */
+	topic: string,
+	tags: string[],
+	source: string | null,
+	mtime: number | null,
+};
+
 /**  Values for the search filter controls. */
 export type SearchFacetsInfo = {
 	types: Facet[],
@@ -699,6 +767,8 @@ export type TaskItem_Deserialize = {
 	recurrence?: string | null,
 	project?: string | null,
 	project_path?: string | null,
+	/**  Every project the task's note belongs to (the first is `project`). */
+	projects: ProjectRef[],
 };
 
 /**  A task in the vault-wide Tasks view. */
@@ -713,6 +783,8 @@ export type TaskItem_Serialize = {
 	recurrence: string | null,
 	project: string | null,
 	project_path: string | null,
+	/**  Every project the task's note belongs to (the first is `project`). */
+	projects: ProjectRef[],
 };
 
 export type TemplateAnswer = {
@@ -748,6 +820,30 @@ export type TemplatePrompt_Deserialize = {
 export type TemplatePrompt_Serialize = {
 	question: string,
 	default: string | null,
+};
+
+export type TimelineItem = TimelineItem_Serialize | TimelineItem_Deserialize;
+
+export type TimelineItem_Deserialize = {
+	/**  `log` | `decision` | `created` | `edited` | `task_done` */
+	kind: string,
+	/**  Local date for dated events; empty for edits (use `mtime`). */
+	date: string,
+	mtime?: number | null,
+	text: string,
+	path: string,
+	line?: number | null,
+};
+
+export type TimelineItem_Serialize = {
+	/**  `log` | `decision` | `created` | `edited` | `task_done` */
+	kind: string,
+	/**  Local date for dated events; empty for edits (use `mtime`). */
+	date: string,
+	mtime: number | null,
+	text: string,
+	path: string,
+	line: number | null,
 };
 
 /**  Emitted when files changed on disk (other apps, sync, or Synapse's own background refresh). */

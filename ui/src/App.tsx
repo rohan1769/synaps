@@ -6,6 +6,8 @@ import {
   FolderKanban,
   Home as HomeIcon,
   BookOpen,
+  Library,
+  Archive as ArchiveIcon,
   Inbox as InboxIcon,
   ListChecks,
   Network,
@@ -19,6 +21,7 @@ import { ImageViewer, isImagePath } from "./components/ImageViewer";
 import { InboxView } from "./components/Inbox";
 import { HomeView } from "./components/Home";
 import { JournalView } from "./components/Journal";
+import { ArchiveView, ResourcesView } from "./components/Resources";
 import { AreasView, ProjectsView } from "./components/Projects";
 import { TasksView } from "./components/Tasks";
 import { DecisionsView } from "./components/Decisions";
@@ -26,7 +29,7 @@ import { GraphView } from "./components/GraphView";
 import { Modal } from "./components/Modal";
 import { ensureTodayExists, openToday, resetEnsuredDay } from "./actions";
 import { NoteEditor } from "./components/NoteEditor";
-import { CommandPalette, PaletteDialogs, QuickSwitcher } from "./components/Palettes";
+import { CommandPalette, type DialogKind, PaletteDialogs, QuickSwitcher, SearchEverywhere } from "./components/Palettes";
 import { FilesPanel, SearchPanel } from "./components/Sidebar";
 import { Welcome } from "./components/Welcome";
 import { useApp, type SaveState } from "./store";
@@ -93,8 +96,8 @@ function RailItem({
 function Workspace() {
   const { sidebar, setSidebar, openPath, refreshFiles, requestNoteAction, mainView, setMainView, inboxCount, refreshInboxCount, diagnostic, showDiagnostic } =
     useApp();
-  const [palette, setPalette] = useState<"switcher" | "commands" | null>(null);
-  const [paletteDialog, setPaletteDialog] = useState<"project" | "area" | "decision" | "template" | null>(null);
+  const [palette, setPalette] = useState<"switcher" | "commands" | "everything" | null>(null);
+  const [paletteDialog, setPaletteDialog] = useState<DialogKind | null>(null);
 
   // FR-16: today's daily note exists from the first open of the day (and after midnight)
   useEffect(() => {
@@ -125,6 +128,11 @@ function Workspace() {
       if (mod && !e.shiftKey && e.key.toLowerCase() === "o") {
         e.preventDefault();
         setPalette("switcher");
+        return;
+      }
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette("everything");
         return;
       }
       if (mod && !e.shiftKey && e.key.toLowerCase() === "p") {
@@ -181,6 +189,8 @@ function Workspace() {
         <span className="rail-sep" />
         <RailItem icon={FolderKanban} label="Projects" title="Projects" active={mainView === "projects"} onClick={() => setMainView("projects")} />
         <RailItem icon={Target} label="Areas" title="Areas of responsibility" active={mainView === "areas"} onClick={() => setMainView("areas")} />
+        <RailItem icon={Library} label="Resources" title="Resources: reference material by topic" active={mainView === "resources"} onClick={() => setMainView("resources")} />
+        <RailItem icon={ArchiveIcon} label="Archive" title="Finished projects, inactive areas, archived notes" active={mainView === "archive"} onClick={() => setMainView("archive")} />
         <RailItem icon={Scale} label="Decisions" title="Decision journal" active={mainView === "decisions"} onClick={() => setMainView("decisions")} />
         <RailItem icon={Network} label="Graph" title="Knowledge graph" active={mainView === "graph"} onClick={() => useApp.getState().openGraph(null)} />
         <span className="rail-sep" />
@@ -190,6 +200,7 @@ function Workspace() {
         <RailItem icon={Command} label="Commands" title="Command palette (Ctrl+P)" onClick={() => setPalette("commands")} />
       </nav>
       {palette === "switcher" && <QuickSwitcher onClose={() => setPalette(null)} />}
+      {palette === "everything" && <SearchEverywhere onClose={() => setPalette(null)} onQuickSwitcher={() => setPalette("switcher")} onOpenDialog={setPaletteDialog} />}
       {palette === "commands" && (
         <CommandPalette onClose={() => setPalette(null)} onQuickSwitcher={() => setPalette("switcher")} onOpenDialog={setPaletteDialog} />
       )}
@@ -200,6 +211,10 @@ function Workspace() {
           <HomeView />
         ) : mainView === "journal" ? (
           <JournalView />
+        ) : mainView === "resources" ? (
+          <ResourcesView />
+        ) : mainView === "archive" ? (
+          <ArchiveView />
         ) : mainView === "inbox" ? (
           <InboxView />
         ) : mainView === "graph" ? (

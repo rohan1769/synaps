@@ -286,6 +286,8 @@ pub struct TaskItem {
     pub recurrence: Option<String>,
     pub project: Option<String>,
     pub project_path: Option<String>,
+    /// Every project the task's note belongs to (the first is `project`).
+    pub projects: Vec<ProjectRef>,
 }
 
 impl From<synapse_index::TaskWithProject> for TaskItem {
@@ -301,6 +303,7 @@ impl From<synapse_index::TaskWithProject> for TaskItem {
             recurrence: t.task.recurrence,
             project: t.project.as_ref().map(|p| p.0.clone()),
             project_path: t.project.map(|p| p.1),
+            projects: t.projects.into_iter().map(|(title, path)| ProjectRef { path, title }).collect(),
         }
     }
 }
@@ -399,6 +402,104 @@ impl From<synapse_index::Activity> for JournalActivity {
                 .map(|t| DoneTaskInfo { path: t.path, line: t.line as u32, text: t.text, done: t.done })
                 .collect(),
             truncated: a.truncated,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ResourceInfo {
+    pub path: String,
+    pub title: String,
+    pub note_type: Option<String>,
+    /// Subfolder of Resources/, else first tag, else "".
+    pub topic: String,
+    pub tags: Vec<String>,
+    pub source: Option<String>,
+    pub mtime: Option<f64>,
+}
+
+impl From<synapse_index::ResourceItem> for ResourceInfo {
+    fn from(r: synapse_index::ResourceItem) -> Self {
+        Self {
+            path: r.path,
+            title: r.title,
+            note_type: r.note_type,
+            topic: r.topic,
+            tags: r.tags,
+            source: r.source,
+            mtime: r.mtime.map(|t| t as f64),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ArchivedNoteInfo {
+    pub path: String,
+    pub title: String,
+    pub note_type: Option<String>,
+    pub group: String,
+    pub mtime: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ArchivedAreaInfo {
+    pub path: String,
+    pub title: String,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ArchiveInfo {
+    pub projects: Vec<ProjectInfo>,
+    pub areas: Vec<ArchivedAreaInfo>,
+    pub notes: Vec<ArchivedNoteInfo>,
+}
+
+impl From<synapse_index::ArchiveOverview> for ArchiveInfo {
+    fn from(a: synapse_index::ArchiveOverview) -> Self {
+        Self {
+            projects: a.projects.into_iter().map(Into::into).collect(),
+            areas: a
+                .areas
+                .into_iter()
+                .map(|x| ArchivedAreaInfo { path: x.path, title: x.title, status: x.status })
+                .collect(),
+            notes: a
+                .notes
+                .into_iter()
+                .map(|n| ArchivedNoteInfo {
+                    path: n.path,
+                    title: n.title,
+                    note_type: n.note_type,
+                    group: n.group,
+                    mtime: n.mtime.map(|t| t as f64),
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct TimelineItem {
+    /// `log` | `decision` | `created` | `edited` | `task_done`
+    pub kind: String,
+    /// Local date for dated events; empty for edits (use `mtime`).
+    pub date: String,
+    pub mtime: Option<f64>,
+    pub text: String,
+    pub path: String,
+    pub line: Option<u32>,
+}
+
+impl From<synapse_index::TimelineEvent> for TimelineItem {
+    fn from(e: synapse_index::TimelineEvent) -> Self {
+        Self {
+            kind: e.kind,
+            date: e.date,
+            mtime: e.mtime.map(|t| t as f64),
+            text: e.text,
+            path: e.path,
+            line: e.line.map(|l| l as u32),
         }
     }
 }

@@ -114,6 +114,21 @@ const SCENARIOS: Scenario[] = [
       await act(async () => useApp.getState().setMainView("journal"));
     },
   })),
+  { name: "resources", fake: {}, enter: async ({ useApp }) => void (await act(async () => useApp.getState().setMainView("resources"))) },
+  { name: "archive", fake: {}, enter: async ({ useApp }) => void (await act(async () => useApp.getState().setMainView("archive"))) },
+  {
+    name: "search everywhere",
+    fake: {},
+    enter: async () => {
+      await act(async () => void fireEvent.keyDown(window, { key: "k", ctrlKey: true }));
+      await settle();
+      const input = document.querySelector<HTMLInputElement>('input[aria-label="Search everywhere"]');
+      if (!input) throw new Error("search everywhere did not open");
+      await act(async () => void fireEvent.change(input, { target: { value: "a" } }));
+      await settle(60);
+      if (!document.querySelector(".palette-section")) throw new Error("no grouped results");
+    },
+  },
   {
     name: "inbox",
     fake: {},

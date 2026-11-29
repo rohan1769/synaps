@@ -708,6 +708,30 @@ pub fn add_starter_templates(state: State<'_, AppState>) -> Res<Vec<String>> {
     })
 }
 
+// ---------- resources, archive, project timeline ----------
+
+/// Resource and concept notes (and everything under Resources/), with their topic.
+#[tauri::command]
+#[specta::specta]
+pub fn list_resources(state: State<'_, AppState>) -> Res<Vec<ResourceInfo>> {
+    state.with_session(|s| Ok(s.index.resources().map_err(CmdError::internal)?.into_iter().map(Into::into).collect()))
+}
+
+/// Completed/abandoned projects, inactive areas and notes under Archive/.
+#[tauri::command]
+#[specta::specta]
+pub fn archive_overview(state: State<'_, AppState>) -> Res<ArchiveInfo> {
+    state.with_session(|s| Ok(s.index.archive().map_err(CmdError::internal)?.into()))
+}
+
+/// A project's activity, newest first.
+#[tauri::command]
+#[specta::specta]
+pub fn project_timeline(state: State<'_, AppState>, path: String) -> Res<Vec<TimelineItem>> {
+    let p = vpath(&path)?;
+    state.with_session(|s| Ok(s.project_timeline(&p).map_err(map_op_err)?.into_iter().map(Into::into).collect()))
+}
+
 // ---------- journal ----------
 
 /// Daily notes, created notes and completed tasks between local dates `start`..=`end`

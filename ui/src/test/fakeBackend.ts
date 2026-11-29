@@ -253,8 +253,8 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       return `Decisions/${title}.md`;
     }),
     listTasks: track("listTasks", (_includeDone: boolean) => [
-      { path: "Projects/Alpha.md", line: 6, status: "todo", text: "do it", due: "2020-01-01", scheduled: null, priority: "high", recurrence: null, project: "Alpha", project_path: "Projects/Alpha.md" },
-      { path: "Beta.md", line: 3, status: "todo", text: "someday", due: null, scheduled: null, priority: null, recurrence: "every week", project: null, project_path: null },
+      { path: "Projects/Alpha.md", line: 6, status: "todo", text: "do it", due: "2020-01-01", scheduled: null, priority: "high", recurrence: null, project: "Alpha", project_path: "Projects/Alpha.md", projects: [{ path: "Projects/Alpha.md", title: "Alpha" }, { path: "Beta.md", title: "Beta" }] },
+      { path: "Beta.md", line: 3, status: "todo", text: "someday", due: null, scheduled: null, priority: null, recurrence: "every week", project: null, project_path: null, projects: [] },
     ]),
     listTemplates: track("listTemplates", () =>
       [...templates.entries()].map(([path, t]) => ({ path, name: stem(path), source: "synapse", prompts: promptsOf(t) })),
@@ -297,8 +297,22 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       };
     }),
     onThisDay: track("onThisDay", (date: string) => [{ path: "Beta.md", title: "Beta", note_type: null, date: `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`, mtime: null }]),
+    listResources: track("listResources", () => [
+      { path: "Resources/Databases/Qdrant.md", title: "Qdrant", note_type: "resource", topic: "Databases", tags: ["vectors"], source: "https://qdrant.tech", mtime: Date.now() },
+      { path: "Ideas/Zettel.md", title: "Zettelkasten", note_type: "concept", topic: "", tags: [], source: null, mtime: null },
+    ]),
+    archiveOverview: track("archiveOverview", () => ({
+      projects: [{ ...project(), path: "Archive/Old.md", title: "Old", status: "completed" }],
+      areas: [{ path: "Areas/Gone.md", title: "Gone", status: "inactive" }],
+      notes: [{ path: "Archive/2025/note.md", title: "note", note_type: null, group: "2025", mtime: null }],
+    })),
+    projectTimeline: track("projectTimeline", (path: string) => [
+      { kind: "log", date: "2026-11-02", mtime: null, text: "status: planned → active", path, line: 9 },
+      { kind: "edited", date: "", mtime: Date.now(), text: "Beta", path: "Beta.md", line: null },
+      { kind: "task_done", date: "2026-11-01", mtime: null, text: "write spec", path, line: 6 },
+    ]),
     homeOverview: track("homeOverview", (today: string) => {
-      const task = (text: string, due: string, line: number) => ({ path: "Projects/Alpha.md", line, status: "todo", text, due, scheduled: null, priority: null, recurrence: null, project: "Alpha", project_path: "Projects/Alpha.md" });
+      const task = (text: string, due: string, line: number) => ({ path: "Projects/Alpha.md", line, status: "todo", text, due, scheduled: null, priority: null, recurrence: null, project: "Alpha", project_path: "Projects/Alpha.md", projects: [{ path: "Projects/Alpha.md", title: "Alpha" }] });
       const empty = !!opts.homeEmpty;
       return {
         today,

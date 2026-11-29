@@ -1,8 +1,10 @@
 // Quick switcher (Ctrl+O): jump to any note by fuzzy name; Enter on no match creates the note.
 // Command palette (Ctrl+P): every action is reachable from the keyboard.
 
-import { useMemo, useState } from "react";
-import { asApiError, commands, stem } from "../api";
+import { useEffect, useMemo, useState } from "react";
+import { asApiError, commands, stem, type SearchResult } from "../api";
+import type { ProjectInfo, TaskItem } from "../bindings";
+import { EMPTY_FILTER } from "../store";
 import { openToday } from "../actions";
 import { captureShowSummary, measureTyping, sampleNote, summarize } from "../diagnostics";
 import { useApp } from "../store";
@@ -104,18 +106,12 @@ interface Command {
   run: () => void;
 }
 
-export function CommandPalette({
-  onClose,
-  onQuickSwitcher,
-  onOpenDialog,
-}: {
-  onClose: () => void;
-  onQuickSwitcher: () => void;
-  onOpenDialog: (d: "project" | "area" | "decision" | "template") => void;
-}) {
+export type DialogKind = "project" | "area" | "decision" | "template";
+
+/** Every app command (shared by the command palette and search everywhere). */
+export function useCommands(onQuickSwitcher: () => void, onOpenDialog: (d: DialogKind) => void): Command[] {
   const { openPath, setSidebar, closeVault, requestNoteAction, setMainView, refreshFiles, openNote, flash, showDiagnostic } = useApp();
-  const [q, setQ] = useState("");
-  const all: Command[] = [
+  return [
     { id: "today", label: "Open today's daily note", hint: "Ctrl+T", enabled: true, run: () => void openToday() },
     { id: "journal", label: "Show journal (calendar)", enabled: true, run: () => setMainView("journal") },
     { id: "inbox", label: "Process inbox", hint: "Ctrl+I", enabled: true, run: () => setMainView("inbox") },
@@ -125,6 +121,8 @@ export function CommandPalette({
     { id: "new-decision", label: "New decision…", enabled: true, run: () => onOpenDialog("decision") },
     { id: "tasks", label: "Show tasks", enabled: true, run: () => setMainView("tasks") },
     { id: "projects", label: "Show projects", enabled: true, run: () => setMainView("projects") },
+    { id: "resources", label: "Show resources", enabled: true, run: () => setMainView("resources") },
+    { id: "archive", label: "Show archive", enabled: true, run: () => setMainView("archive") },
     { id: "areas", label: "Show areas", enabled: true, run: () => setMainView("areas") },
     { id: "new-from-template", label: "New note from template…", enabled: true, run: () => onOpenDialog("template") },
     { id: "new-project", label: "New project…", enabled: true, run: () => onOpenDialog("project") },
@@ -171,6 +169,19 @@ export function CommandPalette({
       },
     },
   ];
+}
+
+export function CommandPalette({
+  onClose,
+  onQuickSwitcher,
+  onOpenDialog,
+}: {
+  onClose: () => void;
+  onQuickSwitcher: () => void;
+  onOpenDialog: (d: DialogKind) => void;
+}) {
+  const [q, setQ] = useState("");
+  const all = useCommands(onQuickSwitcher, onOpenDialog);
   const results = all
     .filter((c) => c.enabled)
     .map((c) => ({ c, s: fuzzyScore(q, c.label) }))
@@ -213,10 +224,107 @@ export function CommandPalette({
 }
 
 /** Dialogs launched from the palette (rendered by the workspace so they outlive the palette). */
-export function PaletteDialogs({ dialog, onClose }: { dialog: "project" | "area" | "decision" | "template" | null; onClose: () => void }) {
+export function PaletteDialogs({ dialog, onClose }: { dialog: DialogKind | null; onClose: () => void }) {
   if (dialog === "project") return <NewProjectDialog onClose={onClose} />;
   if (dialog === "decision") return <NewDecisionDialog onClose={onClose} />;
   if (dialog === "area") return <NewAreaDialog onClose={onClose} />;
   if (dialog === "template") return <TemplateDialog onClose={onClose} />;
   return null;
+}
+
+type Hit =
+  | { kind: "note"; key: string; label: string; detail: string; path: string }
+  | { kind: "text"; key: string; label: string; detail: string; path: string; snippet: string }
+  | { kind: "task"; key: string; label: string; detail: string; path: string; line: number }
+  | { kind: "project"; key: string; label: string; detail: string; path: string }
+  | { kind: "command"; key: string; label: string; detail: string; run: () => void };
+
+const SECTION: Record<Hit["kind"], string> = { note: "Notes", text: "In note text", task: "Open tasks", project: "Projects", command: "Commands" };
+
+/** Ctrl+K: one box for notes (by name and by content), open tasks, projects and commands. */
+export function SearchEverywhere({ onClose, onQuickSwitcher, onOpenDialog }: { onClose: () => void; onQuickSwitcher: () => void; onOpenDialog: (d: DialogKind) => void }) {
+  const { files, openNote, openProject } = useApp();
+  const commandsList = useCommands(onQuickSwitcher, onOpenDialog);
+  const [q, setQ] = useState("");
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [projects, setProjects] = useState<ProjectInfo[]>([]);
+  const [text, setText] = useState<SearchResult[]>([]);
+  useEffect(() => {
+    commands.listTasks(false).then(setTasks, () => setTasks([]));
+    commands.listProjects().then(setProjects, () => setProjects([]));
+  }, []);
+  useEffect(() => {
+    if (!q.trim()) return setText([]);
+    const t = window.setTimeout(() => {
+      commands.search(q, EMPTY_FILTER).then(setText, () => setText([]));
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, [q]);
+
+  const hits: Hit[] = useMemo(() => {
+    if (!q.trim()) return [];
+    const top = <T,>(xs: T[], score: (x: T) => number, n: number) =>
+      xs
+        .map((x) => ({ x, s: score(x) }))
+        .filter((r) => r.s >= 0)
+        .sort((a, b) => b.s - a.s)
+        .slice(0, n)
+        .map((r) => r.x);
+    const notes = top(files.filter((f) => f.kind === "markdown"), (f) => Math.max(fuzzyScore(q, f.title) * 1.5, fuzzyScore(q, stem(f.path))), 6);
+    const byName = new Set(notes.map((n) => n.path));
+    return [
+      ...notes.map((f): Hit => ({ kind: "note", key: `n:${f.path}`, label: f.title, detail: f.path, path: f.path })),
+      ...text
+        .filter((r) => !byName.has(r.path))
+        .slice(0, 6)
+        .map((r): Hit => ({ kind: "text", key: `t:${r.path}`, label: r.title, detail: r.path, path: r.path, snippet: r.snippet })),
+      ...top(tasks, (t) => fuzzyScore(q, t.text), 6).map((t): Hit => ({ kind: "task", key: `k:${t.path}:${t.line}`, label: t.text, detail: t.projects.map((p) => p.title).join(", ") || stem(t.path), path: t.path, line: t.line })),
+      ...top(projects, (p) => fuzzyScore(q, p.title), 4).map((p): Hit => ({ kind: "project", key: `p:${p.path}`, label: p.title, detail: p.status, path: p.path })),
+      ...top(commandsList.filter((c) => c.enabled), (c) => fuzzyScore(q, c.label), 5).map((c): Hit => ({ kind: "command", key: `c:${c.id}`, label: c.label, detail: c.hint ?? "", run: c.run })),
+    ];
+  }, [q, files, text, tasks, projects, commandsList]);
+  const nav = useListNav(hits.length);
+
+  const choose = (i: number) => {
+    const h = hits[i];
+    if (!h) return;
+    onClose();
+    if (h.kind === "command") h.run();
+    else if (h.kind === "project") openProject(h.path);
+    else if (h.kind === "task") openNote(h.path, h.line);
+    else openNote(h.path);
+  };
+
+  return (
+    <Modal title="Search everywhere" onClose={onClose} top>
+      <input
+        className="palette-input"
+        placeholder="Search notes, text, tasks, projects and commands…"
+        aria-label="Search everywhere"
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value);
+          nav.setSel(0);
+        }}
+        onKeyDown={(e) => nav.onKeyDown(e, choose)}
+      />
+      <ul className="palette-list" role="listbox">
+        {hits.map((h, i) => (
+          <li key={h.key} role="option" aria-selected={i === nav.sel}>
+            {(i === 0 || hits[i - 1].kind !== h.kind) && <div className="palette-section">{SECTION[h.kind]}</div>}
+            <button className={i === nav.sel ? "sel" : ""} onMouseEnter={() => nav.setSel(i)} onClick={() => choose(i)}>
+              <span>
+                {h.kind === "task" ? "☐ " : ""}
+                {h.label}
+                {h.kind === "text" && <span className="palette-snippet">{h.snippet.replace(/[\u0002\u0003]/g, "")}</span>}
+              </span>
+              {h.kind === "command" && h.detail ? <kbd>{h.detail}</kbd> : <span className="palette-detail">{h.detail}</span>}
+            </button>
+          </li>
+        ))}
+        {!q.trim() && <li className="palette-empty">Type to search note names and text, open tasks, projects and commands.</li>}
+        {q.trim() && hits.length === 0 && <li className="palette-empty">Nothing found for “{q.trim()}”.</li>}
+      </ul>
+    </Modal>
+  );
 }

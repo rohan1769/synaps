@@ -10,7 +10,7 @@ import { Modal } from "./Modal";
 import { NewDecisionDialog } from "./Decisions";
 
 /** Reload `load` now and whenever files change on disk. */
-function useLive<T>(load: () => Promise<T>, deps: unknown[]): [T | null, string | null, () => void] {
+export function useLive<T>(load: () => Promise<T>, deps: unknown[]): [T | null, string | null, () => void] {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -309,8 +309,67 @@ function ProjectPageView({ path }: { path: string }) {
           </ul>
         )}
       </section>
+      <ProjectTimeline path={path} />
       {newDecision && <NewDecisionDialog defaultProject={path} onClose={() => setNewDecision(false)} />}
     </div>
+  );
+}
+
+const KIND_ICON: Record<string, string> = { log: "◆", decision: "⚖", created: "✚", edited: "✎", task_done: "✅" };
+const KIND_LABEL: Record<string, string> = { log: "Status", decision: "Decision", created: "Created", edited: "Last edited", task_done: "Completed" };
+
+/** Project activity, newest first, grouped by day. */
+function ProjectTimeline({ path }: { path: string }) {
+  const { openNote } = useApp();
+  const [events, error] = useLive(() => commands.projectTimeline(path), [path]);
+  const [all, setAll] = useState(false);
+  if (error) return <p className="error">{error}</p>;
+  if (!events || events.length === 0) return null;
+  const dayOf = (e: (typeof events)[number]) => {
+    if (e.date) return e.date;
+    const d = new Date(e.mtime ?? 0);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const shown = all ? events : events.slice(0, 25);
+  const days: [string, typeof events][] = [];
+  for (const e of shown) {
+    const k = dayOf(e);
+    if (days.length && days[days.length - 1][0] === k) days[days.length - 1][1].push(e);
+    else days.push([k, [e]]);
+  }
+  return (
+    <section>
+      <h2 className="group-title">
+        Activity <span className="count">{events.length}</span>
+      </h2>
+      <ol className="timeline">
+        {days.map(([day, items]) => (
+          <li key={day}>
+            <span className="timeline-day">{new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>
+            <ul className="rows">
+              {items.map((e, i) => (
+                <li key={`${e.kind}:${e.path}:${e.line ?? i}`}>
+                  <button className="row-button" onClick={() => openNote(e.path, e.line ?? undefined)} title={e.path}>
+                    <span>
+                      <span className={`timeline-icon k-${e.kind}`} aria-hidden>
+                        {KIND_ICON[e.kind] ?? "•"}
+                      </span>{" "}
+                      {e.text}
+                    </span>
+                    <span className="muted">{KIND_LABEL[e.kind] ?? e.kind}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+      {events.length > 25 && !all && (
+        <button className="link" onClick={() => setAll(true)}>
+          Show all {events.length}
+        </button>
+      )}
+    </section>
   );
 }
 

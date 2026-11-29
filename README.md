@@ -56,6 +56,11 @@ Synapse keeps your knowledge in plain Markdown files in a folder you own. It giv
   - recurring tasks (`🔁 every week`);
   - ticking a task edits exactly that line in its note.
 - **Decision journal**: a structured decision template, review dates, a status history, and "supersede with a new decision" chains.
+- **Resources and Archive**:
+  - reference material grouped by topic;
+  - finished projects (one-click reactivate), inactive areas and archived notes;
+  - archived items stay searchable.
+- **Project activity timeline**: status changes, decisions, notes and completed tasks, by day. A note can belong to several projects.
 - **Rename and move with link updates**: shows every link it will change before writing anything.
 - **Search** (BM25 ranked, prefix and accent insensitive) with **filters**: type, folder, project, tag and date.
   - Filter from the panel, or type `#tag`, `type:decision` or `in:Folder` into the search box.
@@ -137,6 +142,7 @@ The first build compiles the Rust core and takes a few minutes; later starts are
 | `Ctrl+Alt+Space` | Quick capture (from anywhere) |
 | `Ctrl+T` | Today's daily note |
 | `Ctrl+I` | Inbox |
+| `Ctrl+K` | Search everywhere: notes, text, tasks, projects, commands |
 | `Ctrl+O` | Quick switcher (go to or create a note) |
 | `Ctrl+P` | Command palette |
 | `Ctrl+E` | Toggle edit / reading mode |

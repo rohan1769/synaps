@@ -493,26 +493,45 @@ mod tests {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct TaskWithProject {
     pub task: TaskRow,
-    /// Project the task's note belongs to (title, path), if any.
+    /// Main project of the task's note (title, path), if any: the first of `projects`.
     pub project: Option<(String, String)>,
+    /// Every project the note belongs to (a note can be in several).
+    pub projects: Vec<(String, String)>,
 }
 
 impl Index {
-    /// The project a note belongs to: the note itself, a `project:` link, or an enclosing project folder.
+    /// The project a note belongs to (the first of [`Self::projects_of`]).
     pub fn project_of(&self, path: &str) -> Result<Option<(String, String)>> {
+        Ok(self.projects_of(path)?.into_iter().next())
+    }
+
+    /// Every project a note belongs to, as (title, path), in order of precedence: the note itself
+    /// (if it is a project), its `project:`/`projects:` links, then an enclosing project folder.
+    pub fn projects_of(&self, path: &str) -> Result<Vec<(String, String)>> {
+        let mut out: Vec<(String, String)> = vec![];
+        let title_of = |p: &str| -> Result<Option<String>> {
+            Ok(self.conn().query_row("SELECT title FROM documents WHERE path = ?1", [p], |r| r.get(0)).optional()?)
+        };
         let own: Option<String> = self
             .conn()
             .query_row("SELECT title FROM documents WHERE path = ?1 AND note_type = 'project'", [path], |r| r.get(0))
             .optional()?;
         if let Some(t) = own {
-            return Ok(Some((t, path.to_owned())));
+            out.push((t, path.to_owned()));
         }
-        if let Some(target) = self.property_target(path, "project")? {
-            let title: Option<String> = self
-                .conn()
-                .query_row("SELECT title FROM documents WHERE path = ?1", [target.as_str()], |r| r.get(0))
-                .optional()?;
-            return Ok(Some((title.unwrap_or_else(|| target.clone()), target)));
+        let targets: Vec<String> = self
+            .conn()
+            .prepare(
+                "SELECT target_path FROM links WHERE path = ?1 AND kind = 'property'
+                 AND property IN ('project', 'projects') AND target_path IS NOT NULL ORDER BY ord",
+            )?
+            .query_map([path], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        for target in targets {
+            if !out.iter().any(|(_, p)| *p == target) {
+                let title = title_of(&target)?.unwrap_or_else(|| target.clone());
+                out.push((title, target));
+            }
         }
         // enclosing folder Projects/X/ owned by Projects/X/X.md
         let mut dir = VaultPath::new(path).ok().and_then(|p| p.parent());
@@ -527,27 +546,30 @@ impl Index {
                 )
                 .optional()?;
             if let Some(t) = title {
-                return Ok(Some((t, candidate)));
+                if !out.iter().any(|(_, p)| *p == candidate) {
+                    out.push((t, candidate));
+                }
+                break;
             }
             dir = d.parent();
         }
-        Ok(None)
+        Ok(out)
     }
 
     /// Tasks across the vault with their project (cached per note).
     pub fn tasks_with_projects(&self, filter: &TaskFilter) -> Result<Vec<TaskWithProject>> {
-        let mut cache: std::collections::HashMap<String, Option<(String, String)>> = std::collections::HashMap::new();
+        let mut cache: std::collections::HashMap<String, Vec<(String, String)>> = std::collections::HashMap::new();
         let mut out = vec![];
         for t in self.tasks(filter)? {
-            let project = match cache.get(&t.path) {
+            let projects = match cache.get(&t.path) {
                 Some(p) => p.clone(),
                 None => {
-                    let p = self.project_of(&t.path)?;
+                    let p = self.projects_of(&t.path)?;
                     cache.insert(t.path.clone(), p.clone());
                     p
                 }
             };
-            out.push(TaskWithProject { task: t, project });
+            out.push(TaskWithProject { task: t, project: projects.first().cloned(), projects });
         }
         Ok(out)
     }
@@ -668,5 +690,28 @@ mod task_tests {
         let open = s.index.tasks_with_projects(&TaskFilter { open_only: true, ..Default::default() }).unwrap();
         assert_eq!(open.len(), 1);
         assert_eq!(open[0].project.as_ref().map(|p| p.0.as_str()), Some("P"));
+    }
+
+    #[test]
+    fn a_note_can_belong_to_several_projects() {
+        let (_r, s) = session(&[
+            ("Projects/A/A.md", "---\ntype: project\n---\n"),
+            ("B.md", "---\ntype: project\n---\n"),
+            ("C.md", "---\ntype: project\n---\n"),
+            ("Projects/A/shared.md", "---\nprojects: [\"[[B]]\", \"[[C]]\"]\n---\n- [ ] shared task\n"),
+        ]);
+        let titles = |v: Vec<(String, String)>| v.into_iter().map(|p| p.0).collect::<Vec<_>>();
+        assert_eq!(
+            titles(s.index.projects_of("Projects/A/shared.md").unwrap()),
+            ["B", "C", "A"],
+            "links first, then folder"
+        );
+        let t = &s.index.tasks_with_projects(&TaskFilter::default()).unwrap()[0];
+        assert_eq!(t.projects.len(), 3);
+        assert_eq!(t.project.as_ref().unwrap().0, "B");
+        for p in ["B.md", "C.md", "Projects/A/A.md"] {
+            let members = s.index.project_members(&VaultPath::new(p).unwrap()).unwrap();
+            assert!(members.iter().any(|m| m.path == "Projects/A/shared.md"), "member of {p}");
+        }
     }
 }

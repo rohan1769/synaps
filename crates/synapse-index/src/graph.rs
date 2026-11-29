@@ -207,7 +207,7 @@ impl Index {
             .collect::<rusqlite::Result<_>>()?;
         let project_links: HashMap<String, String> = self
             .conn()
-            .prepare("SELECT path, target_path FROM links WHERE kind = 'property' AND property = 'project' AND target_path IS NOT NULL ORDER BY ord DESC")?
+            .prepare("SELECT path, target_path FROM links WHERE kind = 'property' AND property IN ('project', 'projects') AND target_path IS NOT NULL ORDER BY ord DESC")?
             .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
             .collect::<rusqlite::Result<_>>()?;
         let title_of = |p: &str| titles.get(p).cloned().unwrap_or_else(|| p.to_owned());

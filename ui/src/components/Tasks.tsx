@@ -59,8 +59,9 @@ export function TasksView() {
     return () => void un.then((f) => f());
   }, [load]);
 
-  const projects = useMemo(() => [...new Set((tasks ?? []).map((t) => t.project).filter((p): p is string => !!p))].sort(), [tasks]);
-  const filtered = (tasks ?? []).filter((t) => !project || (project === "(none)" ? !t.project : t.project === project));
+  // a task belongs to every project its note is in, so it shows under each of them
+  const projects = useMemo(() => [...new Set((tasks ?? []).flatMap((t) => t.projects.map((p) => p.title)))].sort(), [tasks]);
+  const filtered = (tasks ?? []).filter((t) => !project || (project === "(none)" ? t.projects.length === 0 : t.projects.some((p) => p.title === project)));
   const buckets = bucketize(filtered, today);
 
   async function toggle(t: TaskItem) {
@@ -142,7 +143,7 @@ export function TaskRow({ t, busy, onToggle, onOpen }: { t: TaskItem; busy: bool
         <span className="muted">
           {t.due && `📅 ${t.due} · `}
           {!t.due && t.scheduled && `⏳ ${t.scheduled} · `}
-          {t.project ?? stem(t.path)}
+          {t.projects.length ? t.projects.map((p) => p.title).join(", ") : stem(t.path)}
         </span>
       </button>
     </li>
