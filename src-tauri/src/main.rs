@@ -54,6 +54,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::home_overview,
             commands::search_facets,
             commands::list_templates,
+            commands::journal_activity,
+            commands::on_this_day,
             commands::create_from_template,
             commands::create_template,
             commands::add_starter_templates,

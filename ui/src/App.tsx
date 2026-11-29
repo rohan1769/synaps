@@ -5,6 +5,7 @@ import {
   Files,
   FolderKanban,
   Home as HomeIcon,
+  BookOpen,
   Inbox as InboxIcon,
   ListChecks,
   Network,
@@ -17,6 +18,7 @@ import { RightPanel } from "./components/Backlinks";
 import { ImageViewer, isImagePath } from "./components/ImageViewer";
 import { InboxView } from "./components/Inbox";
 import { HomeView } from "./components/Home";
+import { JournalView } from "./components/Journal";
 import { AreasView, ProjectsView } from "./components/Projects";
 import { TasksView } from "./components/Tasks";
 import { DecisionsView } from "./components/Decisions";
@@ -173,6 +175,7 @@ function Workspace() {
       <nav className="rail" aria-label="Views">
         <RailItem icon={HomeIcon} label="Home" title="Home: what needs attention today" active={mainView === "home"} onClick={() => setMainView("home")} />
         <RailItem icon={CalendarDays} label="Today" title="Today's daily note (Ctrl+T)" onClick={() => void openToday()} />
+        <RailItem icon={BookOpen} label="Journal" title="Journal: calendar, week and month views" active={mainView === "journal"} onClick={() => setMainView("journal")} />
         <RailItem icon={InboxIcon} label="Inbox" title="Process captured items (Ctrl+I)" active={mainView === "inbox"} count={inboxCount} onClick={() => setMainView("inbox")} />
         <RailItem icon={ListChecks} label="Tasks" title="Tasks across the vault" active={mainView === "tasks"} onClick={() => setMainView("tasks")} />
         <span className="rail-sep" />
@@ -195,6 +198,8 @@ function Workspace() {
       <main className="main">
         {mainView === "home" ? (
           <HomeView />
+        ) : mainView === "journal" ? (
+          <JournalView />
         ) : mainView === "inbox" ? (
           <InboxView />
         ) : mainView === "graph" ? (

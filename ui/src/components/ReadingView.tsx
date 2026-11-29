@@ -20,7 +20,8 @@ function displayValue(json: string): string {
   }
 }
 
-export function ReadingView({ path }: { path: string }) {
+/** `compact`: embedded use (journal): no properties table, no own scroll container. */
+export function ReadingView({ path, compact = false }: { path: string; compact?: boolean }) {
   const { openNote, refreshFiles, flash } = useApp();
   const [note, setNote] = useState<RenderedNote | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -118,9 +119,9 @@ export function ReadingView({ path }: { path: string }) {
   const props = note.properties.filter((p) => displayValue(p.value_json) !== "");
 
   return (
-    <div className="reading-scroll">
+    <div className={compact ? "reading-embedded" : "reading-scroll"}>
       <article className="reading">
-        {props.length > 0 && (
+        {!compact && props.length > 0 && (
           <table className="reading-props" aria-label="Properties">
             <tbody>
               {props.map((p) => (

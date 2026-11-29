@@ -31,6 +31,10 @@ Synapse keeps your knowledge in plain Markdown files in a folder you own. It giv
   - Captures made while the app is closed are kept and imported later.
 - **Inbox processing**: one key moves an item into a note, task, merge, archive or delete.
 - **Daily notes** (`Ctrl+T`) from a built-in or custom template, with previous/next navigation.
+- **Journal**:
+  - a calendar with an activity heatmap;
+  - day, week and month views that gather your daily notes alongside what you created, edited and completed;
+  - "On this day" from earlier years.
 - **Templates with variables**:
   - `{{title}}`, `{{date}}`, `{{date:D MMMM YYYY}}`;
   - `{{prompt:Question}}` asks you before the note is created;

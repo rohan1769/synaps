@@ -87,6 +87,14 @@ export const commands = {
 	searchFacets: (options?: InvokeOptions) => __TAURI_INVOKE<SearchFacetsInfo>("search_facets", undefined, options),
 	/**  Templates from `.synapse/templates` (and the Obsidian templates folder, if configured). */
 	listTemplates: (options?: InvokeOptions) => __TAURI_INVOKE<TemplateItem_Serialize[]>("list_templates", undefined, options),
+	/**
+	 *  Daily notes, created notes and completed tasks between local dates `start`..=`end`
+	 *  (`YYYY-MM-DD`), and notes edited between the instants `start_ms`..`end_ms` (the same days'
+	 *  local boundaries, computed by the UI, which knows the time zone).
+	 */
+	journalActivity: (start: string, end: string, startMs: number | null, endMs: number | null, options?: InvokeOptions) => __TAURI_INVOKE<JournalActivity_Serialize>("journal_activity", { start, end, startMs, endMs }, options),
+	/**  Daily notes and notes created on this month-day in earlier years. */
+	onThisDay: (date: string, options?: InvokeOptions) => __TAURI_INVOKE<JournalNote_Serialize[]>("on_this_day", { date }, options),
 	/**  Create `folder/<title>.md` from a template, filling its variables and prompt answers. */
 	createFromTemplate: (template: string, folder: string, title: string, answers: TemplateAnswer[], now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<string>("create_from_template", { template, folder, title, answers, now }, options),
 	/**  New, nearly empty template in `.synapse/templates` (opened in the editor by the UI). */
@@ -200,6 +208,11 @@ export type CmdError_Serialize = {
 	current_hash: string | null,
 };
 
+export type DailyNoteRef = {
+	date: string,
+	path: string,
+};
+
 export type DecisionInfo = DecisionInfo_Serialize | DecisionInfo_Deserialize;
 
 export type DecisionInfo_Deserialize = {
@@ -228,6 +241,13 @@ export type DecisionInfo_Serialize = {
 	supersedes: string | null,
 	superseded_by: string | null,
 	mtime: number | null,
+};
+
+export type DoneTaskInfo = {
+	path: string,
+	line: number,
+	text: string,
+	done: string,
 };
 
 export type Facet = {
@@ -372,6 +392,49 @@ export type InboxEntry_Serialize = {
 	kind: string | null,
 	source: string | null,
 	preview: string,
+};
+
+/**  Daily notes and activity in a date range (see `synapse_index::activity`). */
+export type JournalActivity = JournalActivity_Serialize | JournalActivity_Deserialize;
+
+/**  Daily notes and activity in a date range (see `synapse_index::activity`). */
+export type JournalActivity_Deserialize = {
+	daily: DailyNoteRef[],
+	created: JournalNote_Deserialize[],
+	edited: JournalNote_Deserialize[],
+	tasks_done: DoneTaskInfo[],
+	truncated: boolean,
+};
+
+/**  Daily notes and activity in a date range (see `synapse_index::activity`). */
+export type JournalActivity_Serialize = {
+	daily: DailyNoteRef[],
+	created: JournalNote_Serialize[],
+	edited: JournalNote_Serialize[],
+	tasks_done: DoneTaskInfo[],
+	truncated: boolean,
+};
+
+export type JournalNote = JournalNote_Serialize | JournalNote_Deserialize;
+
+export type JournalNote_Deserialize = {
+	path: string,
+	title: string,
+	note_type?: string | null,
+	/**  Local date for created / on-this-day items; empty for edits. */
+	date: string,
+	/**  Unix ms (last modification). */
+	mtime?: number | null,
+};
+
+export type JournalNote_Serialize = {
+	path: string,
+	title: string,
+	note_type: string | null,
+	/**  Local date for created / on-this-day items; empty for edits. */
+	date: string,
+	/**  Unix ms (last modification). */
+	mtime: number | null,
 };
 
 /**  The user's local time, supplied by the UI (Rust has no reliable local timezone). */

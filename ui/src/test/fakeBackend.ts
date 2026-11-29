@@ -278,6 +278,25 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       added.forEach((p) => templates.set(p, "# {{title}}\n"));
       return added;
     }),
+    journalActivity: track("journalActivity", (start: string, end: string, _s: number | null, _e: number | null) => {
+      const inRange = (d: string) => d >= start && d <= end;
+      const daily = [...files.keys()]
+        .map((p) => /^Journal\/Daily\/\d{4}\/(\d{4}-\d{2}-\d{2})\.md$/.exec(p))
+        .filter((m): m is RegExpExecArray => !!m && inRange(m[1]))
+        .map((m) => ({ date: m[1], path: m[0] }));
+      const day = start <= end ? end.slice(0, 8) + "15" : start; // mid-range sample day
+      const today = new Date();
+      const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      const sample = inRange(todayKey) ? todayKey : inRange(day) ? day : start;
+      return {
+        daily,
+        created: [{ path: "Beta.md", title: "Beta", note_type: null, date: sample, mtime: Date.now() }],
+        edited: [{ path: "Projects/Alpha.md", title: "Alpha", note_type: "project", date: "", mtime: Date.now() }],
+        tasks_done: [{ path: "Projects/Alpha.md", line: 6, text: "shipped it", done: sample }],
+        truncated: false,
+      };
+    }),
+    onThisDay: track("onThisDay", (date: string) => [{ path: "Beta.md", title: "Beta", note_type: null, date: `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`, mtime: null }]),
     homeOverview: track("homeOverview", (today: string) => {
       const task = (text: string, due: string, line: number) => ({ path: "Projects/Alpha.md", line, status: "todo", text, due, scheduled: null, priority: null, recurrence: null, project: "Alpha", project_path: "Projects/Alpha.md" });
       const empty = !!opts.homeEmpty;

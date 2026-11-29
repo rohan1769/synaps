@@ -10,7 +10,7 @@ export const EMPTY_FILTER: SearchFilterInput = { types: [], folder: null, projec
 export type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 export type SidebarView = "files" | "search";
 export type NoteAction = "rename" | "delete" | "history" | "paste-image" | "toggle-mode";
-export type MainView = "home" | "note" | "inbox" | "projects" | "areas" | "tasks" | "decisions" | "graph";
+export type MainView = "home" | "journal" | "note" | "inbox" | "projects" | "areas" | "tasks" | "decisions" | "graph";
 
 interface AppStore {
   vault: VaultInfo | null;

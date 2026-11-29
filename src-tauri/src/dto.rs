@@ -346,6 +346,63 @@ pub struct TemplateAnswer {
     pub value: String,
 }
 
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct JournalNote {
+    pub path: String,
+    pub title: String,
+    pub note_type: Option<String>,
+    /// Local date for created / on-this-day items; empty for edits.
+    pub date: String,
+    /// Unix ms (last modification).
+    pub mtime: Option<f64>,
+}
+
+impl From<synapse_index::NoteActivity> for JournalNote {
+    fn from(n: synapse_index::NoteActivity) -> Self {
+        Self { path: n.path, title: n.title, note_type: n.note_type, date: n.date, mtime: n.mtime.map(|t| t as f64) }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct DailyNoteRef {
+    pub date: String,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct DoneTaskInfo {
+    pub path: String,
+    pub line: u32,
+    pub text: String,
+    pub done: String,
+}
+
+/// Daily notes and activity in a date range (see `synapse_index::activity`).
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct JournalActivity {
+    pub daily: Vec<DailyNoteRef>,
+    pub created: Vec<JournalNote>,
+    pub edited: Vec<JournalNote>,
+    pub tasks_done: Vec<DoneTaskInfo>,
+    pub truncated: bool,
+}
+
+impl From<synapse_index::Activity> for JournalActivity {
+    fn from(a: synapse_index::Activity) -> Self {
+        Self {
+            daily: a.daily.into_iter().map(|d| DailyNoteRef { date: d.date, path: d.path }).collect(),
+            created: a.created.into_iter().map(Into::into).collect(),
+            edited: a.edited.into_iter().map(Into::into).collect(),
+            tasks_done: a
+                .tasks_done
+                .into_iter()
+                .map(|t| DoneTaskInfo { path: t.path, line: t.line as u32, text: t.text, done: t.done })
+                .collect(),
+            truncated: a.truncated,
+        }
+    }
+}
+
 /// Everything the Home view shows (lists capped; `*_total` = full counts).
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct HomeData {

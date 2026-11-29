@@ -117,6 +117,7 @@ export function CommandPalette({
   const [q, setQ] = useState("");
   const all: Command[] = [
     { id: "today", label: "Open today's daily note", hint: "Ctrl+T", enabled: true, run: () => void openToday() },
+    { id: "journal", label: "Show journal (calendar)", enabled: true, run: () => setMainView("journal") },
     { id: "inbox", label: "Process inbox", hint: "Ctrl+I", enabled: true, run: () => setMainView("inbox") },
     { id: "graph", label: "Show knowledge graph", enabled: true, run: () => useApp.getState().openGraph(null) },
     { id: "local-graph", label: "Show graph around current note", enabled: !!openPath, run: () => useApp.getState().openGraph(openPath) },

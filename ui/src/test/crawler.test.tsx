@@ -106,6 +106,14 @@ const SCENARIOS: Scenario[] = [
       await act(async () => void fireEvent.click(b!));
     },
   },
+  ...(["day", "week", "month"] as const).map((m) => ({
+    name: `journal (${m})`,
+    fake: { files: { "Journal/Daily/2026/2026-11-28.md": "# 2026-11-28\n- [x] done ✅ 2026-11-28\n", "Beta.md": "# Beta\n", "Projects/Alpha.md": "---\ntype: project\n---\n# Alpha\n" } },
+    enter: async ({ useApp }: typeof import("../store")) => {
+      localStorage.setItem("synapse.journalMode", m);
+      await act(async () => useApp.getState().setMainView("journal"));
+    },
+  })),
   {
     name: "inbox",
     fake: {},

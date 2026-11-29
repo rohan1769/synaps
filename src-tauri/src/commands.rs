@@ -708,6 +708,34 @@ pub fn add_starter_templates(state: State<'_, AppState>) -> Res<Vec<String>> {
     })
 }
 
+// ---------- journal ----------
+
+/// Daily notes, created notes and completed tasks between local dates `start`..=`end`
+/// (`YYYY-MM-DD`), and notes edited between the instants `start_ms`..`end_ms` (the same days'
+/// local boundaries, computed by the UI, which knows the time zone).
+#[tauri::command]
+#[specta::specta]
+pub fn journal_activity(
+    state: State<'_, AppState>,
+    start: String,
+    end: String,
+    start_ms: f64,
+    end_ms: f64,
+) -> Res<JournalActivity> {
+    state.with_session(|s| {
+        Ok(s.index.activity(&start, &end, start_ms as i64, end_ms as i64).map_err(CmdError::internal)?.into())
+    })
+}
+
+/// Daily notes and notes created on this month-day in earlier years.
+#[tauri::command]
+#[specta::specta]
+pub fn on_this_day(state: State<'_, AppState>, date: String) -> Res<Vec<JournalNote>> {
+    state.with_session(|s| {
+        Ok(s.index.on_this_day(&date).map_err(CmdError::internal)?.into_iter().map(Into::into).collect())
+    })
+}
+
 // ---------- home ----------
 
 /// Home overview for the user's local date `today` (`YYYY-MM-DD`).
