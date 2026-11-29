@@ -10,19 +10,11 @@ import type { GraphData } from "../bindings";
 import { useApp } from "../store";
 import { fuzzyScore } from "./Modal";
 
-const TYPE_COLORS: Record<string, string> = {
-  project: "#4c6ef5",
-  area: "#12b886",
-  decision: "#f59f00",
-  daily: "#868e96",
-  resource: "#ae3ec9",
-  concept: "#e64980",
-  inbox: "#fa5252",
-  review: "#15aabf",
-  person: "#fd7e14",
-  note: "#74a7d9",
+/** Note-type colour from the theme tokens (--type-<name>), so light/dark and palette changes apply. */
+const colorOf = (t: string) => {
+  const css = getComputedStyle(document.documentElement);
+  return css.getPropertyValue(`--type-${t}`).trim() || css.getPropertyValue("--type-note").trim() || "#6f8fb5";
 };
-const colorOf = (t: string) => TYPE_COLORS[t] ?? TYPE_COLORS.note;
 
 function webglAvailable(): boolean {
   try {

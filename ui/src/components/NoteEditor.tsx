@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from "react";
 import { History, Network, PencilLine, SlidersHorizontal, Trash2 } from "lucide-react";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
-import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { bracketMatching } from "@codemirror/language";
+import { markdownHighlighting } from "../editor/theme";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import { Annotation, EditorState } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, keymap } from "@codemirror/view";
@@ -196,7 +197,7 @@ export function NoteEditor({ path }: { path: string }) {
               bracketMatching(),
               highlightSelectionMatches(),
               markdown(),
-              syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+              markdownHighlighting,
               EditorView.lineWrapping,
               livePreview,
               imagePreviews(path),

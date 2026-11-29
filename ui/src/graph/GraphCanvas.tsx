@@ -220,7 +220,24 @@ export function GraphCanvas(props: GraphCanvasProps) {
     el.addEventListener("wheel", onWheel, { passive: false });
     el.style.cursor = "grab";
 
+    // follow system light/dark switches live: re-read tokens, recolour nodes, rebuild labels
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const onTheme = () => {
+      s.theme = {
+        fg: cssVar("--fg", s.theme.fg),
+        muted: cssVar("--fg-muted", s.theme.muted),
+        accent: cssVar("--accent", s.theme.accent),
+        bg: cssVar("--bg", s.theme.bg),
+        edge: cssVar("--graph-edge", s.theme.edge),
+      };
+      s.colors = s.types.map((t) => propsRef.current.colorOf(t));
+      for (const t of s.texts.values()) t.destroy();
+      s.texts.clear();
+    };
+    media?.addEventListener("change", onTheme);
+
     return () => {
+      media?.removeEventListener("change", onTheme);
       destroyed = true;
       saveLayout();
       post({ type: "stop" });

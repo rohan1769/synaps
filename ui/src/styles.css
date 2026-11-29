@@ -1,44 +1,82 @@
-/* Design tokens. Light/dark follow the system; [data-theme] can force one later (settings). */
+/* Design tokens. Light/dark follow the system; [data-theme] can force one later (settings).
+   Neutrals are slightly warm and low-glare for long reading; one calm accent for interaction.
+   Graph type colours are colour-blind-safe (Okabe–Ito based) and tuned per theme. */
 :root {
-  --bg: #fbfaf7;
-  --bg-elev: #f3f1ec;
-  --bg-hover: #e9e6df;
-  --fg: #1f1e1c;
-  --fg-muted: #6b6760;
-  --border: #dedad2;
-  --accent: #3b5bdb;
+  --bg: #fbfbf9;
+  --bg-elev: #f4f4f1;
+  --bg-hover: #ebebe7;
+  --fg: #1d1d1b;
+  --fg-muted: #6b6b66;
+  --fg-faint: #a3a39d;
+  --border: #e3e3de;
+  --accent: #4a63e7;
   --accent-fg: #ffffff;
-  --mark: #fff3bf;
-  --ok: #2b8a3e;
-  --warn: #b35900;
-  --bad: #c92a2a;
+  --mark: #fff1a8;
+  --code-bg: #f0f0ec;
+  --ok: #2f8a4b;
+  --warn: #b25c00;
+  --bad: #c43535;
+  --graph-edge: #b9bbc2;
+  --syn-keyword: #8a3ffc;
+  --syn-string: #1f7a4a;
+  --syn-number: #b25c00;
+  --syn-function: #2b5fd9;
+  --syn-type: #a1306f;
+  --type-project: #3f63e0;
+  --type-area: #00916a;
+  --type-decision: #d48700;
+  --type-daily: #8a8f98;
+  --type-resource: #b4528f;
+  --type-concept: #c95400;
+  --type-inbox: #c9a400;
+  --type-review: #2f95cf;
+  --type-person: #8d5fae;
+  --type-note: #6f8fb5;
   --radius: 6px;
-  --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
-  --font-editor: "JetBrains Mono", ui-monospace, monospace;
+  --font-ui: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+  --font-editor: var(--font-ui);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #1b1b1d;
-    --bg-elev: #232326;
-    --bg-hover: #2d2d31;
-    --fg: #e7e5e1;
-    --fg-muted: #9a968f;
-    --border: #36363b;
-    --accent: #8ca2ff;
-    --accent-fg: #111;
-    --mark: #5c4b00;
-    --ok: #69db7c;
-    --warn: #ffa94d;
-    --bad: #ff8787;
+    --bg: #18191c;
+    --bg-elev: #1f2024;
+    --bg-hover: #2a2c31;
+    --fg: #e6e6e3;
+    --fg-muted: #9c9da3;
+    --fg-faint: #6c6e75;
+    --border: #2e3036;
+    --accent: #8b9dff;
+    --accent-fg: #101114;
+    --mark: #5a4a00;
+    --code-bg: #24262b;
+    --ok: #6fd391;
+    --warn: #f5a74a;
+    --bad: #ff8a8a;
+    --graph-edge: #4a4d56;
+    --syn-keyword: #c3a6ff;
+    --syn-string: #7ed6a3;
+    --syn-number: #f5b56a;
+    --syn-function: #8ab4ff;
+    --syn-type: #f08cc4;
+    --type-project: #7d97ff;
+    --type-area: #3fd0a4;
+    --type-decision: #f2b544;
+    --type-daily: #9aa0aa;
+    --type-resource: #e08ac0;
+    --type-concept: #ff8d4d;
+    --type-inbox: #ead14f;
+    --type-review: #6ec4f2;
+    --type-person: #bb93d9;
+    --type-note: #93acd0;
     color-scheme: dark;
   }
 }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--fg); font: 14px/1.45 var(--font-ui); }
+body { background: var(--bg); color: var(--fg); font: 14px/1.5 var(--font-ui); font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 10px; cursor: pointer; }
 button:hover:not(:disabled) { background: var(--bg-hover); }
 button:disabled { opacity: 0.6; cursor: default; }
@@ -334,3 +372,14 @@ select { font: inherit; color: var(--fg); background: var(--bg); border: 1px sol
 .derived { font-style: italic; }
 @media (max-width: 1100px) { .graph-body { grid-template-columns: 1fr; } .graph-side { display: none; } }
 .graph-toolbar input[type="range"] { width: 90px; }
+
+/* ---------- G-B: typography & graph backdrop ---------- */
+.editor-host .cm-scroller { font-family: var(--font-editor); font-size: 16px; line-height: 1.7; }
+.editor-host .cm-content { max-width: 760px; padding: 0 28px; }
+.reading { font-family: var(--font-ui); }
+.graph-canvas {
+  background-color: var(--bg);
+  background-image: radial-gradient(color-mix(in srgb, var(--fg-faint) 35%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }

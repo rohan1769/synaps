@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 ### Added
+- Graph v2 (ADR-007): live d3-force physics in a Web Worker + PixiJS renderer replacing sigma.js — springy dragging (Shift pins), pan inertia, smooth zoom at pointer, hover neighbourhood fade, click opens, collision-free labels, per-device layout cache, FPS readout, reduced-motion support.
+- Design: bundled Inter + JetBrains Mono (OFL), proportional editor font with code in monospace, refreshed light/dark tokens, theme-driven syntax colours, colour-blind-safe graph palette from CSS tokens with live theme switching, dot-grid graph backdrop.
 - M2: Knowledge graph — `synapse-index::graph` (explicit link/embed/property edges + derived project-folder membership, origin-tagged; global with type/orphan/archive filters; local N-hop BFS), Graph view with sigma.js 4 (WebGL) + ForceAtlas2, colour by type, size by degree, hover/neighbour highlight, search highlight, click to inspect, double-click to open, Connections panel as text alternative, list fallback without WebGL, local graph from any note.
 - Reading mode (overdue M1 item FR-3): Edit/Read toggle (Ctrl+E, remembered), rendered by the same Rust parser (comrak; raw HTML escaped, dangerous URLs dropped, Obsidian hard line breaks), properties table, wikilinks open/create notes, image embeds inline, callouts/tables/code styled, clickable task checkboxes guarded by the rendered version's hash, external links open in the system browser (opener plugin).
 - UI polish: icon rail with labels and count badges (lucide-react, ISC), breadcrumb note header with icon actions, spacing/typography pass.
