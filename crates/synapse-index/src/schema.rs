@@ -6,7 +6,7 @@
 use rusqlite_migration::{M, Migrations};
 
 pub fn migrations() -> Migrations<'static> {
-    Migrations::new(vec![M::up(V1)])
+    Migrations::new(vec![M::up(V1), M::up(V2)])
 }
 
 const V1: &str = r#"
@@ -103,6 +103,12 @@ CREATE VIRTUAL TABLE notes_fts USING fts5(
     path UNINDEXED, title, headings, body, tags,
     tokenize = 'unicode61 remove_diacritics 2'
 );
+"#;
+
+/// V2 (M2): file modification time, for "last activity" on projects/areas and timelines.
+const V2: &str = r#"
+ALTER TABLE documents ADD COLUMN mtime INTEGER;   -- unix ms (file system mtime)
+CREATE INDEX documents_mtime ON documents(mtime);
 "#;
 
 #[cfg(test)]

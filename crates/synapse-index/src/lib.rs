@@ -8,6 +8,7 @@
 
 pub mod journal;
 pub mod ops;
+pub mod para;
 mod query;
 mod schema;
 pub mod session;
@@ -23,6 +24,7 @@ use synapse_vault::{Scanner, Vault};
 
 pub use journal::{CaptureKind, InboxItem, LocalNow};
 pub use ops::{OpError, PlannedEdit, RenameOutcome, RenamePlan};
+pub use para::{AreaSummary, Member, PROJECT_STATUSES, ProjectOverview, ProjectSummary};
 pub use query::{
     Backlink, DocumentRow, HIGHLIGHT_END, HIGHLIGHT_START, SearchHit, TaskFilter, TaskRow, UnresolvedLink,
 };
@@ -164,6 +166,22 @@ impl Index {
     pub fn reindex_note(&mut self, path: &VaultPath, text: &str, hash: ContentHash) -> Result<()> {
         self.upsert_note(path, text, hash)?;
         self.relink()?;
+        Ok(())
+    }
+
+    /// Record file modification times (unix ms).
+    pub fn set_mtimes(&mut self, items: &[(VaultPath, i64)]) -> Result<()> {
+        if items.is_empty() {
+            return Ok(());
+        }
+        let tx = self.conn.transaction()?;
+        {
+            let mut st = tx.prepare_cached("UPDATE documents SET mtime = ?2 WHERE path = ?1")?;
+            for (p, ms) in items {
+                st.execute(params![p.as_str(), ms])?;
+            }
+        }
+        tx.commit()?;
         Ok(())
     }
 
@@ -367,6 +385,17 @@ pub fn reindex(vault: &Vault, scanner: &mut Scanner, index: &mut Index) -> Resul
         }
     }
     report.unresolved_links = index.relink()?;
+    // file modification times for everything that is new or changed (cheap, one UPDATE each)
+    let removed: std::collections::HashSet<&VaultPath> = diff.removed.iter().collect();
+    let mtimes: Vec<(VaultPath, i64)> = report
+        .changed
+        .iter()
+        .chain(diff.added.iter())
+        .chain(diff.modified.iter())
+        .filter(|p| !removed.contains(p))
+        .filter_map(|p| scanner.files().get(p).map(|e| (p.clone(), (e.mtime_ns / 1_000_000) as i64)))
+        .collect();
+    index.set_mtimes(&mtimes)?;
     report.changed.extend(diff.added.iter().cloned());
     report.changed.extend(diff.modified.iter().cloned());
     report.changed.sort();

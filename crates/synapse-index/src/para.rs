@@ -1,0 +1,489 @@
+//! Projects and Areas (PARA; docs/product/information-architecture.md §2).
+//!
+//! * A **project** is a note with `type: project`; an **area** is a note with `type: area`.
+//! * A note belongs to a project **explicitly** via a `project:` property link (several allowed),
+//!   or **implicitly** by living in the project's folder (`Projects/X/X.md` owns `Projects/X/**`).
+//! * A project belongs to an area via an `area:` property link.
+//! * Status changes update `status:` surgically and append a dated line to the note's `## Log`
+//!   section, so history stays readable as plain Markdown.
+
+use rusqlite::{OptionalExtension, params};
+use serde::Serialize;
+use serde_json::Value;
+use synapse_core::VaultPath;
+use synapse_core::path::sanitize_file_stem;
+use synapse_markdown::frontmatter;
+use synapse_vault::{Expect, VaultError};
+
+use crate::journal::LocalNow;
+use crate::ops::OpError;
+use crate::{Index, Result, TaskFilter, TaskRow, VaultSession};
+
+pub const PROJECT_STATUSES: [&str; 6] = ["idea", "planned", "active", "paused", "completed", "abandoned"];
+pub const PROJECTS_FOLDER: &str = "Projects";
+pub const AREAS_FOLDER: &str = "Areas";
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct ProjectSummary {
+    pub path: String,
+    pub title: String,
+    pub status: String,
+    pub objective: Option<String>,
+    /// Resolved area note path, if the `area:` link resolves.
+    pub area: Option<String>,
+    pub start: Option<String>,
+    pub target: Option<String>,
+    pub notes: usize,
+    pub open_tasks: usize,
+    /// Latest file modification (unix ms) of the project note or any member.
+    pub last_activity: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Member {
+    pub path: String,
+    pub title: String,
+    pub note_type: Option<String>,
+    pub mtime: Option<i64>,
+    /// `property` (explicit link) | `folder` (inside the project folder)
+    pub via: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct ProjectOverview {
+    pub summary: ProjectSummary,
+    pub members: Vec<Member>,
+    pub tasks: Vec<TaskRow>,
+    pub decisions: Vec<Member>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct AreaSummary {
+    pub path: String,
+    pub title: String,
+    pub status: String,
+    pub projects: Vec<ProjectSummary>,
+    /// Non-project notes linked to the area via `area:`.
+    pub notes: Vec<Member>,
+    pub last_activity: Option<i64>,
+}
+
+fn prop_str(props: &serde_json::Map<String, Value>, key: &str) -> Option<String> {
+    match props.get(key)? {
+        Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_owned()),
+        Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
+impl Index {
+    fn props_of(&self, path: &str) -> Result<serde_json::Map<String, Value>> {
+        let raw: Option<String> = self
+            .conn()
+            .query_row("SELECT properties FROM documents WHERE path = ?1", [path], |r| r.get(0))
+            .optional()?
+            .flatten();
+        Ok(raw.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+    }
+
+    /// Resolved target of a property link (e.g. `area`) from `path`.
+    fn property_target(&self, path: &str, property: &str) -> Result<Option<String>> {
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT target_path FROM links WHERE path = ?1 AND kind = 'property' AND property = ?2 AND target_path IS NOT NULL ORDER BY ord LIMIT 1",
+                params![path, property],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
+    /// Notes belonging to a project (explicit `project:` links + implicit project folder).
+    pub fn project_members(&self, project: &VaultPath) -> Result<Vec<Member>> {
+        let mut out: Vec<Member> = vec![];
+        let mut st = self.conn().prepare(
+            "SELECT DISTINCT d.path, d.title, d.note_type, d.mtime FROM links l JOIN documents d ON d.path = l.path
+             WHERE l.kind = 'property' AND l.property IN ('project', 'projects') AND l.target_path = ?1 AND l.path != ?1",
+        )?;
+        let rows = st.query_map([project.as_str()], |r| {
+            Ok(Member {
+                path: r.get(0)?,
+                title: r.get(1)?,
+                note_type: r.get(2)?,
+                mtime: r.get(3)?,
+                via: "property".into(),
+            })
+        })?;
+        for m in rows {
+            out.push(m?);
+        }
+        // implicit: Projects/X/X.md owns everything under Projects/X/
+        if let Some(dir) = project.parent()
+            && dir.file_name() == project.file_stem()
+        {
+            let mut st = self.conn().prepare(
+                "SELECT path, title, note_type, mtime FROM documents WHERE path LIKE ?1 || '/%' AND path != ?2 AND kind = 'markdown'",
+            )?;
+            let rows = st.query_map(params![dir.as_str(), project.as_str()], |r| {
+                Ok(Member {
+                    path: r.get(0)?,
+                    title: r.get(1)?,
+                    note_type: r.get(2)?,
+                    mtime: r.get(3)?,
+                    via: "folder".into(),
+                })
+            })?;
+            for m in rows {
+                let m = m?;
+                if !out.iter().any(|o| o.path == m.path) {
+                    out.push(m);
+                }
+            }
+        }
+        out.sort_by(|a, b| b.mtime.cmp(&a.mtime).then(a.path.cmp(&b.path)));
+        Ok(out)
+    }
+
+    fn summarize_project(&self, path: &str, title: String, mtime: Option<i64>) -> Result<ProjectSummary> {
+        let vp = VaultPath::new(path).map_err(|e| crate::IndexError::Vault(VaultError::Watch(e.to_string())))?;
+        let props = self.props_of(path)?;
+        let members = self.project_members(&vp)?;
+        let mut open_tasks =
+            self.tasks(&TaskFilter { open_only: true, path_prefix: Some(path.into()), ..Default::default() })?.len();
+        for m in &members {
+            open_tasks += self
+                .tasks(&TaskFilter { open_only: true, path_prefix: Some(m.path.clone()), ..Default::default() })?
+                .len();
+        }
+        let last_activity = members.iter().filter_map(|m| m.mtime).chain(mtime).max();
+        Ok(ProjectSummary {
+            path: path.into(),
+            title,
+            status: prop_str(&props, "status").unwrap_or_else(|| "active".into()),
+            objective: prop_str(&props, "objective"),
+            area: self.property_target(path, "area")?,
+            start: prop_str(&props, "start"),
+            target: prop_str(&props, "target"),
+            notes: members.len(),
+            open_tasks,
+            last_activity,
+        })
+    }
+
+    /// Every project, most recently active first.
+    pub fn projects(&self) -> Result<Vec<ProjectSummary>> {
+        let rows: Vec<(String, String, Option<i64>)> = self
+            .conn()
+            .prepare("SELECT path, title, mtime FROM documents WHERE note_type = 'project' ORDER BY path")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut out = vec![];
+        for (path, title, mtime) in rows {
+            out.push(self.summarize_project(&path, title, mtime)?);
+        }
+        out.sort_by(|a, b| b.last_activity.cmp(&a.last_activity).then(a.title.cmp(&b.title)));
+        Ok(out)
+    }
+
+    pub fn project_overview(&self, project: &VaultPath) -> Result<Option<ProjectOverview>> {
+        let row: Option<(String, Option<i64>)> = self
+            .conn()
+            .query_row(
+                "SELECT title, mtime FROM documents WHERE path = ?1 AND note_type = 'project'",
+                [project.as_str()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((title, mtime)) = row else { return Ok(None) };
+        let summary = self.summarize_project(project.as_str(), title, mtime)?;
+        let members = self.project_members(project)?;
+        let mut tasks =
+            self.tasks(&TaskFilter { open_only: true, path_prefix: Some(project.to_string()), ..Default::default() })?;
+        for m in &members {
+            tasks.extend(self.tasks(&TaskFilter {
+                open_only: true,
+                path_prefix: Some(m.path.clone()),
+                ..Default::default()
+            })?);
+        }
+        tasks.sort_by(|a, b| a.due.is_none().cmp(&b.due.is_none()).then(a.due.cmp(&b.due)).then(a.path.cmp(&b.path)));
+        let decisions = members.iter().filter(|m| m.note_type.as_deref() == Some("decision")).cloned().collect();
+        Ok(Some(ProjectOverview { summary, members, tasks, decisions }))
+    }
+
+    /// Every area with its projects and linked notes.
+    pub fn areas(&self) -> Result<Vec<AreaSummary>> {
+        let areas: Vec<(String, String, Option<i64>)> = self
+            .conn()
+            .prepare("SELECT path, title, mtime FROM documents WHERE note_type = 'area' ORDER BY title")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let projects = self.projects()?;
+        let mut out = vec![];
+        for (path, title, mtime) in areas {
+            let props = self.props_of(&path)?;
+            let in_area: Vec<ProjectSummary> =
+                projects.iter().filter(|p| p.area.as_deref() == Some(path.as_str())).cloned().collect();
+            let mut st = self.conn().prepare(
+                "SELECT DISTINCT d.path, d.title, d.note_type, d.mtime FROM links l JOIN documents d ON d.path = l.path
+                 WHERE l.kind = 'property' AND l.property IN ('area', 'areas') AND l.target_path = ?1
+                   AND COALESCE(d.note_type, 'note') != 'project' ORDER BY d.mtime DESC",
+            )?;
+            let notes: Vec<Member> = st
+                .query_map([path.as_str()], |r| {
+                    Ok(Member {
+                        path: r.get(0)?,
+                        title: r.get(1)?,
+                        note_type: r.get(2)?,
+                        mtime: r.get(3)?,
+                        via: "property".into(),
+                    })
+                })?
+                .collect::<rusqlite::Result<_>>()?;
+            let last_activity = in_area
+                .iter()
+                .filter_map(|p| p.last_activity)
+                .chain(notes.iter().filter_map(|n| n.mtime))
+                .chain(mtime)
+                .max();
+            out.push(AreaSummary {
+                path,
+                title,
+                status: prop_str(&props, "status").unwrap_or_else(|| "active".into()),
+                projects: in_area,
+                notes,
+                last_activity,
+            });
+        }
+        Ok(out)
+    }
+}
+
+/// Insert `line` at the end of the `## Log` section (creating the section at the end if missing).
+pub fn append_log_line(text: &str, line: &str) -> String {
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let heading = lines.iter().position(|l| {
+        let t = l.trim();
+        t.eq_ignore_ascii_case("## log") || t.eq_ignore_ascii_case("## log:")
+    });
+    match heading {
+        Some(h) => {
+            // section ends at the next heading of level <= 2
+            let end = lines[h + 1..]
+                .iter()
+                .position(|l| l.starts_with("# ") || l.starts_with("## "))
+                .map_or(lines.len(), |i| h + 1 + i);
+            // insert after the last non-blank line of the section
+            let mut at = end;
+            while at > h + 1 && lines[at - 1].trim().is_empty() {
+                at -= 1;
+            }
+            let mut out: String = lines[..at].concat();
+            if !out.ends_with('\n') {
+                out.push('\n');
+            }
+            out.push_str(line);
+            out.push('\n');
+            out.push_str(&lines[at..].concat());
+            out
+        }
+        None => {
+            let sep = if text.is_empty() || text.ends_with("\n\n") {
+                ""
+            } else if text.ends_with('\n') {
+                "\n"
+            } else {
+                "\n\n"
+            };
+            format!("{text}{sep}## Log\n{line}\n")
+        }
+    }
+}
+
+impl VaultSession {
+    /// Create `Projects/<Name>/<Name>.md` from the project template. Never overwrites.
+    pub fn create_project(
+        &mut self,
+        name: &str,
+        objective: &str,
+        area: Option<&str>,
+        status: &str,
+        now: &LocalNow,
+    ) -> std::result::Result<VaultPath, OpError> {
+        if !PROJECT_STATUSES.contains(&status) {
+            return Err(OpError::Invalid(format!("unknown status {status:?}")));
+        }
+        let stem = sanitize_file_stem(name.trim());
+        let path = VaultPath::new(&format!("{PROJECTS_FOLDER}/{stem}/{stem}.md"))
+            .map_err(|e| OpError::Invalid(e.to_string()))?;
+        let q = |s: &str| serde_json::to_string(s).expect("string");
+        let mut fm = format!(
+            "---\ntype: project\nstatus: {status}\nobjective: {}\nstart: \"{}\"\n",
+            q(objective.trim()),
+            now.date
+        );
+        if let Some(a) = area.filter(|a| !a.trim().is_empty()) {
+            fm.push_str(&format!("area: {}\n", q(&format!("[[{}]]", a.trim()))));
+        }
+        fm.push_str("---\n");
+        let body = format!(
+            "# {name}\n\n## Objective\n{objective}\n\n## Notes\n\n## Tasks\n\n## Log\n- {} — created ({status})\n",
+            now.date,
+            name = name.trim(),
+            objective = objective.trim()
+        );
+        let text = fm + &body;
+        match self.vault.write_text(&path, &text, Expect::Absent) {
+            Ok(hash) => {
+                let _ = self.index.reindex_note(&path, &text, hash);
+                Ok(path)
+            }
+            Err(VaultError::Conflict { .. }) => Err(OpError::Exists(path.to_string())),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Create `Areas/<Name>.md`. Never overwrites.
+    pub fn create_area(&mut self, name: &str, description: &str) -> std::result::Result<VaultPath, OpError> {
+        let stem = sanitize_file_stem(name.trim());
+        let path = VaultPath::new(&format!("{AREAS_FOLDER}/{stem}.md")).map_err(|e| OpError::Invalid(e.to_string()))?;
+        let text = format!(
+            "---\ntype: area\nstatus: active\n---\n# {}\n\n{}\n\n## Standards & responsibilities\n\n",
+            name.trim(),
+            description.trim()
+        );
+        match self.vault.write_text(&path, &text, Expect::Absent) {
+            Ok(hash) => {
+                let _ = self.index.reindex_note(&path, &text, hash);
+                Ok(path)
+            }
+            Err(VaultError::Conflict { .. }) => Err(OpError::Exists(path.to_string())),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Change a project's status: surgical `status:` edit + dated `## Log` line, compare-and-swap.
+    pub fn set_project_status(
+        &mut self,
+        project: &VaultPath,
+        status: &str,
+        now: &LocalNow,
+    ) -> std::result::Result<(), OpError> {
+        if !PROJECT_STATUSES.contains(&status) {
+            return Err(OpError::Invalid(format!("unknown status {status:?}")));
+        }
+        let file = self.vault.read(project)?;
+        let text = file.text().map_err(OpError::from)?.to_owned();
+        let props = frontmatter::split(&text).frontmatter.and_then(|f| f.values).unwrap_or_default();
+        let old = prop_str(&props, "status").unwrap_or_else(|| "none".into());
+        if old == status {
+            return Ok(());
+        }
+        let with_status = frontmatter::set_key(&text, "status", &Value::String(status.into()))
+            .map_err(|e| OpError::Invalid(e.to_string()))?;
+        let mut new = append_log_line(&with_status, &format!("- {} — status: {old} → {status}", now.date));
+        if status == "completed" || status == "abandoned" {
+            new = frontmatter::set_key(&new, "completed", &Value::String(now.date.clone()))
+                .map_err(|e| OpError::Invalid(e.to_string()))?;
+        }
+        let hash = self.vault.write_text(project, &new, Expect::Hash(file.hash))?;
+        let _ = self.index.reindex_note(project, &new, hash);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn now() -> LocalNow {
+        LocalNow {
+            date: "2026-11-29".into(),
+            time: "10:00".into(),
+            iso: "2026-11-29T10:00:00+05:30".into(),
+            weekday: "Sunday".into(),
+        }
+    }
+
+    fn session(files: &[(&str, &str)]) -> (tempfile::TempDir, VaultSession) {
+        let root = tempfile::tempdir().unwrap();
+        for (p, t) in files {
+            let abs = root.path().join(p);
+            std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
+            std::fs::write(abs, t).unwrap();
+        }
+        let mut s = VaultSession::open(root.path(), true).unwrap();
+        s.refresh().unwrap();
+        (root, s)
+    }
+
+    fn p(s: &str) -> VaultPath {
+        VaultPath::new(s).unwrap()
+    }
+
+    #[test]
+    fn membership_explicit_and_folder_and_area() {
+        let (_r, s) = session(&[
+            ("Areas/Engineering.md", "---\ntype: area\n---\n# Engineering\n"),
+            (
+                "Projects/Synapse/Synapse.md",
+                "---\ntype: project\nstatus: active\nobjective: Build it\narea: \"[[Engineering]]\"\n---\n- [ ] ship M2\n",
+            ),
+            ("Projects/Synapse/research.md", "notes\n- [ ] read paper 📅 2026-12-01\n"),
+            ("Resources/Qdrant.md", "---\nproject: [\"[[Synapse]]\", \"[[Other]]\"]\n---\nvector db\n"),
+            ("Decisions/Use Qdrant.md", "---\ntype: decision\nproject: \"[[Synapse]]\"\n---\n"),
+            ("Areas notes.md", "---\narea: \"[[Engineering]]\"\n---\nstandards\n"),
+            ("Unrelated.md", "x"),
+        ]);
+        let ov = s.index.project_overview(&p("Projects/Synapse/Synapse.md")).unwrap().unwrap();
+        let mut members: Vec<(&str, &str)> = ov.members.iter().map(|m| (m.path.as_str(), m.via.as_str())).collect();
+        members.sort();
+        assert_eq!(
+            members,
+            vec![
+                ("Decisions/Use Qdrant.md", "property"),
+                ("Projects/Synapse/research.md", "folder"),
+                ("Resources/Qdrant.md", "property")
+            ]
+        );
+        assert_eq!(ov.tasks.len(), 2, "tasks from the project note and its members");
+        assert_eq!(ov.tasks[0].text, "read paper", "dated tasks first");
+        assert_eq!(ov.decisions.len(), 1);
+        assert_eq!(ov.summary.area.as_deref(), Some("Areas/Engineering.md"));
+        assert_eq!(ov.summary.objective.as_deref(), Some("Build it"));
+        assert!(ov.summary.last_activity.is_some(), "mtimes are recorded");
+
+        let areas = s.index.areas().unwrap();
+        assert_eq!(areas.len(), 1);
+        assert_eq!(areas[0].projects.len(), 1);
+        assert_eq!(areas[0].notes.iter().map(|n| n.path.as_str()).collect::<Vec<_>>(), vec!["Areas notes.md"]);
+        assert!(s.index.project_overview(&p("Unrelated.md")).unwrap().is_none());
+    }
+
+    #[test]
+    fn create_project_and_area_then_change_status_with_log() {
+        let (_r, mut s) = session(&[]);
+        let area = s.create_area("Engineering", "Ongoing technical work").unwrap();
+        assert_eq!(area.as_str(), "Areas/Engineering.md");
+        let proj = s.create_project("Synapse", "Build a second brain", Some("Engineering"), "planned", &now()).unwrap();
+        assert_eq!(proj.as_str(), "Projects/Synapse/Synapse.md");
+        assert!(matches!(s.create_project("Synapse", "", None, "active", &now()), Err(OpError::Exists(_))));
+        assert_eq!(s.index.projects().unwrap()[0].area.as_deref(), Some("Areas/Engineering.md"));
+
+        s.set_project_status(&proj, "active", &now()).unwrap();
+        s.set_project_status(&proj, "completed", &now()).unwrap();
+        let text = s.vault.read(&proj).unwrap().text().unwrap().to_owned();
+        assert!(text.contains("status: completed"));
+        assert!(text.contains("completed: \"2026-11-29\""));
+        assert!(text.contains("## Log\n- 2026-11-29 — created (planned)\n- 2026-11-29 — status: planned → active\n- 2026-11-29 — status: active → completed\n"));
+        assert!(s.set_project_status(&proj, "bogus", &now()).is_err());
+    }
+
+    #[test]
+    fn log_line_goes_into_existing_section_before_next_heading() {
+        let t = "# P\n\n## Log\n- a\n\n## Later\ntext\n";
+        assert_eq!(append_log_line(t, "- b"), "# P\n\n## Log\n- a\n- b\n\n## Later\ntext\n");
+        assert_eq!(append_log_line("# P\n", "- x"), "# P\n\n## Log\n- x\n");
+        assert_eq!(append_log_line("# P\n## Log\n", "- x"), "# P\n## Log\n- x\n");
+    }
+}

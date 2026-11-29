@@ -42,6 +42,14 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::inbox_archive,
             commands::open_daily,
             commands::paste_clipboard_image,
+            commands::list_projects,
+            commands::project_page,
+            commands::list_areas,
+            commands::create_project,
+            commands::create_area,
+            commands::set_project_status,
+            commands::parse_properties,
+            commands::edit_property,
         ])
         .events(collect_events![dto::VaultChanged])
 }

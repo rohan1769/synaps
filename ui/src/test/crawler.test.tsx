@@ -62,6 +62,35 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: "projects list",
+    fake: {},
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().setMainView("projects"));
+    },
+  },
+  {
+    name: "project page",
+    fake: {},
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().openProject("Projects/Alpha.md"));
+    },
+  },
+  {
+    name: "areas",
+    fake: {},
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().setMainView("areas"));
+    },
+  },
+  {
+    name: "note with properties panel",
+    fake: {},
+    enter: async ({ useApp }) => {
+      localStorage.setItem("synapse.propsOpen", "1");
+      await act(async () => useApp.getState().openNote("Projects/Alpha.md"));
+    },
+  },
+  {
     name: "command palette",
     fake: {},
     enter: async () => {

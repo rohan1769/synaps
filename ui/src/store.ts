@@ -7,7 +7,7 @@ import { asApiError, commands, type FileItem, type RecentVault, type VaultInfo }
 export type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 export type SidebarView = "files" | "search";
 export type NoteAction = "rename" | "delete" | "history" | "paste-image";
-export type MainView = "note" | "inbox";
+export type MainView = "note" | "inbox" | "projects" | "areas";
 
 interface AppStore {
   vault: VaultInfo | null;
@@ -20,6 +20,8 @@ interface AppStore {
   expanded: Set<string>;
   noteAction: NoteAction | null;
   mainView: MainView;
+  /** Project page shown inside the Projects view (null = project list). */
+  projectPath: string | null;
   inboxCount: number;
   diagnostic: string | null;
 
@@ -35,6 +37,7 @@ interface AppStore {
   revealPath(path: string): void;
   requestNoteAction(a: NoteAction | null): void;
   setMainView(v: MainView): void;
+  openProject(path: string | null): void;
   setInboxCount(n: number): void;
   refreshInboxCount(): Promise<void>;
   showDiagnostic(text: string | null): void;
@@ -51,6 +54,7 @@ export const useApp = create<AppStore>((set, get) => ({
   expanded: new Set(),
   noteAction: null,
   mainView: "note",
+  projectPath: null,
   inboxCount: 0,
   diagnostic: null,
 
@@ -97,7 +101,11 @@ export const useApp = create<AppStore>((set, get) => ({
   },
 
   setMainView(mainView) {
-    set({ mainView });
+    set({ mainView, ...(mainView === "projects" ? { projectPath: null } : {}) });
+  },
+
+  openProject(projectPath) {
+    set({ mainView: "projects", projectPath });
   },
 
   setInboxCount(inboxCount) {

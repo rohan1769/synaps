@@ -66,6 +66,19 @@ export const commands = {
 	 *  holds no image.
 	 */
 	pasteClipboardImage: (folder: string, fileName: string, options?: InvokeOptions) => __TAURI_INVOKE<AttachmentSaved | null>("paste_clipboard_image", { folder, fileName }, options),
+	listProjects: (options?: InvokeOptions) => __TAURI_INVOKE<ProjectInfo_Serialize[]>("list_projects", undefined, options),
+	projectPage: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ProjectPage_Serialize>("project_page", { path }, options),
+	listAreas: (options?: InvokeOptions) => __TAURI_INVOKE<AreaInfo_Serialize[]>("list_areas", undefined, options),
+	createProject: (name: string, objective: string, area: string | null, status: string, now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<string>("create_project", { name, objective, area, status, now }, options),
+	createArea: (name: string, description: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("create_area", { name, description }, options),
+	setProjectStatus: (path: string, status: string, now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_project_status", { path, status, now }, options),
+	/**  Parse a note's frontmatter (from the editor's current text; nothing is read from disk). */
+	parseProperties: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<NoteProperties_Serialize>("parse_properties", { text }, options),
+	/**
+	 *  Return `text` with one frontmatter key set (`value_json` = JSON value) or removed (`null`).
+	 *  Pure: the editor applies the result, so undo works and autosave handles the write.
+	 */
+	editProperty: (text: string, key: string, valueJson: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("edit_property", { text, key, valueJson }, options),
 };
 
 /** Events */
@@ -74,6 +87,26 @@ export const events = {
 };
 
 /* Types */
+export type AreaInfo = AreaInfo_Serialize | AreaInfo_Deserialize;
+
+export type AreaInfo_Deserialize = {
+	path: string,
+	title: string,
+	status: string,
+	projects: ProjectInfo_Deserialize[],
+	notes: MemberInfo_Deserialize[],
+	last_activity?: number | null,
+};
+
+export type AreaInfo_Serialize = {
+	path: string,
+	title: string,
+	status: string,
+	projects: ProjectInfo_Serialize[],
+	notes: MemberInfo_Serialize[],
+	last_activity: number | null,
+};
+
 export type AttachmentSaved = {
 	path: string,
 	/**  Text to put inside `![[…]]`. */
@@ -187,11 +220,99 @@ export type LocalTime = {
 	weekday: string,
 };
 
+export type MemberInfo = MemberInfo_Serialize | MemberInfo_Deserialize;
+
+export type MemberInfo_Deserialize = {
+	path: string,
+	title: string,
+	note_type?: string | null,
+	mtime?: number | null,
+	/**  `property` | `folder` */
+	via: string,
+};
+
+export type MemberInfo_Serialize = {
+	path: string,
+	title: string,
+	note_type: string | null,
+	mtime: number | null,
+	/**  `property` | `folder` */
+	via: string,
+};
+
 export type NoteContent = {
 	path: string,
 	text: string,
 	/**  Content hash of exactly this text; pass it back when saving (compare-and-swap). */
 	hash: string,
+};
+
+export type NoteProperties = NoteProperties_Serialize | NoteProperties_Deserialize;
+
+export type NoteProperties_Deserialize = {
+	properties: Property[],
+	/**  Set when the frontmatter is not valid YAML (editing is then refused). */
+	error?: string | null,
+};
+
+export type NoteProperties_Serialize = {
+	properties: Property[],
+	/**  Set when the frontmatter is not valid YAML (editing is then refused). */
+	error: string | null,
+};
+
+export type ProjectInfo = ProjectInfo_Serialize | ProjectInfo_Deserialize;
+
+export type ProjectInfo_Deserialize = {
+	path: string,
+	title: string,
+	/**  idea | planned | active | paused | completed | abandoned */
+	status: string,
+	objective?: string | null,
+	area?: string | null,
+	start?: string | null,
+	target?: string | null,
+	notes: number,
+	open_tasks: number,
+	/**  Unix ms. */
+	last_activity?: number | null,
+};
+
+export type ProjectInfo_Serialize = {
+	path: string,
+	title: string,
+	/**  idea | planned | active | paused | completed | abandoned */
+	status: string,
+	objective: string | null,
+	area: string | null,
+	start: string | null,
+	target: string | null,
+	notes: number,
+	open_tasks: number,
+	/**  Unix ms. */
+	last_activity: number | null,
+};
+
+export type ProjectPage = ProjectPage_Serialize | ProjectPage_Deserialize;
+
+export type ProjectPage_Deserialize = {
+	project: ProjectInfo_Deserialize,
+	members: MemberInfo_Deserialize[],
+	tasks: TaskInfo_Deserialize[],
+	decisions: MemberInfo_Deserialize[],
+};
+
+export type ProjectPage_Serialize = {
+	project: ProjectInfo_Serialize,
+	members: MemberInfo_Serialize[],
+	tasks: TaskInfo_Serialize[],
+	decisions: MemberInfo_Serialize[],
+};
+
+export type Property = {
+	key: string,
+	/**  The value as JSON (string, number, bool, list, …). */
+	value_json: string,
 };
 
 export type RecentVault = {
@@ -229,6 +350,26 @@ export type SearchResult = {
 	title: string,
 	/**  Excerpt; matches are wrapped in U+0002 … U+0003. */
 	snippet: string,
+};
+
+export type TaskInfo = TaskInfo_Serialize | TaskInfo_Deserialize;
+
+export type TaskInfo_Deserialize = {
+	path: string,
+	line: number,
+	status: string,
+	text: string,
+	due?: string | null,
+	priority?: string | null,
+};
+
+export type TaskInfo_Serialize = {
+	path: string,
+	line: number,
+	status: string,
+	text: string,
+	due: string | null,
+	priority: string | null,
 };
 
 /**  Emitted when files changed on disk (other apps, sync, or Synapse's own background refresh). */

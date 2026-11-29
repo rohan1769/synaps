@@ -152,6 +152,97 @@ pub struct InboxEntry {
     pub preview: String,
 }
 
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ProjectInfo {
+    pub path: String,
+    pub title: String,
+    /// idea | planned | active | paused | completed | abandoned
+    pub status: String,
+    pub objective: Option<String>,
+    pub area: Option<String>,
+    pub start: Option<String>,
+    pub target: Option<String>,
+    pub notes: u32,
+    pub open_tasks: u32,
+    /// Unix ms.
+    pub last_activity: Option<f64>,
+}
+
+impl From<synapse_index::ProjectSummary> for ProjectInfo {
+    fn from(p: synapse_index::ProjectSummary) -> Self {
+        Self {
+            path: p.path,
+            title: p.title,
+            status: p.status,
+            objective: p.objective,
+            area: p.area,
+            start: p.start,
+            target: p.target,
+            notes: p.notes as u32,
+            open_tasks: p.open_tasks as u32,
+            last_activity: p.last_activity.map(|t| t as f64),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct MemberInfo {
+    pub path: String,
+    pub title: String,
+    pub note_type: Option<String>,
+    pub mtime: Option<f64>,
+    /// `property` | `folder`
+    pub via: String,
+}
+
+impl From<synapse_index::Member> for MemberInfo {
+    fn from(m: synapse_index::Member) -> Self {
+        Self { path: m.path, title: m.title, note_type: m.note_type, mtime: m.mtime.map(|t| t as f64), via: m.via }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct TaskInfo {
+    pub path: String,
+    pub line: u32,
+    pub status: String,
+    pub text: String,
+    pub due: Option<String>,
+    pub priority: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ProjectPage {
+    pub project: ProjectInfo,
+    pub members: Vec<MemberInfo>,
+    pub tasks: Vec<TaskInfo>,
+    pub decisions: Vec<MemberInfo>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct AreaInfo {
+    pub path: String,
+    pub title: String,
+    pub status: String,
+    pub projects: Vec<ProjectInfo>,
+    pub notes: Vec<MemberInfo>,
+    pub last_activity: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct Property {
+    pub key: String,
+    /// The value as JSON (string, number, bool, list, …).
+    pub value_json: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct NoteProperties {
+    pub properties: Vec<Property>,
+    /// Set when the frontmatter is not valid YAML (editing is then refused).
+    pub error: Option<String>,
+}
+
 /// Emitted when files changed on disk (other apps, sync, or Synapse's own background refresh).
 #[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct VaultChanged {

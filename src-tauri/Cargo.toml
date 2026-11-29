@@ -14,6 +14,7 @@ tauri-build = { version = "2", features = [] }
 synapse-core.workspace = true
 synapse-index.workspace = true
 synapse-vault.workspace = true
+synapse-markdown.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true

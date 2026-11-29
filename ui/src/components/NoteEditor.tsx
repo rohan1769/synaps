@@ -20,6 +20,7 @@ import { followLinkOnClick, wikilinkCompletion } from "../editor/wikilinks";
 import { useApp } from "../store";
 import { DAILY_RE, localDay, localNow } from "../time";
 import { DeleteDialog, HistoryDialog, RenameDialog } from "./NoteDialogs";
+import { PropertiesPanel } from "./PropertiesPanel";
 
 const AUTOSAVE_MS = 800;
 /** Marks transactions that load content from disk, so they don't count as user edits. */
@@ -39,6 +40,26 @@ export function NoteEditor({ path }: { path: string }) {
   const conflictRef = useRef<Conflict | null>(null);
   conflictRef.current = conflict;
   const [dialog, setDialog] = useState<"rename" | "delete" | "history" | null>(null);
+  const [propsOpen, setPropsOpen] = useState(() => localStorage.getItem("synapse.propsOpen") === "1");
+  const [docText, setDocText] = useState("");
+  const propsTimer = useRef<number | undefined>(undefined);
+
+  /** Replace the document with `newText` as one minimal change (keeps cursor and undo history). */
+  function applyText(newText: string) {
+    const v = view.current;
+    if (!v) return;
+    const old = v.state.doc.toString();
+    if (old === newText) return;
+    let start = 0;
+    while (start < old.length && start < newText.length && old[start] === newText[start]) start++;
+    let endOld = old.length;
+    let endNew = newText.length;
+    while (endOld > start && endNew > start && old[endOld - 1] === newText[endNew - 1]) {
+      endOld--;
+      endNew--;
+    }
+    v.dispatch({ changes: { from: start, to: endOld, insert: newText.slice(start, endNew) } });
+  }
   const noteAction = useApp((s) => s.noteAction);
 
   // actions requested from the command palette / shortcuts
@@ -146,6 +167,7 @@ export function NoteEditor({ path }: { path: string }) {
         if (cancelled || !host.current) return;
         hash.current = note.hash;
         savedText.current = note.text;
+        setDocText(note.text);
         setSaveState("saved");
         view.current = new EditorView({
           parent: host.current,
@@ -178,6 +200,10 @@ export function NoteEditor({ path }: { path: string }) {
                 ...searchKeymap,
               ]),
               EditorView.updateListener.of((u) => {
+                if (u.docChanged) {
+                  window.clearTimeout(propsTimer.current);
+                  propsTimer.current = window.setTimeout(() => setDocText(u.state.doc.toString()), 250);
+                }
                 if (!u.docChanged || u.transactions.some((t) => t.annotation(fromDisk))) return;
                 if (conflictRef.current) return;
                 setSaveState("dirty");
@@ -302,6 +328,19 @@ export function NoteEditor({ path }: { path: string }) {
         <span className="note-path">{path}</span>
         {DAILY_RE.test(path) && <DailyNav path={path} />}
         <span className="note-actions">
+          <button
+            className="link"
+            aria-pressed={propsOpen}
+            onClick={() => {
+              setPropsOpen((o) => {
+                localStorage.setItem("synapse.propsOpen", o ? "0" : "1");
+                return !o;
+              });
+            }}
+            title="Show or hide this note's properties (frontmatter)"
+          >
+            Properties
+          </button>
           <button className="link" onClick={() => setDialog("rename")} title="Rename or move (F2)">
             Rename
           </button>
@@ -335,6 +374,7 @@ export function NoteEditor({ path }: { path: string }) {
         </div>
       )}
       {loadError && <div className="banner error" role="alert">{loadError}</div>}
+      {propsOpen && !loadError && <PropertiesPanel text={docText} apply={applyText} />}
       <div className="editor-host" ref={host} />
     </div>
   );

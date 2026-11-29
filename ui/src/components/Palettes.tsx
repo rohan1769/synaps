@@ -6,6 +6,7 @@ import { asApiError, commands, stem } from "../api";
 import { openToday } from "../actions";
 import { captureShowSummary, measureTyping, sampleNote, summarize } from "../diagnostics";
 import { useApp } from "../store";
+import { NewAreaDialog, NewProjectDialog } from "./Projects";
 import { Modal, fuzzyScore } from "./Modal";
 
 function useListNav(count: number) {
@@ -101,12 +102,24 @@ interface Command {
   run: () => void;
 }
 
-export function CommandPalette({ onClose, onQuickSwitcher }: { onClose: () => void; onQuickSwitcher: () => void }) {
+export function CommandPalette({
+  onClose,
+  onQuickSwitcher,
+  onOpenDialog,
+}: {
+  onClose: () => void;
+  onQuickSwitcher: () => void;
+  onOpenDialog: (d: "project" | "area") => void;
+}) {
   const { openPath, setSidebar, closeVault, requestNoteAction, setMainView, refreshFiles, openNote, flash, showDiagnostic } = useApp();
   const [q, setQ] = useState("");
   const all: Command[] = [
     { id: "today", label: "Open today's daily note", hint: "Ctrl+T", enabled: true, run: () => void openToday() },
     { id: "inbox", label: "Process inbox", hint: "Ctrl+I", enabled: true, run: () => setMainView("inbox") },
+    { id: "projects", label: "Show projects", enabled: true, run: () => setMainView("projects") },
+    { id: "areas", label: "Show areas", enabled: true, run: () => setMainView("areas") },
+    { id: "new-project", label: "New project…", enabled: true, run: () => onOpenDialog("project") },
+    { id: "new-area", label: "New area…", enabled: true, run: () => onOpenDialog("area") },
     { id: "switch", label: "Go to note…", hint: "Ctrl+O", enabled: true, run: onQuickSwitcher },
     { id: "search", label: "Search notes", hint: "Ctrl+Shift+F", enabled: true, run: () => setSidebar("search") },
     { id: "files", label: "Show files", hint: "Ctrl+Shift+E", enabled: true, run: () => setSidebar("files") },
@@ -187,4 +200,11 @@ export function CommandPalette({ onClose, onQuickSwitcher }: { onClose: () => vo
       </ul>
     </Modal>
   );
+}
+
+/** Dialogs launched from the palette (rendered by the workspace so they outlive the palette). */
+export function PaletteDialogs({ dialog, onClose }: { dialog: "project" | "area" | null; onClose: () => void }) {
+  if (dialog === "project") return <NewProjectDialog onClose={onClose} />;
+  if (dialog === "area") return <NewAreaDialog onClose={onClose} />;
+  return null;
 }

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Added
+- M2: Projects & Areas — project list grouped by status, project page (objective, area, dates, last activity, open tasks, decisions, member notes via `project:` links or project folder), status changes with dated `## Log` lines (+ `completed:` date), new project/area dialogs, Areas view with projects and linked notes; properties (frontmatter) editor in the note view (surgical edits applied through the editor, undoable); index schema v2 (file mtimes).
 - M1.3: quick capture window (Ctrl+Alt+Space via XDG portal on Wayland, global-shortcut plugin elsewhere, `synapse-desktop --capture` forwarded by single-instance), offline capture spool imported on vault open, Inbox view with one-key processing (move/task/merge/archive/delete/open), daily notes from built-in or `.synapse/templates/daily.md` template with prev/next/today navigation, Today (Ctrl+T) and Inbox (Ctrl+I) in the rail. Diagnostics commands: 5k-line test note + typing-latency probe.
 - M1.2b: attachments — paste images/files (screenshots get timestamped names), drag & drop from the file manager, unique never-overwriting names in `Attachments/YYYY/MM`, inline image previews in the editor, image viewer from the file tree.
 - M1.2b: rename/move with link updates (preview → confirm → compare-and-swap writes; wikilinks, embeds, frontmatter links, relative Markdown links; code untouched; unique-name rule), delete to trash with backlink warning, file history with preview + restore, quick switcher (Ctrl+O, Enter creates), command palette (Ctrl+P), F2 rename.

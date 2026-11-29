@@ -508,3 +508,127 @@ pub async fn paste_clipboard_image(
     .await
     .map_err(CmdError::internal)?
 }
+
+// ---------- projects, areas, properties ----------
+
+#[tauri::command]
+#[specta::specta]
+pub fn list_projects(state: State<'_, AppState>) -> Res<Vec<ProjectInfo>> {
+    state.with_session(|s| Ok(s.index.projects().map_err(CmdError::internal)?.into_iter().map(Into::into).collect()))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn project_page(state: State<'_, AppState>, path: String) -> Res<ProjectPage> {
+    let p = vpath(&path)?;
+    state.with_session(|s| {
+        let ov = s
+            .index
+            .project_overview(&p)
+            .map_err(CmdError::internal)?
+            .ok_or_else(|| CmdError::new("not_found", format!("{path} is not a project")))?;
+        Ok(ProjectPage {
+            project: ov.summary.into(),
+            members: ov.members.into_iter().map(Into::into).collect(),
+            tasks: ov
+                .tasks
+                .into_iter()
+                .map(|t| TaskInfo {
+                    path: t.path,
+                    line: t.line as u32,
+                    status: t.status,
+                    text: t.text,
+                    due: t.due,
+                    priority: t.priority,
+                })
+                .collect(),
+            decisions: ov.decisions.into_iter().map(Into::into).collect(),
+        })
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn list_areas(state: State<'_, AppState>) -> Res<Vec<AreaInfo>> {
+    state.with_session(|s| {
+        Ok(s.index
+            .areas()
+            .map_err(CmdError::internal)?
+            .into_iter()
+            .map(|a| AreaInfo {
+                path: a.path,
+                title: a.title,
+                status: a.status,
+                projects: a.projects.into_iter().map(Into::into).collect(),
+                notes: a.notes.into_iter().map(Into::into).collect(),
+                last_activity: a.last_activity.map(|t| t as f64),
+            })
+            .collect())
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn create_project(
+    state: State<'_, AppState>,
+    name: String,
+    objective: String,
+    area: Option<String>,
+    status: String,
+    now: LocalTime,
+) -> Res<String> {
+    state.with_session(|s| {
+        s.create_project(&name, &objective, area.as_deref(), &status, &now.into())
+            .map(|p| p.to_string())
+            .map_err(map_op_err)
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn create_area(state: State<'_, AppState>, name: String, description: String) -> Res<String> {
+    state.with_session(|s| s.create_area(&name, &description).map(|p| p.to_string()).map_err(map_op_err))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_project_status(state: State<'_, AppState>, path: String, status: String, now: LocalTime) -> Res<()> {
+    let p = vpath(&path)?;
+    state.with_session(|s| s.set_project_status(&p, &status, &now.into()).map_err(map_op_err))
+}
+
+/// Parse a note's frontmatter (from the editor's current text; nothing is read from disk).
+#[tauri::command]
+#[specta::specta]
+pub fn parse_properties(text: String) -> NoteProperties {
+    let split = synapse_markdown::frontmatter::split(&text);
+    match split.frontmatter {
+        None => NoteProperties { properties: vec![], error: None },
+        Some(fm) => match fm.values {
+            Some(map) => NoteProperties {
+                properties: map
+                    .into_iter()
+                    .map(|(key, v)| Property { key, value_json: serde_json::to_string(&v).unwrap_or_default() })
+                    .collect(),
+                error: None,
+            },
+            None => NoteProperties { properties: vec![], error: fm.error },
+        },
+    }
+}
+
+/// Return `text` with one frontmatter key set (`value_json` = JSON value) or removed (`null`).
+/// Pure: the editor applies the result, so undo works and autosave handles the write.
+#[tauri::command]
+#[specta::specta]
+pub fn edit_property(text: String, key: String, value_json: Option<String>) -> Res<String> {
+    use synapse_markdown::frontmatter::{remove_key, set_key};
+    match value_json {
+        None => remove_key(&text, &key).map_err(|e| CmdError::new("invalid_path", e.to_string())),
+        Some(j) => {
+            let v: serde_json::Value =
+                serde_json::from_str(&j).map_err(|e| CmdError::new("invalid_path", format!("bad value: {e}")))?;
+            set_key(&text, &key, &v).map_err(|e| CmdError::new("invalid_path", e.to_string()))
+        }
+    }
+}

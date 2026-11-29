@@ -43,6 +43,18 @@ export function createFakeBackend(opts: FakeOptions = {}) {
     unresolved_links: 0,
   });
   const err = (kind: string, message: string) => ({ kind, message, current_hash: null });
+  const project = () => ({
+    path: "Projects/Alpha.md",
+    title: "Alpha",
+    status: "active",
+    objective: "Ship it",
+    area: "Areas/Eng.md",
+    start: "2026-11-01",
+    target: null,
+    notes: 1,
+    open_tasks: 1,
+    last_activity: Date.now(),
+  });
   const need = (path: string) => {
     if (!files.has(path)) throw err("not_found", `${path} not found`);
     return files.get(path)!;
@@ -160,6 +172,40 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       return path;
     }),
     pasteClipboardImage: track("pasteClipboardImage", (_f: string, _n: string) => null),
+    listProjects: track("listProjects", () => [project()]),
+    projectPage: track("projectPage", (path: string) => {
+      need(path);
+      return {
+        project: project(),
+        members: [{ path: "Beta.md", title: "Beta", note_type: "note", mtime: Date.now(), via: "property" }],
+        tasks: [{ path: "Projects/Alpha.md", line: 6, status: "todo", text: "do it", due: "2026-12-01", priority: null }],
+        decisions: [{ path: "Decisions/Use X.md", title: "Use X", note_type: "decision", mtime: Date.now(), via: "property" }],
+      };
+    }),
+    listAreas: track("listAreas", () => [
+      { path: "Areas/Eng.md", title: "Eng", status: "active", projects: [project()], notes: [{ path: "Beta.md", title: "Beta", note_type: null, mtime: Date.now(), via: "property" }], last_activity: Date.now() },
+    ]),
+    createProject: track("createProject", (name: string, _o: string, _a: string | null, _s: string, _n: unknown) => {
+      const path = `Projects/${name}/${name}.md`;
+      files.set(path, `---\ntype: project\n---\n# ${name}\n`);
+      return path;
+    }),
+    createArea: track("createArea", (name: string, _d: string) => {
+      files.set(`Areas/${name}.md`, "---\ntype: area\n---\n");
+      return `Areas/${name}.md`;
+    }),
+    setProjectStatus: track("setProjectStatus", (_p: string, _s: string, _n: unknown) => null),
+    parseProperties: track("parseProperties", (text: string) => {
+      const m = /^---\n([\s\S]*?)\n---/.exec(text);
+      const properties = (m?.[1] ?? "")
+        .split("\n")
+        .filter((l) => l.includes(":") && !l.startsWith(" "))
+        .map((l) => ({ key: l.split(":")[0], value_json: JSON.stringify(l.slice(l.indexOf(":") + 1).trim()) }));
+      return { properties, error: null };
+    }),
+    editProperty: track("editProperty", (text: string, key: string, value: string | null) =>
+      value === null ? text.replace(new RegExp(`^${key}:.*\n`, "m"), "") : text.replace(/^---\n/, `---\n${key}: ${JSON.parse(value)}\n`),
+    ),
   } satisfies Commands;
 
   const events = {

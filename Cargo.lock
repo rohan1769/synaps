@@ -4405,6 +4405,7 @@ dependencies = [
  "specta-typescript",
  "synapse-core",
  "synapse-index",
+ "synapse-markdown",
  "synapse-vault",
  "tauri",
  "tauri-build",

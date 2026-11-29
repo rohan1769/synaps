@@ -19,8 +19,17 @@ fn main() {
         }
         "set-text" => println!("set-text: {:?}", cb.set().wait_until(until).text("synapse-probe")),
         _ => {
-            println!("get text (clipboard): {:?}", cb.get().clipboard(LinuxClipboardKind::Clipboard).text().map(|t| t.chars().take(40).collect::<String>()));
-            println!("get image (clipboard): {:?}", cb.get().clipboard(LinuxClipboardKind::Clipboard).image().map(|i| (i.width, i.height)));
+            println!(
+                "get text (clipboard): {:?}",
+                cb.get()
+                    .clipboard(LinuxClipboardKind::Clipboard)
+                    .text()
+                    .map(|t| t.chars().take(40).collect::<String>())
+            );
+            println!(
+                "get image (clipboard): {:?}",
+                cb.get().clipboard(LinuxClipboardKind::Clipboard).image().map(|i| (i.width, i.height))
+            );
         }
     }
 }

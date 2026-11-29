@@ -3,10 +3,11 @@ import { commands, events } from "./api";
 import { Backlinks } from "./components/Backlinks";
 import { ImageViewer, isImagePath } from "./components/ImageViewer";
 import { InboxView } from "./components/Inbox";
+import { AreasView, ProjectsView } from "./components/Projects";
 import { Modal } from "./components/Modal";
 import { ensureTodayExists, openToday, resetEnsuredDay } from "./actions";
 import { NoteEditor } from "./components/NoteEditor";
-import { CommandPalette, QuickSwitcher } from "./components/Palettes";
+import { CommandPalette, PaletteDialogs, QuickSwitcher } from "./components/Palettes";
 import { FilesPanel, SearchPanel } from "./components/Sidebar";
 import { Welcome } from "./components/Welcome";
 import { useApp, type SaveState } from "./store";
@@ -49,6 +50,7 @@ function Workspace() {
   const { sidebar, setSidebar, openPath, refreshFiles, requestNoteAction, mainView, setMainView, inboxCount, refreshInboxCount, diagnostic, showDiagnostic } =
     useApp();
   const [palette, setPalette] = useState<"switcher" | "commands" | null>(null);
+  const [paletteDialog, setPaletteDialog] = useState<"project" | "area" | null>(null);
 
   // FR-16: today's daily note exists from the first open of the day (and after midnight)
   useEffect(() => {
@@ -133,6 +135,12 @@ function Workspace() {
         >
           Inbox{inboxCount > 0 && <span className="rail-count">{inboxCount}</span>}
         </button>
+        <button className={mainView === "projects" ? "active" : ""} aria-pressed={mainView === "projects"} onClick={() => setMainView("projects")} title="Projects">
+          Projects
+        </button>
+        <button className={mainView === "areas" ? "active" : ""} aria-pressed={mainView === "areas"} onClick={() => setMainView("areas")} title="Areas">
+          Areas
+        </button>
         <span className="rail-sep" />
         <button className={sidebar === "files" ? "active" : ""} aria-pressed={sidebar === "files"} onClick={() => setSidebar("files")} title="Files (Ctrl+Shift+E)">
           Files
@@ -147,12 +155,17 @@ function Workspace() {
       </nav>
       {palette === "switcher" && <QuickSwitcher onClose={() => setPalette(null)} />}
       {palette === "commands" && (
-        <CommandPalette onClose={() => setPalette(null)} onQuickSwitcher={() => setPalette("switcher")} />
+        <CommandPalette onClose={() => setPalette(null)} onQuickSwitcher={() => setPalette("switcher")} onOpenDialog={setPaletteDialog} />
       )}
+      <PaletteDialogs dialog={paletteDialog} onClose={() => setPaletteDialog(null)} />
       <div className="sidebar">{sidebar === "files" ? <FilesPanel /> : <SearchPanel />}</div>
       <main className="main">
         {mainView === "inbox" ? (
           <InboxView />
+        ) : mainView === "projects" ? (
+          <ProjectsView />
+        ) : mainView === "areas" ? (
+          <AreasView />
         ) : openPath && isImagePath(openPath) ? (
           <ImageViewer path={openPath} />
         ) : openPath ? (
