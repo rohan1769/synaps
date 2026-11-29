@@ -1,12 +1,182 @@
-# Project Synapse
+# Synapse
 
-A local-first, Markdown-first, AI-native **personal Second Brain**: capture from anywhere, organise with PARA, connect ideas through links and a knowledge graph, search by keyword and meaning, ask questions across your own knowledge with cited sources, keep an inspectable model of your personal context, and turn knowledge into tasks, decisions and reviews.
+**A local-first, Markdown-first personal second brain for the desktop.**
 
-**Status:** M0 (research & architecture) complete, awaiting approval. No application code yet.
+Synapse keeps your knowledge in plain Markdown files in a folder you own. It gives you fast capture, PARA organisation (Projects, Areas, Resources, Archive), tasks, a decision journal and a live knowledge graph on top. Everything works offline. Your notes stay readable by any other editor (Obsidian-compatible syntax), and Synapse never locks them into a database.
 
-- Start here: [docs/M0-summary.md](docs/M0-summary.md)
-- Working guide for Claude Code sessions: [CLAUDE.md](CLAUDE.md)
+> **Status: early development (v0.1, milestone M2 of 7).** Synapse is usable day to day for notes, capture, tasks, projects, decisions and the graph. It is not packaged yet, so you build it from source. Sync, semantic search and the AI assistant are planned (see [Roadmap](#roadmap)).
 
-Planned stack: Tauri 2 · Rust · React + TypeScript · CodeMirror 6 · SQLite (FTS5) · Qdrant (local sidecar) · Google Drive sync.
+---
 
-Licence: private, all rights reserved, for now (see docs/research/licensing-review.md for the open-source plan).
+## Features
+
+### Writing and reading
+- **Editor with live preview** (CodeMirror 6): Markdown renders as you type, and the syntax shows only on the line you're editing. Typing latency stays within one screen frame even in 5,000-line notes.
+- **Reading mode** (`Ctrl+E`): a clean rendered view with clickable task checkboxes, callouts, tables, code and embedded images.
+- **Wikilinks**:
+  - `[[` autocomplete;
+  - `Ctrl+click` to follow a link;
+  - links to missing notes create them;
+  - backlinks panel.
+- **Properties panel** for YAML frontmatter (edits are surgical and undoable).
+- **Attachments**: paste screenshots, drag and drop files, inline image previews.
+- **Safe saving**:
+  - autosave with conflict detection, so Synapse never silently overwrites changes made by another app;
+  - local version history with restore;
+  - deletes go to a trash folder.
+
+### Capture and daily notes
+- **Quick capture from anywhere** (`Ctrl+Alt+Space`, works on Wayland through the desktop portal).
+  - Thoughts, links and tasks (`t buy milk`) go to the **Inbox**.
+  - Captures made while the app is closed are kept and imported later.
+- **Inbox processing**: one key moves an item into a note, task, merge, archive or delete.
+- **Daily notes** (`Ctrl+T`) from a built-in or custom template, with previous/next navigation.
+
+### Organising
+- **Home**: what needs attention today, on one screen.
+  - today's note and the inbox count;
+  - overdue, today's and upcoming tasks;
+  - decisions due for review;
+  - active projects;
+  - recently edited notes.
+- **Projects and Areas (PARA)**:
+  - project pages with objective, status log, open tasks, decisions and member notes;
+  - areas with their projects.
+- **Tasks across the vault**, compatible with the Obsidian Tasks plugin format:
+  - due/scheduled dates, priorities;
+  - recurring tasks (`🔁 every week`);
+  - ticking a task edits exactly that line in its note.
+- **Decision journal**: a structured decision template, review dates, a status history, and "supersede with a new decision" chains.
+- **Rename and move with link updates**: shows every link it will change before writing anything.
+- **Search** (BM25 ranked, prefix and accent insensitive), quick switcher (`Ctrl+O`) and command palette (`Ctrl+P`).
+
+### Knowledge graph
+- **Live, fluid graph**: physics runs off the main thread and rendering uses WebGL. It stays smooth with 20,000 notes.
+- **Interaction**:
+  - drag nodes (`Shift` pins them);
+  - zoom toward the pointer;
+  - hover a note to highlight its neighbourhood;
+  - click to open.
+- **Colour** by type, project, area, folder, tag or **automatically detected topic cluster**.
+- **Forces panel** with presets.
+- **Filters** (types, orphans, archive).
+- **Time-lapse**: watch your vault grow over time.
+- **Path finder**: shows how two notes are connected, step by step.
+- **Local graph** around any note, plus a mini-graph beside each note.
+
+---
+
+## Your data
+
+| What | Where |
+|---|---|
+| Your notes and attachments | Plain files in your vault folder. Synapse adds only `.synapse/vault.json` (vault ID) |
+| Search index, graph data, history, layout cache | `~/.local/share/synapse/vaults/<vault-id>/` (rebuildable; delete it any time) |
+| Credentials (future sync/AI) | Your OS keyring only |
+
+There is no telemetry, no account and no cloud dependency. A vault is an ordinary folder, so you can open the same folder in Obsidian or any text editor.
+
+---
+
+## Install (build from source)
+
+Pre-built packages (AppImage, .deb/.rpm, Windows, macOS) are planned for a later milestone. For now, build on Linux.
+
+### 1. Prerequisites
+
+Arch / CachyOS:
+
+```bash
+sudo pacman -S --needed webkit2gtk-4.1 base-devel curl wget file openssl \
+  appmenu-gtk-module libayatana-appindicator librsvg rustup nodejs pnpm just
+rustup default stable
+```
+
+On Debian/Ubuntu or Fedora, install the [Tauri 2 Linux prerequisites](https://v2.tauri.app/start/prerequisites/), plus Rust (via rustup), Node.js 22 or newer, pnpm and `just`.
+
+### 2. Get the code and run
+
+```bash
+git clone https://github.com/rohan1769/synaps.git
+cd synaps
+cd ui && pnpm install && cd ..
+just app          # builds and starts Synapse
+```
+
+The first build compiles the Rust core and takes a few minutes; later starts are fast.
+
+### 3. First steps
+1. **Open a folder** on the welcome screen.
+   - An existing Obsidian vault works.
+   - An empty folder becomes a new vault (Synapse asks before writing `.synapse/vault.json`).
+2. You land on **Home**. Press `Ctrl+T` for today's note, or use **+ New note** in the file panel.
+3. Optional: create a desktop shortcut for capture that runs `synapse-desktop --capture` (from `target/debug/` after building). It forwards to the running app.
+
+> **NVIDIA on Wayland:**
+> - If the window is blank, start with `__NV_DISABLE_EXPLICIT_SYNC=1 just app`.
+> - If it is still blank, add `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+
+---
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+Alt+Space` | Quick capture (from anywhere) |
+| `Ctrl+T` | Today's daily note |
+| `Ctrl+I` | Inbox |
+| `Ctrl+O` | Quick switcher (go to or create a note) |
+| `Ctrl+P` | Command palette |
+| `Ctrl+E` | Toggle edit / reading mode |
+| `Ctrl+Shift+F` / `Ctrl+Shift+E` | Search / file tree |
+| `Ctrl+Shift+V` | Paste an image or file as an attachment |
+| `F2` | Rename the current note (updates links) |
+| `Ctrl+click` | Follow a link in the editor |
+
+---
+
+## Command-line tool
+
+The `synapse` CLI works on any vault without the app:
+
+```bash
+cargo run -q -p synapse-cli -- scan <vault>          # health report: links, tasks, tags, problems
+cargo run -q -p synapse-cli -- index <vault> --init  # build the index
+cargo run -q -p synapse-cli -- search <vault> words  # keyword search
+cargo run -q -p synapse-cli -- tasks <vault>         # open tasks
+cargo run -q -p synapse-cli -- unresolved <vault>    # broken links
+```
+
+---
+
+## Roadmap
+
+| Milestone | Scope | Status |
+|---|---|---|
+| M0 | Research, requirements, architecture, decisions (ADRs) | ✅ |
+| M1 | Core vault, editor, search, capture, inbox, daily notes | ✅ |
+| M2 | Knowledge organisation: PARA, tasks, decisions, graph, Home, search filters, templates, journal calendar | 🚧 in progress |
+| M3 | Google Drive sync (conflict-safe, never hard-deletes) | planned |
+| M4 | Ingestion: web clips, PDFs, imports | planned |
+| M5 | Semantic search (local Qdrant) and AI suggestions, always behind your approval | planned |
+| M6 | Ask your knowledge (answers with cited sources), personal context model | planned |
+| M7 | Packaging, updates, polish | planned |
+
+Design principles:
+- **Your files are the source of truth.**
+- **AI never writes without your approval.**
+- **Inferences are never shown as facts.**
+- **Sync never silently overwrites or hard-deletes.**
+
+---
+
+## For developers
+
+- Stack: Tauri 2 · Rust · React 19 + TypeScript · CodeMirror 6 · SQLite (FTS5) · d3-force + PixiJS.
+- Architecture and decisions: [`docs/`](docs/) (start with [`docs/M0-summary.md`](docs/M0-summary.md)). Contribution rules: [`CONTRIBUTING.md`](CONTRIBUTING.md). Changes: [`CHANGELOG.md`](CHANGELOG.md).
+- Checks: `just ci` (Rust format, clippy and tests, plus TypeScript check and UI tests, including a crawler that fails if any button does nothing).
+- Benchmarks: `just bench-graph` (graph and index on synthetic 1k/5k/20k-note vaults; results in [`docs/implementation/spikes/graph-v2.md`](docs/implementation/spikes/graph-v2.md)).
+
+## Licence
+
+Copyright © 2026 rohan1769. All rights reserved for now; an open-source licence is planned (see [`docs/research/licensing-review.md`](docs/research/licensing-review.md)).
