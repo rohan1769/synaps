@@ -116,6 +116,7 @@ export function CommandPalette({
   const all: Command[] = [
     { id: "today", label: "Open today's daily note", hint: "Ctrl+T", enabled: true, run: () => void openToday() },
     { id: "inbox", label: "Process inbox", hint: "Ctrl+I", enabled: true, run: () => setMainView("inbox") },
+    { id: "tasks", label: "Show tasks", enabled: true, run: () => setMainView("tasks") },
     { id: "projects", label: "Show projects", enabled: true, run: () => setMainView("projects") },
     { id: "areas", label: "Show areas", enabled: true, run: () => setMainView("areas") },
     { id: "new-project", label: "New project…", enabled: true, run: () => onOpenDialog("project") },

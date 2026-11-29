@@ -213,6 +213,12 @@ export function NoteEditor({ path }: { path: string }) {
             ],
           }),
         });
+        const line = useApp.getState().openLine;
+        if (line && line <= view.current.state.doc.lines) {
+          const at = view.current.state.doc.line(line).from;
+          view.current.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
+          useApp.setState({ openLine: null });
+        }
         view.current.focus();
       } catch (e) {
         if (!cancelled) setLoadError(asApiError(e).message);

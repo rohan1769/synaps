@@ -195,6 +195,12 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       return `Areas/${name}.md`;
     }),
     setProjectStatus: track("setProjectStatus", (_p: string, _s: string, _n: unknown) => null),
+    listTasks: track("listTasks", (_includeDone: boolean) => [
+      { path: "Projects/Alpha.md", line: 6, status: "todo", text: "do it", due: "2020-01-01", scheduled: null, priority: "high", recurrence: null, project: "Alpha", project_path: "Projects/Alpha.md" },
+      { path: "Beta.md", line: 3, status: "todo", text: "someday", due: null, scheduled: null, priority: null, recurrence: "every week", project: null, project_path: null },
+    ]),
+    setTaskDone: track("setTaskDone", (_p: string, _l: number, _t: string, _d: boolean, _today: string) => hashOf("x")),
+    toggleTaskLine: track("toggleTaskLine", (line: string, done: boolean, _today: string) => line.replace(/\[.\]/, done ? "[x]" : "[ ]")),
     parseProperties: track("parseProperties", (text: string) => {
       const m = /^---\n([\s\S]*?)\n---/.exec(text);
       const properties = (m?.[1] ?? "")

@@ -211,6 +211,21 @@ pub struct TaskInfo {
     pub priority: Option<String>,
 }
 
+/// A task in the vault-wide Tasks view.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct TaskItem {
+    pub path: String,
+    pub line: u32,
+    pub status: String,
+    pub text: String,
+    pub due: Option<String>,
+    pub scheduled: Option<String>,
+    pub priority: Option<String>,
+    pub recurrence: Option<String>,
+    pub project: Option<String>,
+    pub project_path: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct ProjectPage {
     pub project: ProjectInfo,

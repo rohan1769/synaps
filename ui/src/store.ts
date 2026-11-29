@@ -7,7 +7,7 @@ import { asApiError, commands, type FileItem, type RecentVault, type VaultInfo }
 export type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 export type SidebarView = "files" | "search";
 export type NoteAction = "rename" | "delete" | "history" | "paste-image";
-export type MainView = "note" | "inbox" | "projects" | "areas";
+export type MainView = "note" | "inbox" | "projects" | "areas" | "tasks";
 
 interface AppStore {
   vault: VaultInfo | null;
@@ -30,7 +30,10 @@ interface AppStore {
   closeVault(): void;
   refreshFiles(): Promise<void>;
   setSidebar(v: SidebarView): void;
-  openNote(path: string): void;
+  /** Open a note; `line` (1-based) scrolls the editor there. */
+  openNote(path: string, line?: number): void;
+  /** Line to reveal in the next opened note (consumed by the editor). */
+  openLine: number | null;
   setSaveState(s: SaveState): void;
   flash(msg: string | null): void;
   toggleFolder(path: string): void;
@@ -53,6 +56,7 @@ export const useApp = create<AppStore>((set, get) => ({
   message: null,
   expanded: new Set(),
   noteAction: null,
+  openLine: null,
   mainView: "note",
   projectPath: null,
   inboxCount: 0,
@@ -95,9 +99,9 @@ export const useApp = create<AppStore>((set, get) => ({
     set({ sidebar });
   },
 
-  openNote(path) {
+  openNote(path, line) {
     get().revealPath(path);
-    set({ openPath: path, mainView: "note" });
+    set({ openPath: path, mainView: "note", openLine: line ?? null });
   },
 
   setMainView(mainView) {

@@ -4,6 +4,7 @@ import { Backlinks } from "./components/Backlinks";
 import { ImageViewer, isImagePath } from "./components/ImageViewer";
 import { InboxView } from "./components/Inbox";
 import { AreasView, ProjectsView } from "./components/Projects";
+import { TasksView } from "./components/Tasks";
 import { Modal } from "./components/Modal";
 import { ensureTodayExists, openToday, resetEnsuredDay } from "./actions";
 import { NoteEditor } from "./components/NoteEditor";
@@ -135,6 +136,9 @@ function Workspace() {
         >
           Inbox{inboxCount > 0 && <span className="rail-count">{inboxCount}</span>}
         </button>
+        <button className={mainView === "tasks" ? "active" : ""} aria-pressed={mainView === "tasks"} onClick={() => setMainView("tasks")} title="Tasks across the vault">
+          Tasks
+        </button>
         <button className={mainView === "projects" ? "active" : ""} aria-pressed={mainView === "projects"} onClick={() => setMainView("projects")} title="Projects">
           Projects
         </button>
@@ -162,6 +166,8 @@ function Workspace() {
       <main className="main">
         {mainView === "inbox" ? (
           <InboxView />
+        ) : mainView === "tasks" ? (
+          <TasksView />
         ) : mainView === "projects" ? (
           <ProjectsView />
         ) : mainView === "areas" ? (

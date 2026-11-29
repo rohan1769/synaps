@@ -79,6 +79,15 @@ export const commands = {
 	 *  Pure: the editor applies the result, so undo works and autosave handles the write.
 	 */
 	editProperty: (text: string, key: string, valueJson: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("edit_property", { text, key, valueJson }, options),
+	/**  Tasks across the vault (open only unless `include_done`), with their project. */
+	listTasks: (includeDone: boolean, options?: InvokeOptions) => __TAURI_INVOKE<TaskItem_Serialize[]>("list_tasks", { includeDone }, options),
+	/**  Complete/reopen the task at `line` of `path` (guarded by its text; compare-and-swap write). */
+	setTaskDone: (path: string, line: number, text: string, done: boolean, today: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("set_task_done", { path, line, text, done, today }, options),
+	/**
+	 *  Pure: the replacement for one task line when toggled (may be two lines for recurring tasks).
+	 *  Used by the editor so clicking a checkbox there behaves exactly like the Tasks view.
+	 */
+	toggleTaskLine: (line: string, done: boolean, today: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("toggle_task_line", { line, done, today }, options),
 };
 
 /** Events */
@@ -370,6 +379,37 @@ export type TaskInfo_Serialize = {
 	text: string,
 	due: string | null,
 	priority: string | null,
+};
+
+/**  A task in the vault-wide Tasks view. */
+export type TaskItem = TaskItem_Serialize | TaskItem_Deserialize;
+
+/**  A task in the vault-wide Tasks view. */
+export type TaskItem_Deserialize = {
+	path: string,
+	line: number,
+	status: string,
+	text: string,
+	due?: string | null,
+	scheduled?: string | null,
+	priority?: string | null,
+	recurrence?: string | null,
+	project?: string | null,
+	project_path?: string | null,
+};
+
+/**  A task in the vault-wide Tasks view. */
+export type TaskItem_Serialize = {
+	path: string,
+	line: number,
+	status: string,
+	text: string,
+	due: string | null,
+	scheduled: string | null,
+	priority: string | null,
+	recurrence: string | null,
+	project: string | null,
+	project_path: string | null,
 };
 
 /**  Emitted when files changed on disk (other apps, sync, or Synapse's own background refresh). */

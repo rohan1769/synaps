@@ -24,7 +24,7 @@ use synapse_vault::{Scanner, Vault};
 
 pub use journal::{CaptureKind, InboxItem, LocalNow};
 pub use ops::{OpError, PlannedEdit, RenameOutcome, RenamePlan};
-pub use para::{AreaSummary, Member, PROJECT_STATUSES, ProjectOverview, ProjectSummary};
+pub use para::{AreaSummary, Member, PROJECT_STATUSES, ProjectOverview, ProjectSummary, TaskWithProject};
 pub use query::{
     Backlink, DocumentRow, HIGHLIGHT_END, HIGHLIGHT_START, SearchHit, TaskFilter, TaskRow, UnresolvedLink,
 };

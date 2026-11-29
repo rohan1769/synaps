@@ -487,3 +487,154 @@ mod tests {
         assert_eq!(append_log_line("# P\n## Log\n", "- x"), "# P\n## Log\n- x\n");
     }
 }
+
+// ---------- tasks across the vault ----------
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct TaskWithProject {
+    pub task: TaskRow,
+    /// Project the task's note belongs to (title, path), if any.
+    pub project: Option<(String, String)>,
+}
+
+impl Index {
+    /// The project a note belongs to: the note itself, a `project:` link, or an enclosing project folder.
+    pub fn project_of(&self, path: &str) -> Result<Option<(String, String)>> {
+        let own: Option<String> = self
+            .conn()
+            .query_row("SELECT title FROM documents WHERE path = ?1 AND note_type = 'project'", [path], |r| r.get(0))
+            .optional()?;
+        if let Some(t) = own {
+            return Ok(Some((t, path.to_owned())));
+        }
+        if let Some(target) = self.property_target(path, "project")? {
+            let title: Option<String> = self
+                .conn()
+                .query_row("SELECT title FROM documents WHERE path = ?1", [target.as_str()], |r| r.get(0))
+                .optional()?;
+            return Ok(Some((title.unwrap_or_else(|| target.clone()), target)));
+        }
+        // enclosing folder Projects/X/ owned by Projects/X/X.md
+        let mut dir = VaultPath::new(path).ok().and_then(|p| p.parent());
+        while let Some(d) = dir {
+            let candidate = format!("{}/{}.md", d.as_str(), d.file_name());
+            let title: Option<String> = self
+                .conn()
+                .query_row(
+                    "SELECT title FROM documents WHERE path = ?1 AND note_type = 'project'",
+                    [candidate.as_str()],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if let Some(t) = title {
+                return Ok(Some((t, candidate)));
+            }
+            dir = d.parent();
+        }
+        Ok(None)
+    }
+
+    /// Tasks across the vault with their project (cached per note).
+    pub fn tasks_with_projects(&self, filter: &TaskFilter) -> Result<Vec<TaskWithProject>> {
+        let mut cache: std::collections::HashMap<String, Option<(String, String)>> = std::collections::HashMap::new();
+        let mut out = vec![];
+        for t in self.tasks(filter)? {
+            let project = match cache.get(&t.path) {
+                Some(p) => p.clone(),
+                None => {
+                    let p = self.project_of(&t.path)?;
+                    cache.insert(t.path.clone(), p.clone());
+                    p
+                }
+            };
+            out.push(TaskWithProject { task: t, project });
+        }
+        Ok(out)
+    }
+}
+
+impl VaultSession {
+    /// Mark the task on line `line` (1-based) of `path` done/open. `expected_text` (the task's text
+    /// as indexed) guards against stale line numbers; the write is compare-and-swap.
+    /// Returns the note's new content hash.
+    pub fn set_task_done(
+        &mut self,
+        path: &VaultPath,
+        line: usize,
+        expected_text: &str,
+        done: bool,
+        today: &str,
+    ) -> std::result::Result<String, OpError> {
+        let today = synapse_core::Date::parse(today).ok_or_else(|| OpError::Invalid(format!("bad date {today:?}")))?;
+        let file = self.vault.read(path)?;
+        let text = file.text().map_err(OpError::from)?.to_owned();
+        let mut lines: Vec<&str> = text.split_inclusive('\n').collect();
+        let idx = line
+            .checked_sub(1)
+            .filter(|i| *i < lines.len())
+            .ok_or_else(|| OpError::Invalid("the task moved; refresh and try again".into()))?;
+        let raw = lines[idx];
+        let (content, ending) = match raw.strip_suffix("\r\n") {
+            Some(c) => (c, "\r\n"),
+            None => raw.strip_suffix('\n').map_or((raw, ""), |c| (c, "\n")),
+        };
+        let parsed = synapse_markdown::parse_note(content);
+        if parsed.tasks.first().map(|t| t.text.as_str()) != Some(expected_text) {
+            return Err(OpError::Invalid(
+                "the task changed or moved since it was listed; refresh and try again".into(),
+            ));
+        }
+        let replacement = synapse_markdown::tasks::set_task_done(content, done, today)
+            .ok_or_else(|| OpError::Invalid("that line is not a task".into()))?;
+        let new_line = format!("{}{ending}", replacement.replace('\n', if ending.is_empty() { "\n" } else { ending }));
+        lines[idx] = &new_line;
+        let new_text = lines.concat();
+        let hash = self.vault.write_text(path, &new_text, Expect::Hash(file.hash))?;
+        let _ = self.index.reindex_note(path, &new_text, hash);
+        Ok(hash.to_hex())
+    }
+}
+
+#[cfg(test)]
+mod task_tests {
+    use super::*;
+
+    fn session(files: &[(&str, &str)]) -> (tempfile::TempDir, VaultSession) {
+        let root = tempfile::tempdir().unwrap();
+        for (p, t) in files {
+            let abs = root.path().join(p);
+            std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
+            std::fs::write(abs, t).unwrap();
+        }
+        let mut s = VaultSession::open(root.path(), true).unwrap();
+        s.refresh().unwrap();
+        (root, s)
+    }
+
+    #[test]
+    fn toggle_task_in_file_with_guard_and_recurrence() {
+        let (_r, mut s) = session(&[(
+            "Projects/P/P.md",
+            "---\ntype: project\n---\n# P\r\n- [ ] first 📅 2026-12-01\r\n- [ ] weekly 🔁 every week 📅 2026-11-29\r\n",
+        )]);
+        let p = VaultPath::new("Projects/P/P.md").unwrap();
+        s.set_task_done(&p, 5, "first", true, "2026-11-29").unwrap();
+        let text = s.vault.read(&p).unwrap().text().unwrap().to_owned();
+        assert!(text.contains("- [x] first 📅 2026-12-01 ✅ 2026-11-29\r\n"), "CRLF preserved: {text:?}");
+        // stale line / text → refused, nothing written
+        assert!(s.set_task_done(&p, 5, "something else", false, "2026-11-29").is_err());
+        assert!(s.set_task_done(&p, 99, "first", false, "2026-11-29").is_err());
+        // recurring: next occurrence inserted above
+        s.set_task_done(&p, 6, "weekly", true, "2026-11-29").unwrap();
+        let text = s.vault.read(&p).unwrap().text().unwrap().to_owned();
+        assert!(
+            text.ends_with(
+                "- [ ] weekly 🔁 every week 📅 2026-12-06\r\n- [x] weekly 🔁 every week 📅 2026-11-29 ✅ 2026-11-29\r\n"
+            ),
+            "{text:?}"
+        );
+        let open = s.index.tasks_with_projects(&TaskFilter { open_only: true, ..Default::default() }).unwrap();
+        assert_eq!(open.len(), 1);
+        assert_eq!(open[0].project.as_ref().map(|p| p.0.as_str()), Some("P"));
+    }
+}

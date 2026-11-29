@@ -234,3 +234,10 @@ select { font: inherit; color: var(--fg); background: var(--bg); border: 1px sol
 .properties td { padding: 2px 0; }
 .properties td:last-child { width: 48px; text-align: right; }
 .properties input, .properties select { padding: 3px 6px; font-size: 13px; }
+
+/* ---------- tasks ---------- */
+.tasks .task { display: flex; align-items: center; gap: 6px; }
+.tasks .task input[type="checkbox"] { width: 16px; height: 16px; flex: none; margin-left: 6px; }
+.tasks .task.done .row-button span:first-child { text-decoration: line-through; color: var(--fg-muted); }
+.group-title.overdue { color: var(--bad); }
+.cm-task-checkbox { width: 14px; height: 14px; margin: 0 4px 0 0; vertical-align: -2px; cursor: pointer; }

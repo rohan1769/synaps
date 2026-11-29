@@ -50,6 +50,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::set_project_status,
             commands::parse_properties,
             commands::edit_property,
+            commands::list_tasks,
+            commands::set_task_done,
+            commands::toggle_task_line,
         ])
         .events(collect_events![dto::VaultChanged])
 }

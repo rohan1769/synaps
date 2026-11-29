@@ -5,6 +5,7 @@ pub mod frontmatter;
 pub mod parse;
 pub mod resolve;
 pub mod rewrite;
+pub mod tasks;
 
 pub use parse::{PARSER_VERSION, ParsedNote, parse_note};
 pub use resolve::LinkResolver;

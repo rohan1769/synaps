@@ -62,6 +62,13 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: "tasks",
+    fake: {},
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().setMainView("tasks"));
+    },
+  },
+  {
     name: "projects list",
     fake: {},
     enter: async ({ useApp }) => {
@@ -130,7 +137,7 @@ async function mount(s: Scenario) {
 const enabledButtons = () => {
   const modal = document.querySelector('[aria-modal="true"]');
   const scope: ParentNode = modal ?? document;
-  return [...scope.querySelectorAll<HTMLButtonElement>("button")].filter(
+  return [...scope.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input[type="checkbox"]')].filter(
     (b) => !b.disabled && b.getAttribute("aria-pressed") !== "true" && !b.hasAttribute("aria-current"),
   );
 };

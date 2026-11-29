@@ -632,3 +632,55 @@ pub fn edit_property(text: String, key: String, value_json: Option<String>) -> R
         }
     }
 }
+
+// ---------- tasks ----------
+
+/// Tasks across the vault (open only unless `include_done`), with their project.
+#[tauri::command]
+#[specta::specta]
+pub fn list_tasks(state: State<'_, AppState>, include_done: bool) -> Res<Vec<TaskItem>> {
+    state.with_session(|s| {
+        let filter = synapse_index::TaskFilter { open_only: !include_done, ..Default::default() };
+        Ok(s.index
+            .tasks_with_projects(&filter)
+            .map_err(CmdError::internal)?
+            .into_iter()
+            .map(|t| TaskItem {
+                path: t.task.path,
+                line: t.task.line as u32,
+                status: t.task.status,
+                text: t.task.text,
+                due: t.task.due,
+                scheduled: t.task.scheduled,
+                priority: t.task.priority,
+                recurrence: t.task.recurrence,
+                project: t.project.as_ref().map(|p| p.0.clone()),
+                project_path: t.project.map(|p| p.1),
+            })
+            .collect())
+    })
+}
+
+/// Complete/reopen the task at `line` of `path` (guarded by its text; compare-and-swap write).
+#[tauri::command]
+#[specta::specta]
+pub fn set_task_done(
+    state: State<'_, AppState>,
+    path: String,
+    line: u32,
+    text: String,
+    done: bool,
+    today: String,
+) -> Res<String> {
+    let p = vpath(&path)?;
+    state.with_session(|s| s.set_task_done(&p, line as usize, &text, done, &today).map_err(map_op_err))
+}
+
+/// Pure: the replacement for one task line when toggled (may be two lines for recurring tasks).
+/// Used by the editor so clicking a checkbox there behaves exactly like the Tasks view.
+#[tauri::command]
+#[specta::specta]
+pub fn toggle_task_line(line: String, done: bool, today: String) -> Option<String> {
+    let today = synapse_core::Date::parse(&today)?;
+    synapse_markdown::tasks::set_task_done(&line, done, today)
+}
