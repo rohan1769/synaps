@@ -29,6 +29,12 @@ export interface GraphCanvasProps {
   onOpen: (id: string) => void;
   onHover: (id: string | null) => void;
   onFps?: (fps: number) => void;
+  /** Notes to hide (time-lapse); they fade out and can't be picked. */
+  hidden?: Set<string>;
+  /** Note ids along a path to highlight (in order). */
+  path?: string[];
+  /** Cluster names drawn at their members' centre when zoomed out. */
+  clusterLabels?: { name: string; members: string[] }[];
 }
 
 const LAYOUT_PREFIX = "synapse.graph.layout.";
@@ -71,6 +77,11 @@ export function GraphCanvas(props: GraphCanvasProps) {
     worker: null as Worker | null,
     ids: [] as string[],
     nodeData: [] as GraphNodeInfo[],
+    hiddenIdx: new Uint8Array(0),
+    pathIdx: new Set<number>(),
+    pathEdges: new Set<string>(),
+    clusters: [] as { name: string; members: number[] }[],
+    clusterTexts: new Map<string, Text>(),
     lastReset: 0,
     forcesSent: null as ForceParams | null,
     types: [] as string[],
@@ -241,6 +252,8 @@ export function GraphCanvas(props: GraphCanvasProps) {
       s.colors = s.nodeData.map((n) => propsRef.current.colorFor(n));
       for (const t of s.texts.values()) t.destroy();
       s.texts.clear();
+      for (const t of s.clusterTexts.values()) t.destroy();
+      s.clusterTexts.clear();
     };
     media?.addEventListener("change", onTheme);
 
@@ -260,6 +273,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
       s.scene?.app.destroy(true, { children: true, texture: true });
       s.scene = null;
       s.texts.clear();
+      s.clusterTexts.clear();
       s.sprites = [];
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -338,6 +352,27 @@ export function GraphCanvas(props: GraphCanvasProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.data, props.cacheKey, props.resetToken]);
 
+  // ---- time-lapse / path / cluster props → index form ----
+  useEffect(() => {
+    const s = st.current;
+    const index = new Map(s.ids.map((id, i) => [id, i]));
+    s.hiddenIdx = new Uint8Array(s.ids.length);
+    for (const id of props.hidden ?? []) {
+      const i = index.get(id);
+      if (i !== undefined) s.hiddenIdx[i] = 1;
+    }
+    const path = (props.path ?? []).map((id) => index.get(id)).filter((i): i is number => i !== undefined);
+    s.pathIdx = new Set(path);
+    s.pathEdges = new Set(path.slice(1).map((b, k) => (path[k] < b ? `${path[k]}-${b}` : `${b}-${path[k]}`)));
+    s.clusters = (props.clusterLabels ?? []).map((c) => ({ name: c.name, members: c.members.map((id) => index.get(id)).filter((i): i is number => i !== undefined) }));
+    for (const [name, t] of s.clusterTexts) {
+      if (!s.clusters.some((c) => c.name === name)) {
+        t.destroy();
+        s.clusterTexts.delete(name);
+      }
+    }
+  }, [props.hidden, props.path, props.clusterLabels, props.data]);
+
   // ---- colour-by changes: recolour in place ----
   useEffect(() => {
     const s = st.current;
@@ -361,7 +396,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
   function scaledRadii(): Float32Array {
     const s = st.current;
     const k = propsRef.current.scale;
-    return k === 1 ? s.radii : s.radii.map((r) => r * k);
+    return s.radii.map((r, i) => (s.hiddenIdx[i] ? 0 : r * k));
   }
 
   function saveLayout() {
@@ -384,6 +419,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
     sc.nodes.removeChildren().forEach((c) => c.destroy());
     sc.labels.removeChildren().forEach((c) => c.destroy());
     s.texts.clear();
+    s.clusterTexts.clear();
     s.sprites = s.ids.map((_, i) => {
       const sp = new sc.SpriteCtor(sc.dot);
       sp.anchor.set(0.5);
@@ -446,7 +482,22 @@ export function GraphCanvas(props: GraphCanvasProps) {
       const [x, y] = worldToScreen(cam, w, h, s.positions[2 * i], s.positions[2 * i + 1]);
       sxs[i] = x;
       sys[i] = y;
-      const targetAlpha = near ? (near.has(i) ? 1 : 0.12) : searching ? (matches.has(s.ids[i]) ? 1 : 0.22) : 1;
+      const onPath = s.pathIdx.size > 0;
+      const targetAlpha = s.hiddenIdx[i]
+        ? 0
+        : near
+          ? near.has(i)
+            ? 1
+            : 0.12
+          : onPath
+            ? s.pathIdx.has(i)
+              ? 1
+              : 0.1
+            : searching
+              ? matches.has(s.ids[i])
+                ? 1
+                : 0.22
+              : 1;
       s.alpha[i] += (targetAlpha - s.alpha[i]) * 0.18;
       const sp = s.sprites[i];
       if (!sp) continue;
@@ -454,21 +505,23 @@ export function GraphCanvas(props: GraphCanvasProps) {
       sp.position.set(x, y);
       sp.scale.set(r / 32);
       sp.alpha = s.alpha[i];
-      sp.tint = i === focus ? s.theme.accent : s.colors[i];
-      sp.visible = x > -50 && x < w + 50 && y > -50 && y < h + 50;
+      sp.tint = i === focus || (s.pathIdx.has(i) && !near) ? s.theme.accent : s.colors[i];
+      sp.visible = s.alpha[i] > 0.02 && x > -50 && x < w + 50 && y > -50 && y < h + 50;
     }
 
     // edges: base pass, derived (lighter) pass, highlighted pass
     const g = sc.edges;
     g.clear();
-    const baseAlpha = near ? 0.06 : searching ? 0.12 : 0.55;
+    const baseAlpha = near ? 0.06 : s.pathIdx.size ? 0.05 : searching ? 0.12 : 0.55;
     const lineW = Math.max(0.6, Math.min(1.6, 0.9 * Math.sqrt(cam.k)));
     for (const pass of [0, 1, 2]) {
       let any = false;
       for (let e = 0; e < s.derived.length; e++) {
         const a = s.edges[2 * e];
         const b = s.edges[2 * e + 1];
-        const hot = near !== null && (a === focus || b === focus);
+        if (s.hiddenIdx[a] || s.hiddenIdx[b]) continue;
+        const onPathEdge = near === null && s.pathEdges.has(a < b ? `${a}-${b}` : `${b}-${a}`);
+        const hot = (near !== null && (a === focus || b === focus)) || onPathEdge;
         if ((pass === 2) !== hot) continue;
         if (pass < 2 && (s.derived[e] === 1) !== (pass === 1)) continue;
         g.moveTo(sxs[a], sys[a]).lineTo(sxs[b], sys[b]);
@@ -483,7 +536,8 @@ export function GraphCanvas(props: GraphCanvasProps) {
     const cands: LabelCandidate[] = [];
     for (let i = 0; i < n; i++) {
       if (!s.sprites[i]?.visible) continue;
-      const important = i === focus || (near?.has(i) ?? false) || (searching && matches.has(s.ids[i]));
+      if (s.hiddenIdx[i]) continue;
+      const important = i === focus || (near?.has(i) ?? false) || s.pathIdx.has(i) || (searching && matches.has(s.ids[i]));
       const screenR = s.radii[i] * rScale;
       if (!important && (screenR < 4.5 || s.alpha[i] < 0.5)) continue;
       const t = labelFor(i);
@@ -496,6 +550,36 @@ export function GraphCanvas(props: GraphCanvasProps) {
         priority: (i === focus ? 1e6 : 0) + (important ? 1e4 : 0) + s.degree[i] * 10 + screenR,
       });
     }
+    // cluster names: faint, large, at the members' centre; visible when zoomed out
+    const clusterAlpha = Math.max(0, Math.min(0.55, (1.5 - cam.k) / 0.9));
+    for (const c of s.clusters) {
+      let t = s.clusterTexts.get(c.name);
+      if (!t) {
+        t = new sc.TextCtor({
+          text: c.name,
+          style: { fontFamily: "Inter Variable, Inter, system-ui, sans-serif", fontSize: 18, fontWeight: "700", fill: s.theme.muted, stroke: { color: s.theme.bg, width: 5, join: "round" } },
+          resolution: (window.devicePixelRatio || 1) * 1.5,
+        });
+        t.anchor.set(0.5);
+        sc.labels.addChild(t);
+        s.clusterTexts.set(c.name, t);
+      }
+      let cx = 0;
+      let cy = 0;
+      let count = 0;
+      for (const i of c.members) {
+        if (s.hiddenIdx[i]) continue;
+        cx += sxs[i];
+        cy += sys[i];
+        count++;
+      }
+      t.visible = count >= 3 && clusterAlpha > 0.02 && !near;
+      if (t.visible) {
+        t.position.set(cx / count, cy / count);
+        t.alpha = clusterAlpha;
+      }
+    }
+
     const shown = new Set(placeLabels(cands));
     for (const [i, t] of s.texts) {
       const c = shown.has(i);

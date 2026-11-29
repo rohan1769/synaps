@@ -12,7 +12,7 @@ import {
   Target,
 } from "lucide-react";
 import { commands, events } from "./api";
-import { Backlinks } from "./components/Backlinks";
+import { RightPanel } from "./components/Backlinks";
 import { ImageViewer, isImagePath } from "./components/ImageViewer";
 import { InboxView } from "./components/Inbox";
 import { AreasView, ProjectsView } from "./components/Projects";
@@ -212,7 +212,7 @@ function Workspace() {
           </div>
         )}
       </main>
-      {openPath && mainView === "note" && <Backlinks path={openPath} />}
+      {openPath && mainView === "note" && <RightPanel path={openPath} />}
       {diagnostic && (
         <Modal title="Diagnostics" onClose={() => showDiagnostic(null)}>
           <h2>Diagnostics</h2>

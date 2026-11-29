@@ -29,7 +29,10 @@ Copyleft risk key: **None** = permissive · **Low** = weak/file-level copyleft o
 | micromark | 4.0.3 | MIT | None | |
 | Cytoscape.js | 3.35.0 | MIT | None | Canvas renderer; fine for local graph (<5k nodes). |
 | sigma.js | 4.0.6 | MIT | None | WebGL; preferred for global graph. |
-| graphology | 0.26.0 | MIT | None | Graph model + layouts for sigma. |
+| graphology | 0.26.0 | MIT | None | Graph model (topic clusters). |
+| graphology-communities-louvain | 2.x | MIT | None | Louvain topic clusters in the graph view (G-D). |
+| d3-force | 3.x | ISC | None | Graph physics in a Web Worker (ADR-007). |
+| pixi.js | 8.x | MIT | None | WebGL graph renderer (ADR-007). |
 | React Flow / xyflow (`@xyflow/react`) | 13.0.3 | MIT | None | For canvas/whiteboard (Later). "Pro" examples are paid but library is MIT. |
 
 ## 2. Storage, search, vectors, AI runtime

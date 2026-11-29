@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 ### Added
+- Graph insight (G-D): time-lapse (watch the vault grow by creation date, Play/scrub), "Path from here…" shortest path between two notes with step-by-step explanation (Esc clears), "Topic cluster" colouring (seeded Louvain, clusters named after their hub, names drawn while zoomed out), live mini-graph tab beside Backlinks in the note view.
+- Graph controls (G-C): colour by type/project/area/folder/tag with legend, forces panel with presets, animated filtering.
 - Graph v2 (ADR-007): live d3-force physics in a Web Worker + PixiJS renderer replacing sigma.js — springy dragging (Shift pins), pan inertia, smooth zoom at pointer, hover neighbourhood fade, click opens, collision-free labels, per-device layout cache, FPS readout, reduced-motion support.
 - Design: bundled Inter + JetBrains Mono (OFL), proportional editor font with code in monospace, refreshed light/dark tokens, theme-driven syntax colours, colour-blind-safe graph palette from CSS tokens with live theme switching, dot-grid graph backdrop.
 - M2: Knowledge graph — `synapse-index::graph` (explicit link/embed/property edges + derived project-folder membership, origin-tagged; global with type/orphan/archive filters; local N-hop BFS), Graph view with sigma.js 4 (WebGL) + ForceAtlas2, colour by type, size by degree, hover/neighbour highlight, search highlight, click to inspect, double-click to open, Connections panel as text alternative, list fallback without WebGL, local graph from any note.

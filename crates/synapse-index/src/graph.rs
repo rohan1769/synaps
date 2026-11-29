@@ -31,6 +31,9 @@ pub struct GraphNode {
     pub folder: String,
     /// First few tags, lower-cased.
     pub tags: Vec<String>,
+    /// When the note was created (unix ms): frontmatter `created` / `date` / `captured`,
+    /// else the file's modification time. Used by the time-lapse.
+    pub created: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -144,6 +147,7 @@ impl Index {
                 area: None,
                 folder: id.split_once('/').map(|(f, _)| f.to_owned()).unwrap_or_default(),
                 tags: vec![],
+                created: *mtime,
             })
             .collect();
         let mut g = Graph { nodes, edges };
@@ -172,6 +176,20 @@ impl Index {
                 list.push(t);
             }
         }
+        let created: HashMap<String, i64> = self
+            .conn()
+            .prepare("SELECT path, properties FROM documents WHERE kind = 'markdown' AND properties IS NOT NULL")?
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+            .filter_map(|row| {
+                let (path, props) = row.ok()?;
+                let map: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&props).ok()?;
+                ["created", "date", "captured"].iter().find_map(|k| {
+                    let s = map.get(*k)?.as_str()?;
+                    let d = synapse_core::Date::parse(s.get(..10)?)?;
+                    Some((path.clone(), d.to_days() * 86_400_000))
+                })
+            })
+            .collect();
         let mut project_cache: HashMap<String, Option<(String, String)>> = HashMap::new();
         for n in &mut g.nodes {
             let project = match project_cache.get(&n.id) {
@@ -187,6 +205,9 @@ impl Index {
             n.area = area_path.map(|a| titles.get(&a).cloned().unwrap_or(a));
             n.project = project.map(|(t, _)| t);
             n.tags = tags.remove(&n.id).unwrap_or_default();
+            if let Some(c) = created.get(&n.id) {
+                n.created = Some(*c);
+            }
         }
         Ok(())
     }
@@ -265,7 +286,7 @@ mod tests {
             ("Projects/Syn/notes.md", "in folder, embeds ![[Idea]]\n"),
             ("Projects/Syn/linked.md", "---\nproject: \"[[Syn]]\"\n---\n"),
             ("Idea.md", "links [[Far]] and [[Missing]]\n"),
-            ("Far.md", "far away\n"),
+            ("Far.md", "---\ncreated: \"2026-01-15T09:00:00+05:30\"\n---\nfar away\n"),
             ("Lonely.md", "no links\n"),
             ("Archive/Old.md", "[[Idea]]\n"),
             ("pic.png", "PNG"),
@@ -292,6 +313,10 @@ mod tests {
         assert_eq!(notes.area.as_deref(), Some("Eng"), "inherited from its project");
         assert_eq!(notes.folder, "Projects");
         assert_eq!(idea.folder, "");
+        let far = g.nodes.iter().find(|n| n.id == "Far.md").unwrap();
+        let expected = synapse_core::Date::parse("2026-01-15").unwrap().to_days() * 86_400_000;
+        assert_eq!(far.created, Some(expected), "frontmatter created wins over mtime");
+        assert!(idea.created.is_some(), "falls back to mtime");
     }
 
     #[test]

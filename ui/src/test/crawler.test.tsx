@@ -75,6 +75,23 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: "graph path mode",
+    fake: {},
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().openGraph(null));
+      await settle();
+      const rows = () => [...document.querySelectorAll<HTMLButtonElement>(".graph-fallback .row-button")];
+      await act(async () => void fireEvent.click(rows()[0]));
+      const start = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Path from here…");
+      if (!start) throw new Error("no Path button");
+      await act(async () => void fireEvent.click(start));
+      await act(async () => void fireEvent.click(rows()[1]));
+      const banner = document.querySelector(".path-banner")?.textContent ?? "";
+      if (!banner.includes("Path found")) throw new Error(`path not found: ${banner}`);
+      if (!document.querySelector(".path-steps")) throw new Error("no path steps");
+    },
+  },
+  {
     name: "decisions",
     fake: {},
     enter: async ({ useApp }) => {

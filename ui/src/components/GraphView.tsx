@@ -7,18 +7,19 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { GraphCanvas } from "../graph/GraphCanvas";
 import { buildLegend, COLOUR_BY, type ColourBy, FORCE_SLIDERS, loadForces, PRESETS, saveForces } from "../graph/display";
 import type { ForceParams } from "../graph/simulation";
+import { findClusters, pathSteps, shortestPath, timeRange } from "../graph/insight";
 import { asApiError, commands, events, stem } from "../api";
 import type { GraphData } from "../bindings";
 import { useApp } from "../store";
 import { fuzzyScore } from "./Modal";
 
 /** Note-type colour from the theme tokens (--type-<name>), so light/dark and palette changes apply. */
-const colorOf = (t: string) => {
+export const colorOf = (t: string) => {
   const css = getComputedStyle(document.documentElement);
   return css.getPropertyValue(`--type-${t}`).trim() || css.getPropertyValue("--type-note").trim() || "#6f8fb5";
 };
 
-function webglAvailable(): boolean {
+export function webglAvailable(): boolean {
   try {
     const c = document.createElement("canvas");
     return !!(c.getContext("webgl2") || c.getContext("webgl"));
@@ -103,7 +104,59 @@ export function GraphView() {
   };
   const [resetToken, setResetToken] = useState(0);
   const [showDisplay, setShowDisplay] = useState(false);
-  const legend = useMemo(() => buildLegend(data?.nodes ?? [], colourBy), [data, colourBy]);
+  const clusters = useMemo(() => (data && colourBy === "cluster" ? findClusters(data) : null), [data, colourBy]);
+  const legend = useMemo(() => buildLegend(data?.nodes ?? [], colourBy, clusters?.of), [data, colourBy, clusters]);
+  const clusterLabels = useMemo(() => (clusters ? [...clusters.members].map(([name, members]) => ({ name, members })) : undefined), [clusters]);
+
+  // time-lapse: show notes created up to `cutoff`
+  const range = useMemo(() => (data ? timeRange(data) : null), [data]);
+  const [timelapse, setTimelapse] = useState(false);
+  const [cutoff, setCutoff] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!timelapse) {
+      setPlaying(false);
+      setCutoff(null);
+    } else if (range && cutoff === null) setCutoff(range[1]);
+  }, [timelapse, range, cutoff]);
+  useEffect(() => {
+    if (!playing || !range) return;
+    const step = (range[1] - range[0]) / 200 || 1;
+    const t = window.setInterval(() => {
+      setCutoff((c) => {
+        const next = (c ?? range[0]) + step;
+        if (next >= range[1]) {
+          setPlaying(false);
+          return range[1];
+        }
+        return next;
+      });
+    }, 50);
+    return () => window.clearInterval(t);
+  }, [playing, range]);
+  const hidden = useMemo(() => {
+    if (!timelapse || cutoff === null || !data) return undefined;
+    return new Set(data.nodes.filter((n) => n.created != null && n.created > cutoff).map((n) => n.id));
+  }, [timelapse, cutoff, data]);
+
+  // path: "how is A related to B?"
+  const [pathFrom, setPathFrom] = useState<string | null>(null);
+  const [pathTo, setPathTo] = useState<string | null>(null);
+  const path = useMemo(() => (data && pathFrom && pathTo ? shortestPath(data, pathFrom, pathTo) : []), [data, pathFrom, pathTo]);
+  const clearPath = () => {
+    setPathFrom(null);
+    setPathTo(null);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && clearPath();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  /** Clicking a note opens it, unless we're choosing the end of a path. */
+  const onNodeClick = (id: string) => {
+    if (pathFrom && !pathTo && id !== pathFrom) setPathTo(id);
+    else openNote(id);
+  };
   const preset = PRESETS.find((p) => JSON.stringify(p.forces) === JSON.stringify(forces))?.key ?? "custom";
 
   const neighbors = useMemo(() => (data && selected ? neighborsOf(data, selected) : []), [data, selected]);
@@ -176,6 +229,11 @@ export function GraphView() {
             </label>
           </>
         )}
+        {hasWebgl && range && (
+          <button className={`small${timelapse ? " on" : ""}`} aria-pressed={timelapse} onClick={() => setTimelapse((v) => !v)} title="Watch the vault grow over time">
+            Time-lapse
+          </button>
+        )}
         {hasWebgl && (
           <button className={`small${showDisplay ? " on" : ""}`} aria-pressed={showDisplay} onClick={() => setShowDisplay((v) => !v)} title="Colours, forces and layout">
             Display
@@ -203,6 +261,51 @@ export function GraphView() {
       </div>
       {error && <p className="error">{error}</p>}
       <div className="graph-body">
+        {hasWebgl && timelapse && range && cutoff !== null && (
+          <div className="timelapse" role="group" aria-label="Time-lapse">
+            <button
+              className="small"
+              onClick={() => {
+                if (!playing && cutoff >= range[1]) setCutoff(range[0]);
+                setPlaying((p) => !p);
+              }}
+            >
+              {playing ? "Pause" : "Play"}
+            </button>
+            <input
+              type="range"
+              aria-label="Show notes created up to"
+              min={range[0]}
+              max={range[1]}
+              step={(range[1] - range[0]) / 400 || 1}
+              value={cutoff}
+              onChange={(e) => {
+                setPlaying(false);
+                setCutoff(Number(e.target.value));
+              }}
+            />
+            <span className="timelapse-date">{new Date(cutoff).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</span>
+            <span className="muted">{data ? data.nodes.length - (hidden?.size ?? 0) : 0} notes</span>
+          </div>
+        )}
+        {pathFrom && (
+          <div className="path-banner" role="status">
+            {!pathTo ? (
+              <>
+                Click another note to see how it connects to <strong>{data?.nodes.find((n) => n.id === pathFrom)?.title ?? stem(pathFrom)}</strong>.
+              </>
+            ) : path.length ? (
+              <>
+                Path found: <strong>{path.length - 1}</strong> link{path.length === 2 ? "" : "s"} (steps in the side panel).
+              </>
+            ) : (
+              <>These notes aren't connected.</>
+            )}
+            <button className="link" onClick={clearPath}>
+              {pathTo ? "Clear" : "Cancel"} (Esc)
+            </button>
+          </div>
+        )}
         {hasWebgl && showDisplay && (
           <div className="graph-display" role="dialog" aria-label="Graph display settings">
             <label className="field">
@@ -267,7 +370,10 @@ export function GraphView() {
               matches={matches}
               scale={scale}
               cacheKey={cacheKey}
-              onOpen={openNote}
+              onOpen={onNodeClick}
+              hidden={hidden}
+              path={path}
+              clusterLabels={clusterLabels}
               onHover={(id) => id && setSelected(id)}
               onFps={setFps}
             />
@@ -278,7 +384,11 @@ export function GraphView() {
             <ul className="rows">
               {listNodes.map((n) => (
                 <li key={n.id}>
-                  <button className="row-button" aria-current={selected === n.id ? "true" : undefined} onClick={() => setSelected(n.id)}>
+                  <button
+                    className="row-button"
+                    aria-current={selected === n.id ? "true" : undefined}
+                    onClick={() => (pathFrom && !pathTo && n.id !== pathFrom ? setPathTo(n.id) : setSelected(n.id))}
+                  >
                     <span>
                       <span className="dot" style={{ background: colorOf(n.note_type) }} /> {n.title}
                     </span>
@@ -301,6 +411,9 @@ export function GraphView() {
                 <button className="primary small" onClick={() => openNote(selNode.id)}>
                   Open note
                 </button>
+                <button className="small" aria-pressed={pathFrom === selNode.id} onClick={() => { setPathFrom(selNode.id); setPathTo(null); }} title="Find how this note connects to another">
+                  Path from here…
+                </button>
                 <button
                   className="small"
                   aria-pressed={mode === "local" && center === selNode.id}
@@ -313,6 +426,24 @@ export function GraphView() {
                   Focus here
                 </button>
               </div>
+              {path.length > 1 && data && (
+                <>
+                  <h3 className="group-title">Path ({path.length - 1} links)</h3>
+                  <ol className="path-steps">
+                    {path.map((id, i) => {
+                      const step = i > 0 ? pathSteps(data, [path[i - 1], id])[0] : null;
+                      return (
+                        <li key={id}>
+                          {step && <span className="muted step-kind">{kindLabel(step.kind, step.reversed ? "in" : "out")}</span>}
+                          <button className="link" onClick={() => openNote(id)}>
+                            {data.nodes.find((n) => n.id === id)?.title ?? stem(id)}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </>
+              )}
               <h3 className="group-title">Connections ({neighbors.length})</h3>
               {neighbors.length === 0 && <p className="empty">No links to or from this note.</p>}
               <ul className="rows">

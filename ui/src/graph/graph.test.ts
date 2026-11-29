@@ -89,6 +89,7 @@ const node = (id: string, p: Partial<GraphNodeInfo> = {}): GraphNodeInfo => ({
   area: null,
   folder: "",
   tags: [],
+  created: null,
   ...p,
 });
 
@@ -122,5 +123,58 @@ describe("colour by", () => {
   it("presets are distinct and within slider ranges", () => {
     expect(new Set(PRESETS.map((p) => JSON.stringify(p.forces))).size).toBe(PRESETS.length);
     for (const p of PRESETS) expect(p.forces.repel).toBeGreaterThan(0);
+  });
+});
+
+import { findClusters, pathSteps, shortestPath, timeRange } from "./insight";
+import type { GraphData } from "../bindings";
+
+const gd = (edges: [string, string, string?][], extra: Partial<GraphNodeInfo>[] = []): GraphData => {
+  const ids = new Set(edges.flatMap(([a, b]) => [a, b]));
+  extra.forEach((e) => e.id && ids.add(e.id));
+  const deg = new Map<string, number>();
+  edges.forEach(([a, b]) => {
+    deg.set(a, (deg.get(a) ?? 0) + 1);
+    deg.set(b, (deg.get(b) ?? 0) + 1);
+  });
+  return {
+    nodes: [...ids].map((id) => node(id, { degree: deg.get(id) ?? 0, ...extra.find((e) => e.id === id) })),
+    edges: edges.map(([source, target, kind]) => ({ source, target, kind: kind ?? "link", origin: "explicit" })),
+  };
+};
+
+describe("insight", () => {
+  it("finds the shortest path in either direction and explains each step", () => {
+    const data = gd([["A", "B"], ["B", "C", "property:project"], ["C", "D"], ["A", "X"], ["X", "Y"], ["Y", "D"], ["Z1", "Z2"]]);
+    expect(shortestPath(data, "A", "D")).toHaveLength(4);
+    expect(shortestPath(data, "D", "A")[0]).toBe("D");
+    expect(shortestPath(data, "A", "Z1")).toEqual([]);
+    expect(shortestPath(data, "A", "A")).toEqual(["A"]);
+    const steps = pathSteps(data, ["C", "B"]);
+    expect(steps[0]).toMatchObject({ kind: "property:project", reversed: true });
+  });
+
+  it("detects separate topic clusters and names them after their hub", () => {
+    // two dense groups joined by a single bridge
+    const edges: [string, string][] = [];
+    const clique = (p: string) => {
+      for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) edges.push([`${p}${i}`, `${p}${j}`]);
+    };
+    clique("a");
+    clique("b");
+    edges.push(["a0", "b0"]);
+    const data = gd(edges);
+    const c = findClusters(data);
+    expect(c.members.size).toBe(2);
+    expect(c.of.get("a1")).toBe(c.of.get("a2"));
+    expect(c.of.get("a1")).not.toBe(c.of.get("b1"));
+    expect(c.of.get("a3")).toBe("a0"); // hub (bridge end) has the highest degree
+    expect(findClusters(data).of.get("b3")).toBe(c.of.get("b3")); // deterministic
+  });
+
+  it("reports the creation-time range", () => {
+    const data = gd([["A", "B"]], [{ id: "A", created: 1000 }, { id: "B", created: 5000 }]);
+    expect(timeRange(data)).toEqual([1000, 5000]);
+    expect(timeRange(gd([["A", "B"]]))).toBeNull();
   });
 });

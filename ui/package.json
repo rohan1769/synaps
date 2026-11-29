@@ -28,6 +28,7 @@
     "@tauri-apps/plugin-opener": "^2.7.3",
     "d3-force": "^3.0.1",
     "graphology": "^0.26.0",
+    "graphology-communities-louvain": "^2.0.2",
     "lucide-react": "^1.82.0",
     "pixi.js": "^8.23.0",
     "react": "^19.3",

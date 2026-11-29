@@ -270,6 +270,8 @@ export type GraphNodeInfo_Deserialize = {
 	/**  Top-level folder ("" = vault root). */
 	folder: string,
 	tags: string[],
+	/**  Creation time (unix ms) for the time-lapse. */
+	created?: number | null,
 };
 
 export type GraphNodeInfo_Serialize = {
@@ -283,6 +285,8 @@ export type GraphNodeInfo_Serialize = {
 	/**  Top-level folder ("" = vault root). */
 	folder: string,
 	tags: string[],
+	/**  Creation time (unix ms) for the time-lapse. */
+	created: number | null,
 };
 
 export type HistoryItem = {

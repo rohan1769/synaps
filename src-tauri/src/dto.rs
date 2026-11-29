@@ -314,6 +314,8 @@ pub struct GraphNodeInfo {
     /// Top-level folder ("" = vault root).
     pub folder: String,
     pub tags: Vec<String>,
+    /// Creation time (unix ms) for the time-lapse.
+    pub created: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -348,6 +350,7 @@ impl From<synapse_index::Graph> for GraphData {
                     area: n.area,
                     folder: n.folder,
                     tags: n.tags,
+                    created: n.created.map(|t| t as f64),
                 })
                 .collect(),
             edges: g

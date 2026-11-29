@@ -3,18 +3,21 @@
 import type { GraphNodeInfo } from "../bindings";
 import { DEFAULT_FORCES, type ForceParams } from "./simulation";
 
-export type ColourBy = "type" | "project" | "area" | "folder" | "tag";
+export type ColourBy = "type" | "project" | "area" | "folder" | "tag" | "cluster";
 export const COLOUR_BY: { key: ColourBy; label: string }[] = [
   { key: "type", label: "Note type" },
   { key: "project", label: "Project" },
   { key: "area", label: "Area" },
   { key: "folder", label: "Top folder" },
   { key: "tag", label: "First tag" },
+  { key: "cluster", label: "Topic cluster" },
 ];
 
 /** The group a node belongs to under a "colour by" mode (null = none). */
-export function groupOf(n: GraphNodeInfo, by: ColourBy): string | null {
+export function groupOf(n: GraphNodeInfo, by: ColourBy, clusterOf?: Map<string, string>): string | null {
   switch (by) {
+    case "cluster":
+      return clusterOf?.get(n.id) ?? null;
     case "type":
       return n.note_type;
     case "project":
@@ -40,7 +43,7 @@ export interface Legend {
 }
 
 /** Assign colours to the most common groups (by count); the rest share a neutral "other". */
-export function buildLegend(nodes: GraphNodeInfo[], by: ColourBy): Legend {
+export function buildLegend(nodes: GraphNodeInfo[], by: ColourBy, clusterOf?: Map<string, string>): Legend {
   const neutral = token("--fg-faint", "#a3a39d");
   if (by === "type") {
     const counts = new Map<string, number>();
@@ -55,7 +58,7 @@ export function buildLegend(nodes: GraphNodeInfo[], by: ColourBy): Legend {
   const counts = new Map<string, number>();
   let none = 0;
   for (const n of nodes) {
-    const g = groupOf(n, by);
+    const g = groupOf(n, by, clusterOf);
     if (g === null) none++;
     else counts.set(g, (counts.get(g) ?? 0) + 1);
   }
@@ -64,7 +67,7 @@ export function buildLegend(nodes: GraphNodeInfo[], by: ColourBy): Legend {
   const other = ranked.slice(SLOTS.length).reduce((a, [, c]) => a + c, 0) + none;
   return {
     colorFor: (n) => {
-      const g = groupOf(n, by);
+      const g = groupOf(n, by, clusterOf);
       return (g !== null && assigned.get(g)) || neutral;
     },
     entries: ranked.slice(0, SLOTS.length).map(([group, count]) => ({ group, color: assigned.get(group)!, count })),
