@@ -56,17 +56,6 @@ pub struct TaskFilter {
     pub path_prefix: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq)]
-pub struct SearchHit {
-    pub path: String,
-    pub title: String,
-    /// Matching excerpt; each match is wrapped in [`HIGHLIGHT_START`] … [`HIGHLIGHT_END`]
-    /// (control characters that never occur in notes, so the UI can style them unambiguously).
-    pub snippet: String,
-    /// BM25 score (lower is better in SQLite's convention; already sorted).
-    pub score: f64,
-}
-
 impl Index {
     /// Notes linking to `target` (links, embeds and property links).
     pub fn backlinks(&self, target: &VaultPath) -> Result<Vec<Backlink>> {
@@ -123,22 +112,6 @@ impl Index {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Keyword search with BM25 ranking. Title and headings weigh more than body text.
-    /// User input is turned into a safe FTS5 query (each word quoted; last word prefix-matched),
-    /// so characters like `-`, `:` or `"` can never cause a syntax error.
-    pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>> {
-        let Some(fts) = to_fts_query(query) else { return Ok(vec![]) };
-        let mut st = self.conn().prepare(
-            "SELECT path, title, snippet(notes_fts, 3, char(2), char(3), '…', 12),
-                    bm25(notes_fts, 0.0, 10.0, 5.0, 1.0, 3.0) AS score
-             FROM notes_fts WHERE notes_fts MATCH ?1 ORDER BY score LIMIT ?2",
-        )?;
-        let rows = st.query_map(params![fts, limit as i64], |r| {
-            Ok(SearchHit { path: r.get(0)?, title: r.get(1)?, snippet: r.get(2)?, score: r.get(3)? })
-        })?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
-    }
-
     /// Every indexed file, sorted by path (for the file tree).
     pub fn documents(&self) -> Result<Vec<DocumentRow>> {
         let mut st = self.conn().prepare("SELECT path, kind, note_type, title FROM documents ORDER BY path")?;
@@ -167,7 +140,7 @@ impl Index {
 
 /// Convert free text into a safe FTS5 expression: `"word1" "word2"*` (implicit AND; `*` = prefix).
 /// Text inside double quotes is kept as a phrase.
-fn to_fts_query(input: &str) -> Option<String> {
+pub(crate) fn to_fts_query(input: &str) -> Option<String> {
     let mut terms: Vec<String> = vec![];
     for (i, part) in input.split('"').enumerate() {
         if i % 2 == 1 {

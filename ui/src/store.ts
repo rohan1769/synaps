@@ -3,6 +3,9 @@
 
 import { create } from "zustand";
 import { asApiError, commands, type FileItem, type RecentVault, type VaultInfo } from "./api";
+import type { SearchFilterInput } from "./bindings";
+
+export const EMPTY_FILTER: SearchFilterInput = { types: [], folder: null, project: null, tags: [], modified_after: null, modified_before: null };
 
 export type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 export type SidebarView = "files" | "search";
@@ -26,6 +29,10 @@ interface AppStore {
   projectPath: string | null;
   inboxCount: number;
   diagnostic: string | null;
+  /** Search panel state (kept while switching sidebar panels). */
+  searchQuery: string;
+  searchFilter: SearchFilterInput;
+  setSearch(query: string, filter: SearchFilterInput): void;
 
   loadRecent(): Promise<void>;
   openVault(root: string, init: boolean): Promise<{ notAVault: boolean }>;
@@ -65,6 +72,8 @@ export const useApp = create<AppStore>((set, get) => ({
   graphCenter: null,
   projectPath: null,
   inboxCount: 0,
+  searchQuery: "",
+  searchFilter: EMPTY_FILTER,
   diagnostic: null,
 
   async loadRecent() {
@@ -74,7 +83,7 @@ export const useApp = create<AppStore>((set, get) => ({
   async openVault(root, init) {
     try {
       const vault = await commands.openVault(root, init);
-      set({ vault, openPath: null, saveState: "saved", message: null, expanded: new Set(), mainView: "home" });
+      set({ vault, openPath: null, saveState: "saved", message: null, expanded: new Set(), mainView: "home", searchQuery: "", searchFilter: EMPTY_FILTER });
       await get().refreshFiles();
       await get().refreshInboxCount();
       await get().loadRecent();
@@ -123,6 +132,10 @@ export const useApp = create<AppStore>((set, get) => ({
 
   openProject(projectPath) {
     set({ mainView: "projects", projectPath });
+  },
+
+  setSearch(searchQuery, searchFilter) {
+    set({ searchQuery, searchFilter });
   },
 
   setInboxCount(inboxCount) {

@@ -24,7 +24,7 @@ export const commands = {
 	saveNote: (path: string, text: string, expectedHash: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("save_note", { path, text, expectedHash }, options),
 	/**  Create a new note; fails with `exists` rather than overwriting. */
 	createNote: (path: string, text: string, options?: InvokeOptions) => __TAURI_INVOKE<NoteContent>("create_note", { path, text }, options),
-	search: (query: string, options?: InvokeOptions) => __TAURI_INVOKE<SearchResult[]>("search", { query }, options),
+	search: (query: string, filter: SearchFilterInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SearchResult_Serialize[]>("search", { query, filter }, options),
 	backlinks: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<BacklinkItem_Serialize[]>("backlinks", { path }, options),
 	/**  Resolve a `[[link]]` written in `from` to a vault path (same rules as the index), or `null`. */
 	resolveLink: (from: string, target: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("resolve_link", { from, target }, options),
@@ -83,6 +83,8 @@ export const commands = {
 	listTasks: (includeDone: boolean, options?: InvokeOptions) => __TAURI_INVOKE<TaskItem_Serialize[]>("list_tasks", { includeDone }, options),
 	/**  Home overview for the user's local date `today` (`YYYY-MM-DD`). */
 	homeOverview: (today: string, options?: InvokeOptions) => __TAURI_INVOKE<HomeData_Serialize>("home_overview", { today }, options),
+	/**  Types, folders, projects and tags to offer as search filters. */
+	searchFacets: (options?: InvokeOptions) => __TAURI_INVOKE<SearchFacetsInfo>("search_facets", undefined, options),
 	/**  Complete/reopen the task at `line` of `path` (guarded by its text; compare-and-swap write). */
 	setTaskDone: (path: string, line: number, text: string, done: boolean, today: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("set_task_done", { path, line, text, done, today }, options),
 	/**
@@ -218,6 +220,11 @@ export type DecisionInfo_Serialize = {
 	supersedes: string | null,
 	superseded_by: string | null,
 	mtime: number | null,
+};
+
+export type Facet = {
+	value: string,
+	count: number,
 };
 
 export type FileItem = FileItem_Serialize | FileItem_Deserialize;
@@ -459,6 +466,11 @@ export type ProjectPage_Serialize = {
 	decisions: MemberInfo_Serialize[],
 };
 
+export type ProjectRef = {
+	path: string,
+	title: string,
+};
+
 export type Property = {
 	key: string,
 	/**  The value as JSON (string, number, bool, list, …). */
@@ -524,11 +536,61 @@ export type RenderedNote = {
 	properties: Property[],
 };
 
-export type SearchResult = {
+/**  Values for the search filter controls. */
+export type SearchFacetsInfo = {
+	types: Facet[],
+	folders: string[],
+	projects: ProjectRef[],
+	tags: Facet[],
+};
+
+/**  Search filters from the UI controls (typed operators in the query are added on top). */
+export type SearchFilterInput = SearchFilterInput_Serialize | SearchFilterInput_Deserialize;
+
+/**  Search filters from the UI controls (typed operators in the query are added on top). */
+export type SearchFilterInput_Deserialize = {
+	types: string[],
+	folder?: string | null,
+	project?: string | null,
+	tags: string[],
+	/**  Unix ms (inclusive). */
+	modified_after?: number | null,
+	/**  Unix ms (exclusive). */
+	modified_before?: number | null,
+};
+
+/**  Search filters from the UI controls (typed operators in the query are added on top). */
+export type SearchFilterInput_Serialize = {
+	types: string[],
+	folder: string | null,
+	project: string | null,
+	tags: string[],
+	/**  Unix ms (inclusive). */
+	modified_after: number | null,
+	/**  Unix ms (exclusive). */
+	modified_before: number | null,
+};
+
+export type SearchResult = SearchResult_Serialize | SearchResult_Deserialize;
+
+export type SearchResult_Deserialize = {
 	path: string,
 	title: string,
-	/**  Excerpt; matches are wrapped in U+0002 … U+0003. */
+	/**  Excerpt; matches are wrapped in U+0002 … U+0003. Empty when searching by filters only. */
 	snippet: string,
+	note_type?: string | null,
+	/**  Unix ms. */
+	mtime?: number | null,
+};
+
+export type SearchResult_Serialize = {
+	path: string,
+	title: string,
+	/**  Excerpt; matches are wrapped in U+0002 … U+0003. Empty when searching by filters only. */
+	snippet: string,
+	note_type: string | null,
+	/**  Unix ms. */
+	mtime: number | null,
 };
 
 export type TaskInfo = TaskInfo_Serialize | TaskInfo_Deserialize;

@@ -62,8 +62,70 @@ pub struct NoteContent {
 pub struct SearchResult {
     pub path: String,
     pub title: String,
-    /// Excerpt; matches are wrapped in U+0002 … U+0003.
+    /// Excerpt; matches are wrapped in U+0002 … U+0003. Empty when searching by filters only.
     pub snippet: String,
+    pub note_type: Option<String>,
+    /// Unix ms.
+    pub mtime: Option<f64>,
+}
+
+/// Search filters from the UI controls (typed operators in the query are added on top).
+#[derive(Debug, Clone, Default, Deserialize, Type)]
+pub struct SearchFilterInput {
+    pub types: Vec<String>,
+    pub folder: Option<String>,
+    pub project: Option<String>,
+    pub tags: Vec<String>,
+    /// Unix ms (inclusive).
+    pub modified_after: Option<f64>,
+    /// Unix ms (exclusive).
+    pub modified_before: Option<f64>,
+}
+
+impl From<SearchFilterInput> for synapse_index::SearchFilter {
+    fn from(f: SearchFilterInput) -> Self {
+        Self {
+            types: f.types,
+            folder: f.folder,
+            project: f.project,
+            tags: f.tags,
+            modified_after: f.modified_after.map(|t| t as i64),
+            modified_before: f.modified_before.map(|t| t as i64),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct Facet {
+    pub value: String,
+    pub count: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct ProjectRef {
+    pub path: String,
+    pub title: String,
+}
+
+/// Values for the search filter controls.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct SearchFacetsInfo {
+    pub types: Vec<Facet>,
+    pub folders: Vec<String>,
+    pub projects: Vec<ProjectRef>,
+    pub tags: Vec<Facet>,
+}
+
+impl From<synapse_index::SearchFacets> for SearchFacetsInfo {
+    fn from(f: synapse_index::SearchFacets) -> Self {
+        let facet = |(value, count): (String, i64)| Facet { value, count: count as u32 };
+        Self {
+            types: f.types.into_iter().map(facet).collect(),
+            folders: f.folders,
+            projects: f.projects.into_iter().map(|(path, title)| ProjectRef { path, title }).collect(),
+            tags: f.tags.into_iter().map(facet).collect(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Type)]

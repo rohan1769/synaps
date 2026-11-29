@@ -71,6 +71,17 @@ const SCENARIOS: Scenario[] = [
     fake: { homeEmpty: true },
   },
   {
+    name: "search with filters open",
+    fake: {},
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().setSidebar("search"));
+      await act(async () => useApp.getState().setSearch("a", { types: ["note"], folder: "Projects", project: null, tags: ["rag"], modified_after: null, modified_before: null }));
+      await settle();
+      const f = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("Filters"));
+      if (f && f.getAttribute("aria-pressed") !== "true") await act(async () => void fireEvent.click(f));
+    },
+  },
+  {
     name: "inbox",
     fake: {},
     enter: async ({ useApp }) => {

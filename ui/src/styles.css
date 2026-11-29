@@ -434,3 +434,14 @@ button.home-tile:hover { border-color: color-mix(in srgb, var(--accent) 50%, var
 .home-tasks { grid-row: span 2; }
 .warn-icon { color: var(--warn, #c98a1b); vertical-align: -2px; }
 .home-keys { font-size: 12px; text-align: center; margin-top: 8px; }
+
+/* ---------- search filters ---------- */
+.search-filters { display: flex; flex-direction: column; gap: 6px; padding: 8px; margin: 0 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elev); }
+.search-filters label { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 6px; font-size: 12px; }
+.search-filters label > span { color: var(--fg-muted); }
+.search-filters select, .search-filters input { min-width: 0; width: 100%; font-size: 12.5px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 2px; align-items: center; }
+.chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); color: var(--fg); cursor: pointer; }
+.chip:hover { background: color-mix(in srgb, var(--accent) 18%, var(--bg)); }
+.result-count { font-size: 11.5px; margin: 0 6px; }
+.type-badge { margin-left: 6px; font-size: 10.5px; font-weight: 500; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--fg-muted); vertical-align: 1px; }

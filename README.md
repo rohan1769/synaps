@@ -48,7 +48,10 @@ Synapse keeps your knowledge in plain Markdown files in a folder you own. It giv
   - ticking a task edits exactly that line in its note.
 - **Decision journal**: a structured decision template, review dates, a status history, and "supersede with a new decision" chains.
 - **Rename and move with link updates**: shows every link it will change before writing anything.
-- **Search** (BM25 ranked, prefix and accent insensitive), quick switcher (`Ctrl+O`) and command palette (`Ctrl+P`).
+- **Search** (BM25 ranked, prefix and accent insensitive) with **filters**: type, folder, project, tag and date.
+  - Filter from the panel, or type `#tag`, `type:decision` or `in:Folder` into the search box.
+  - Filters alone list matching notes, newest first.
+- **Quick switcher** (`Ctrl+O`) and **command palette** (`Ctrl+P`).
 
 ### Knowledge graph
 - **Live, fluid graph**: physics runs off the main thread and rendering uses WebGL. It stays smooth with 20,000 notes.
@@ -142,7 +145,7 @@ The `synapse` CLI works on any vault without the app:
 ```bash
 cargo run -q -p synapse-cli -- scan <vault>          # health report: links, tasks, tags, problems
 cargo run -q -p synapse-cli -- index <vault> --init  # build the index
-cargo run -q -p synapse-cli -- search <vault> words  # keyword search
+cargo run -q -p synapse-cli -- search <vault> words  # keyword search (also #tag type:x in:Folder)
 cargo run -q -p synapse-cli -- tasks <vault>         # open tasks
 cargo run -q -p synapse-cli -- unresolved <vault>    # broken links
 ```

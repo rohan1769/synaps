@@ -56,7 +56,8 @@ enum Cmd {
         #[arg(long)]
         rebuild: bool,
     },
-    /// Keyword search (BM25-ranked) over the indexed vault.
+    /// Keyword search (BM25-ranked) over the indexed vault. Filters can be typed into the query:
+    /// `#tag`, `type:decision`, `in:Folder`.
     Search {
         vault: PathBuf,
         query: Vec<String>,
@@ -153,7 +154,10 @@ fn main() -> Result<()> {
         Cmd::Index { vault, init, rebuild } => index_cmd(&vault, init, rebuild)?,
         Cmd::Search { vault, query, limit } => {
             let (_v, idx) = open_indexed(&vault)?;
-            for h in idx.search(&query.join(" "), limit)? {
+            let t0 = std::time::Instant::now();
+            let hits = idx.search(&query.join(" "), limit)?;
+            eprintln!("{} results in {:.1} ms", hits.len(), t0.elapsed().as_secs_f64() * 1e3);
+            for h in hits {
                 let snippet = h
                     .snippet
                     .replace('\n', " ")

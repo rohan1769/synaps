@@ -14,6 +14,7 @@ pub mod ops;
 pub mod para;
 mod query;
 mod schema;
+pub mod search;
 pub mod session;
 
 use std::path::Path;
@@ -31,9 +32,8 @@ pub use home::{HomeOverview, RecentNote};
 pub use journal::{CaptureKind, InboxItem, LocalNow};
 pub use ops::{OpError, PlannedEdit, RenameOutcome, RenamePlan};
 pub use para::{AreaSummary, Member, PROJECT_STATUSES, ProjectOverview, ProjectSummary, TaskWithProject};
-pub use query::{
-    Backlink, DocumentRow, HIGHLIGHT_END, HIGHLIGHT_START, SearchHit, TaskFilter, TaskRow, UnresolvedLink,
-};
+pub use query::{Backlink, DocumentRow, HIGHLIGHT_END, HIGHLIGHT_START, TaskFilter, TaskRow, UnresolvedLink};
+pub use search::{SearchFacets, SearchFilter, SearchHit, parse_query};
 pub use session::{OpenError, VaultSession, app_data_root, vault_data_dir};
 
 #[derive(Debug, thiserror::Error)]

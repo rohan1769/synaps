@@ -162,11 +162,27 @@ pub fn create_note(state: State<'_, AppState>, path: String, text: String) -> Re
 
 #[tauri::command]
 #[specta::specta]
-pub fn search(state: State<'_, AppState>, query: String) -> Res<Vec<SearchResult>> {
+pub fn search(state: State<'_, AppState>, query: String, filter: SearchFilterInput) -> Res<Vec<SearchResult>> {
     state.with_session(|s| {
-        let hits = s.index.search(&query, 30).map_err(CmdError::internal)?;
-        Ok(hits.into_iter().map(|h| SearchResult { path: h.path, title: h.title, snippet: h.snippet }).collect())
+        let hits = s.index.search_filtered(&query, &filter.into(), 50).map_err(CmdError::internal)?;
+        Ok(hits
+            .into_iter()
+            .map(|h| SearchResult {
+                path: h.path,
+                title: h.title,
+                snippet: h.snippet,
+                note_type: h.note_type,
+                mtime: h.mtime.map(|t| t as f64),
+            })
+            .collect())
     })
+}
+
+/// Types, folders, projects and tags to offer as search filters.
+#[tauri::command]
+#[specta::specta]
+pub fn search_facets(state: State<'_, AppState>) -> Res<SearchFacetsInfo> {
+    state.with_session(|s| Ok(s.index.search_facets().map_err(CmdError::internal)?.into()))
 }
 
 #[tauri::command]

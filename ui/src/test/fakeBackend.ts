@@ -2,6 +2,7 @@
 // adding a command in Rust without a fake here fails the TypeScript check.
 
 import type { commands as RealCommands } from "../bindings";
+import type { SearchFilterInput_Deserialize } from "../bindings";
 
 type Commands = typeof RealCommands;
 type Listener = (e: { payload: unknown }) => void;
@@ -115,11 +116,21 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       files.set(path, text);
       return { path, text, hash: hashOf(text) };
     }),
-    search: track("search", (q: string) =>
+    search: track("search", (q: string, filter: SearchFilterInput_Deserialize) =>
       [...files.entries()]
         .filter(([p, t]) => p.endsWith(".md") && t.toLowerCase().includes(q.toLowerCase()))
-        .map(([path]) => ({ path, title: stem(path), snippet: `…\u0002${q}\u0003…` })),
+        .filter(([p, t]) => (!filter.folder || p.startsWith(`${filter.folder}/`)) && filter.tags.every((tag) => t.includes(`#${tag}`)))
+        .map(([path]) => ({ path, title: stem(path), snippet: q ? `…\u0002${q}\u0003…` : "", note_type: path.startsWith("Projects/") ? "project" : null, mtime: Date.now() - 3_600_000 })),
     ),
+    searchFacets: track("searchFacets", () => ({
+      types: [
+        { value: "note", count: 3 },
+        { value: "project", count: 1 },
+      ],
+      folders: ["Projects"],
+      projects: [{ path: "Projects/Alpha.md", title: "Alpha" }],
+      tags: [{ value: "rag", count: 2 }],
+    })),
     backlinks: track("backlinks", (path: string) =>
       [...files.entries()]
         .filter(([p, t]) => p !== path && t.includes(`[[${stem(path)}]]`))
