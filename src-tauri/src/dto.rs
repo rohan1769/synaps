@@ -309,6 +309,11 @@ pub struct GraphNodeInfo {
     pub note_type: String,
     pub degree: u32,
     pub mtime: Option<f64>,
+    pub project: Option<String>,
+    pub area: Option<String>,
+    /// Top-level folder ("" = vault root).
+    pub folder: String,
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -339,6 +344,10 @@ impl From<synapse_index::Graph> for GraphData {
                     note_type: n.note_type,
                     degree: n.degree as u32,
                     mtime: n.mtime.map(|t| t as f64),
+                    project: n.project,
+                    area: n.area,
+                    folder: n.folder,
+                    tags: n.tags,
                 })
                 .collect(),
             edges: g

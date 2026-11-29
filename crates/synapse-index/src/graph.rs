@@ -23,6 +23,14 @@ pub struct GraphNode {
     pub note_type: String,
     pub degree: usize,
     pub mtime: Option<i64>,
+    /// Project the note belongs to (title), for "colour by project".
+    pub project: Option<String>,
+    /// Area (title): the note's own `area:` link, else its project's area.
+    pub area: Option<String>,
+    /// Top-level folder ("" for notes at the vault root).
+    pub folder: String,
+    /// First few tags, lower-cased.
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -132,9 +140,55 @@ impl Index {
                 note_type: note_type.clone(),
                 degree: degree.get(id.as_str()).copied().unwrap_or(0),
                 mtime: *mtime,
+                project: None,
+                area: None,
+                folder: id.split_once('/').map(|(f, _)| f.to_owned()).unwrap_or_default(),
+                tags: vec![],
             })
             .collect();
-        Graph { nodes, edges }
+        let mut g = Graph { nodes, edges };
+        let _ = self.annotate_groups(&mut g);
+        g
+    }
+
+    /// Fill project / area / tags for every node (bulk queries; project lookups cached).
+    fn annotate_groups(&self, g: &mut Graph) -> Result<()> {
+        let titles: HashMap<String, String> = self
+            .conn()
+            .prepare("SELECT path, title FROM documents")?
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let area_links: HashMap<String, String> = self
+            .conn()
+            .prepare("SELECT path, target_path FROM links WHERE kind = 'property' AND property IN ('area', 'areas') AND target_path IS NOT NULL ORDER BY ord DESC")?
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+            .collect::<rusqlite::Result<_>>()?; // DESC + collect: the first (lowest ord) wins
+        let mut tags: HashMap<String, Vec<String>> = HashMap::new();
+        let mut st = self.conn().prepare("SELECT path, lower(tag) FROM tags ORDER BY path, COALESCE(line, 0), tag")?;
+        for row in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+            let (p, t) = row?;
+            let list = tags.entry(p).or_default();
+            if list.len() < 3 && !list.contains(&t) {
+                list.push(t);
+            }
+        }
+        let mut project_cache: HashMap<String, Option<(String, String)>> = HashMap::new();
+        for n in &mut g.nodes {
+            let project = match project_cache.get(&n.id) {
+                Some(p) => p.clone(),
+                None => {
+                    let p = self.project_of(&n.id)?;
+                    project_cache.insert(n.id.clone(), p.clone());
+                    p
+                }
+            };
+            let area_path =
+                area_links.get(&n.id).or_else(|| project.as_ref().and_then(|(_, pp)| area_links.get(pp))).cloned();
+            n.area = area_path.map(|a| titles.get(&a).cloned().unwrap_or(a));
+            n.project = project.map(|(t, _)| t);
+            n.tags = tags.remove(&n.id).unwrap_or_default();
+        }
+        Ok(())
     }
 
     /// The whole vault (filtered).
@@ -232,6 +286,12 @@ mod tests {
         assert!(g.edges.iter().all(|e| e.origin == if e.kind == "folder" { "derived" } else { "explicit" }));
         let idea = g.nodes.iter().find(|n| n.id == "Idea.md").unwrap();
         assert_eq!(idea.degree, 4); // Syn, notes(embed), Far, Archive/Old
+        // grouping annotations
+        let notes = g.nodes.iter().find(|n| n.id == "Projects/Syn/notes.md").unwrap();
+        assert_eq!(notes.project.as_deref(), Some("Syn"));
+        assert_eq!(notes.area.as_deref(), Some("Eng"), "inherited from its project");
+        assert_eq!(notes.folder, "Projects");
+        assert_eq!(idea.folder, "");
     }
 
     #[test]

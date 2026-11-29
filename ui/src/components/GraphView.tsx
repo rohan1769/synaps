@@ -5,6 +5,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { GraphCanvas } from "../graph/GraphCanvas";
+import { buildLegend, COLOUR_BY, type ColourBy, FORCE_SLIDERS, loadForces, PRESETS, saveForces } from "../graph/display";
+import type { ForceParams } from "../graph/simulation";
 import { asApiError, commands, events, stem } from "../api";
 import type { GraphData } from "../bindings";
 import { useApp } from "../store";
@@ -91,6 +93,19 @@ export function GraphView() {
   useEffect(() => localStorage.setItem("synapse.graphNodeScale", String(scale)), [scale]);
   const cacheKey = mode === "local" && center ? `local:${center}:${depth}` : "global";
 
+  // display: colour by, forces, layout reset
+  const [colourBy, setColourBy] = useState<ColourBy>(() => (localStorage.getItem("synapse.graph.colourBy") as ColourBy) || "type");
+  useEffect(() => localStorage.setItem("synapse.graph.colourBy", colourBy), [colourBy]);
+  const [forces, setForcesState] = useState<ForceParams>(loadForces);
+  const setForces = (f: ForceParams) => {
+    setForcesState(f);
+    saveForces(f);
+  };
+  const [resetToken, setResetToken] = useState(0);
+  const [showDisplay, setShowDisplay] = useState(false);
+  const legend = useMemo(() => buildLegend(data?.nodes ?? [], colourBy), [data, colourBy]);
+  const preset = PRESETS.find((p) => JSON.stringify(p.forces) === JSON.stringify(forces))?.key ?? "custom";
+
   const neighbors = useMemo(() => (data && selected ? neighborsOf(data, selected) : []), [data, selected]);
   const selNode = data?.nodes.find((n) => n.id === selected) ?? null;
   const listNodes = useMemo(
@@ -162,6 +177,11 @@ export function GraphView() {
           </>
         )}
         {hasWebgl && (
+          <button className={`small${showDisplay ? " on" : ""}`} aria-pressed={showDisplay} onClick={() => setShowDisplay((v) => !v)} title="Colours, forces and layout">
+            Display
+          </button>
+        )}
+        {hasWebgl && (
         <label className="inline-field" title="Node size">
           <span className="muted">Size</span>
           <input
@@ -183,11 +203,67 @@ export function GraphView() {
       </div>
       {error && <p className="error">{error}</p>}
       <div className="graph-body">
+        {hasWebgl && showDisplay && (
+          <div className="graph-display" role="dialog" aria-label="Graph display settings">
+            <label className="field">
+              <span>Colour by</span>
+              <select aria-label="Colour by" value={colourBy} onChange={(e) => setColourBy(e.target.value as ColourBy)}>
+                {COLOUR_BY.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <ul className="legend" aria-label="Legend">
+              {legend.entries.map((e) => (
+                <li key={e.group}>
+                  <span className="dot" style={{ background: e.color }} /> {e.group} <span className="muted">{e.count}</span>
+                </li>
+              ))}
+              {legend.other > 0 && (
+                <li>
+                  <span className="dot other" /> {colourBy === "type" ? "other" : "other / none"} <span className="muted">{legend.other}</span>
+                </li>
+              )}
+            </ul>
+            <div className="field">
+              <span>Forces</span>
+              <span className="mode-switch presets" role="group" aria-label="Force presets">
+                {PRESETS.map((p) => (
+                  <button key={p.key} className={preset === p.key ? "on" : ""} aria-pressed={preset === p.key} onClick={() => setForces(p.forces)}>
+                    {p.label}
+                  </button>
+                ))}
+              </span>
+            </div>
+            {FORCE_SLIDERS.map((sl) => (
+              <label key={sl.key} className="slider" title={sl.hint}>
+                <span>{sl.label}</span>
+                <input
+                  type="range"
+                  aria-label={sl.label}
+                  min={sl.min}
+                  max={sl.max}
+                  step={sl.step}
+                  value={forces[sl.key]}
+                  onChange={(e) => setForces({ ...forces, [sl.key]: Number(e.target.value) })}
+                />
+                <span className="muted num">{forces[sl.key]}</span>
+              </label>
+            ))}
+            <button className="small" onClick={() => setResetToken((t) => t + 1)} title="Forget the saved positions and lay the graph out again">
+              Reset layout
+            </button>
+          </div>
+        )}
         {hasWebgl ? (
           data && (
             <GraphCanvas
               data={data}
-              colorOf={colorOf}
+              colorFor={legend.colorFor}
+              forces={forces}
+              resetToken={resetToken}
               matches={matches}
               scale={scale}
               cacheKey={cacheKey}

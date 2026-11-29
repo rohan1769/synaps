@@ -45,8 +45,8 @@ export function createFakeBackend(opts: FakeOptions = {}) {
   const err = (kind: string, message: string) => ({ kind, message, current_hash: null });
   const graph = () => ({
     nodes: [
-      { id: "Projects/Alpha.md", title: "Alpha", note_type: "project", degree: 1, mtime: Date.now() },
-      { id: "Beta.md", title: "Beta", note_type: "note", degree: 1, mtime: Date.now() },
+      { id: "Projects/Alpha.md", title: "Alpha", note_type: "project", degree: 1, mtime: Date.now(), project: "Alpha", area: "Eng", folder: "Projects", tags: ["rag"] },
+      { id: "Beta.md", title: "Beta", note_type: "note", degree: 1, mtime: Date.now(), project: "Alpha", area: null, folder: "", tags: [] },
     ],
     edges: [{ source: "Beta.md", target: "Projects/Alpha.md", kind: "property:project", origin: "explicit" }],
   });

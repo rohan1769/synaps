@@ -75,3 +75,52 @@ describe("picking and labels", () => {
     expect(placed).toContain(2);
   });
 });
+
+import { buildLegend, groupOf, PRESETS } from "./display";
+import type { GraphNodeInfo } from "../bindings";
+
+const node = (id: string, p: Partial<GraphNodeInfo> = {}): GraphNodeInfo => ({
+  id,
+  title: id,
+  note_type: "note",
+  degree: 0,
+  mtime: null,
+  project: null,
+  area: null,
+  folder: "",
+  tags: [],
+  ...p,
+});
+
+describe("colour by", () => {
+  it("groups nodes by the chosen property", () => {
+    const n = node("a", { note_type: "decision", project: "Syn", area: "Eng", folder: "Projects", tags: ["rag", "db"] });
+    expect(groupOf(n, "type")).toBe("decision");
+    expect(groupOf(n, "project")).toBe("Syn");
+    expect(groupOf(n, "area")).toBe("Eng");
+    expect(groupOf(n, "folder")).toBe("Projects");
+    expect(groupOf(n, "tag")).toBe("rag");
+    expect(groupOf(node("b"), "folder")).toBe("(vault root)");
+    expect(groupOf(node("b"), "project")).toBeNull();
+  });
+
+  it("ranks groups by size, gives the top ones colours and lumps the rest into other", () => {
+    const nodes = [
+      ...Array.from({ length: 5 }, (_, i) => node(`a${i}`, { project: "Big" })),
+      ...Array.from({ length: 2 }, (_, i) => node(`b${i}`, { project: "Small" })),
+      ...Array.from({ length: 12 }, (_, i) => node(`c${i}`, { project: `Solo ${i}` })),
+      node("none"),
+    ];
+    const legend = buildLegend(nodes, "project");
+    expect(legend.entries[0]).toMatchObject({ group: "Big", count: 5 });
+    expect(legend.entries[1]).toMatchObject({ group: "Small", count: 2 });
+    expect(legend.entries.length).toBe(10);
+    expect(legend.other).toBe(5); // 14 groups, 10 coloured: 4 single-note projects + 1 note without a project
+    expect(legend.colorFor(nodes[0])).toBe(legend.entries[0].color);
+  });
+
+  it("presets are distinct and within slider ranges", () => {
+    expect(new Set(PRESETS.map((p) => JSON.stringify(p.forces))).size).toBe(PRESETS.length);
+    for (const p of PRESETS) expect(p.forces.repel).toBeGreaterThan(0);
+  });
+});

@@ -7,14 +7,19 @@
 
 import { useEffect, useRef } from "react";
 import type { Application, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
-import type { GraphData } from "../bindings";
+import type { GraphData, GraphNodeInfo } from "../bindings";
 import { type Camera, ease, fitBounds, screenToWorld, worldToScreen, zoomAt } from "./camera";
 import { pickNode, placeLabels, screenRadiusScale, type LabelCandidate } from "./picking";
-import { DEFAULT_FORCES, type FromWorker, type ToWorker } from "./simulation";
+import { type ForceParams, type FromWorker, type ToWorker } from "./simulation";
 
 export interface GraphCanvasProps {
   data: GraphData;
-  colorOf: (noteType: string) => string;
+  /** Colour for a node (depends on the "colour by" setting); re-applied without rebuilding. */
+  colorFor: (node: GraphNodeInfo) => string;
+  /** Physics settings; changes apply live. */
+  forces: ForceParams;
+  /** Change this number to discard the cached layout and re-simulate from scratch. */
+  resetToken: number;
   /** Node ids to emphasise (search matches). */
   matches: Set<string>;
   /** Multiplier for node size (toolbar slider). */
@@ -65,6 +70,9 @@ export function GraphCanvas(props: GraphCanvasProps) {
     scene: null as Scene | null,
     worker: null as Worker | null,
     ids: [] as string[],
+    nodeData: [] as GraphNodeInfo[],
+    lastReset: 0,
+    forcesSent: null as ForceParams | null,
     types: [] as string[],
     titles: [] as string[],
     degree: new Uint32Array(0),
@@ -230,7 +238,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
         bg: cssVar("--bg", s.theme.bg),
         edge: cssVar("--graph-edge", s.theme.edge),
       };
-      s.colors = s.types.map((t) => propsRef.current.colorOf(t));
+      s.colors = s.nodeData.map((n) => propsRef.current.colorFor(n));
       for (const t of s.texts.values()) t.destroy();
       s.texts.clear();
     };
@@ -260,16 +268,25 @@ export function GraphCanvas(props: GraphCanvasProps) {
   // ---- (re)load data into the engine ----
   useEffect(() => {
     const s = st.current;
-    saveLayout();
+    const resetting = props.resetToken !== s.lastReset;
+    s.lastReset = props.resetToken;
+    if (resetting) {
+      try {
+        localStorage.removeItem(LAYOUT_PREFIX + props.cacheKey);
+      } catch {
+        /* ignore */
+      }
+    } else saveLayout();
     const { data } = props;
+    s.nodeData = data.nodes;
     const index = new Map(data.nodes.map((n, i) => [n.id, i]));
     s.ids = data.nodes.map((n) => n.id);
     s.types = data.nodes.map((n) => n.note_type);
     s.titles = data.nodes.map((n) => n.title);
     s.degree = Uint32Array.from(data.nodes.map((n) => n.degree));
     s.radii = Float32Array.from(data.nodes.map((n) => baseRadius(n.degree)));
-    s.colors = data.nodes.map((n) => props.colorOf(n.note_type));
-    s.alpha = new Float32Array(data.nodes.length).fill(1);
+    s.colors = data.nodes.map((n) => props.colorFor(n));
+    s.alpha = new Float32Array(data.nodes.length).fill(0); // everything fades in
     const pairs: number[] = [];
     const derived: number[] = [];
     const seen = new Set<string>();
@@ -289,11 +306,25 @@ export function GraphCanvas(props: GraphCanvasProps) {
     s.edges = Uint32Array.from(pairs);
     s.derived = Uint8Array.from(derived);
     const cached = loadLayout(props.cacheKey);
+    // keep known notes where they were; place newly shown notes next to their (known) neighbours
+    // so filtering never re-shuffles the graph
+    const start: ({ x: number; y: number } | null)[] = data.nodes.map((n) => (cached[n.id] ? { x: cached[n.id][0], y: cached[n.id][1] } : null));
+    const anyCached = start.some(Boolean);
+    if (anyCached) {
+      data.nodes.forEach((_, i) => {
+        if (start[i]) return;
+        const known = s.neighbors[i].map((j) => start[j]).filter((p): p is { x: number; y: number } => !!p);
+        if (!known.length) return;
+        const jitter = () => (Math.random() - 0.5) * 30;
+        start[i] = { x: known.reduce((a, p) => a + p.x, 0) / known.length + jitter(), y: known.reduce((a, p) => a + p.y, 0) / known.length + jitter() };
+      });
+    }
     const init = {
-      nodes: data.nodes.map((n, i) => ({ id: n.id, r: s.radii[i], x: cached[n.id]?.[0], y: cached[n.id]?.[1] })),
+      nodes: data.nodes.map((n, i) => ({ id: n.id, r: s.radii[i], x: start[i]?.x, y: start[i]?.y })),
       links: Array.from({ length: pairs.length / 2 }, (_, i) => ({ source: pairs[2 * i], target: pairs[2 * i + 1], strength: derived[i] ? 0.4 : 1 })),
-      params: DEFAULT_FORCES,
+      params: props.forces,
     };
+    s.forcesSent = props.forces;
     s.positions = new Float32Array(data.nodes.length * 2);
     init.nodes.forEach((n, i) => {
       s.positions[2 * i] = n.x ?? 0;
@@ -305,7 +336,22 @@ export function GraphCanvas(props: GraphCanvasProps) {
     buildSprites();
     post({ type: "init", init, instant: reducedMotion() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.data, props.cacheKey]);
+  }, [props.data, props.cacheKey, props.resetToken]);
+
+  // ---- colour-by changes: recolour in place ----
+  useEffect(() => {
+    const s = st.current;
+    s.colors = s.nodeData.map((n) => props.colorFor(n));
+  }, [props.colorFor]);
+
+  // ---- forces changes: update the running simulation ----
+  useEffect(() => {
+    const s = st.current;
+    if (s.forcesSent === props.forces) return;
+    s.forcesSent = props.forces;
+    post({ type: "params", params: props.forces });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.forces]);
 
   // ---- helpers (closures over the mutable state) ----
   function post(m: ToWorker) {
@@ -321,7 +367,8 @@ export function GraphCanvas(props: GraphCanvasProps) {
   function saveLayout() {
     const s = st.current;
     if (!s.ids.length || s.positions.length !== s.ids.length * 2) return;
-    const out: Record<string, [number, number]> = {};
+    // merge: notes hidden by a filter keep their remembered positions
+    const out: Record<string, [number, number]> = loadLayout(propsRef.current.cacheKey);
     s.ids.forEach((id, i) => (out[id] = [Math.round(s.positions[2 * i] * 10) / 10, Math.round(s.positions[2 * i + 1] * 10) / 10]));
     try {
       localStorage.setItem(LAYOUT_PREFIX + propsRef.current.cacheKey, JSON.stringify(out));

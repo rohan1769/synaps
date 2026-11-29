@@ -265,6 +265,11 @@ export type GraphNodeInfo_Deserialize = {
 	note_type: string,
 	degree: number,
 	mtime?: number | null,
+	project?: string | null,
+	area?: string | null,
+	/**  Top-level folder ("" = vault root). */
+	folder: string,
+	tags: string[],
 };
 
 export type GraphNodeInfo_Serialize = {
@@ -273,6 +278,11 @@ export type GraphNodeInfo_Serialize = {
 	note_type: string,
 	degree: number,
 	mtime: number | null,
+	project: string | null,
+	area: string | null,
+	/**  Top-level folder ("" = vault root). */
+	folder: string,
+	tags: string[],
 };
 
 export type HistoryItem = {
