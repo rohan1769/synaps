@@ -37,7 +37,7 @@ pub struct LocalNow {
 }
 
 impl LocalNow {
-    fn validate(&self) -> Result<(), OpError> {
+    pub(crate) fn validate(&self) -> Result<(), OpError> {
         let d = self.date.as_bytes();
         let ok_date = d.len() == 10
             && d[4] == b'-'
@@ -198,11 +198,14 @@ impl VaultSession {
             Ok(f) => String::from_utf8_lossy(&f.bytes).into_owned(),
             Err(_) => DEFAULT_DAILY_TEMPLATE.to_owned(),
         };
-        let text = tpl
-            .replace("{{date}}", &day.date)
-            .replace("{{weekday}}", &day.weekday)
-            .replace("{{time}}", &day.time)
-            .replace("{{title}}", &day.date);
+        // same engine as note templates: {{date:FORMAT}} etc. work; prompts take their defaults
+        let vars = synapse_markdown::template::TemplateVars {
+            title: day.date.clone(),
+            date: synapse_core::Date::parse(&day.date).ok_or_else(|| OpError::Invalid("bad date".into()))?,
+            time: day.time.clone(),
+            weekday: day.weekday.clone(),
+        };
+        let text = synapse_markdown::template::render(&tpl, &vars, &[]).map_err(|e| OpError::Invalid(e.to_string()))?;
         match self.vault.write_text(&path, &text, Expect::Absent) {
             Ok(hash) => {
                 let _ = self.index.reindex_note(&path, &text, hash);

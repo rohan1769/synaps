@@ -92,7 +92,7 @@ function Workspace() {
   const { sidebar, setSidebar, openPath, refreshFiles, requestNoteAction, mainView, setMainView, inboxCount, refreshInboxCount, diagnostic, showDiagnostic } =
     useApp();
   const [palette, setPalette] = useState<"switcher" | "commands" | null>(null);
-  const [paletteDialog, setPaletteDialog] = useState<"project" | "area" | "decision" | null>(null);
+  const [paletteDialog, setPaletteDialog] = useState<"project" | "area" | "decision" | "template" | null>(null);
 
   // FR-16: today's daily note exists from the first open of the day (and after midnight)
   useEffect(() => {

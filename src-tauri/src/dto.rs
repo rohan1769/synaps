@@ -314,6 +314,38 @@ pub struct RecentNoteInfo {
     pub mtime: Option<f64>,
 }
 
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct TemplatePrompt {
+    pub question: String,
+    pub default: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct TemplateItem {
+    pub path: String,
+    pub name: String,
+    /// `synapse` | `obsidian`
+    pub source: String,
+    pub prompts: Vec<TemplatePrompt>,
+}
+
+impl From<synapse_index::TemplateInfo> for TemplateItem {
+    fn from(t: synapse_index::TemplateInfo) -> Self {
+        Self {
+            path: t.path,
+            name: t.name,
+            source: t.source,
+            prompts: t.prompts.into_iter().map(|(question, default)| TemplatePrompt { question, default }).collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+pub struct TemplateAnswer {
+    pub question: String,
+    pub value: String,
+}
+
 /// Everything the Home view shows (lists capped; `*_total` = full counts).
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct HomeData {

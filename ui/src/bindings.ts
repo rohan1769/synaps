@@ -85,6 +85,14 @@ export const commands = {
 	homeOverview: (today: string, options?: InvokeOptions) => __TAURI_INVOKE<HomeData_Serialize>("home_overview", { today }, options),
 	/**  Types, folders, projects and tags to offer as search filters. */
 	searchFacets: (options?: InvokeOptions) => __TAURI_INVOKE<SearchFacetsInfo>("search_facets", undefined, options),
+	/**  Templates from `.synapse/templates` (and the Obsidian templates folder, if configured). */
+	listTemplates: (options?: InvokeOptions) => __TAURI_INVOKE<TemplateItem_Serialize[]>("list_templates", undefined, options),
+	/**  Create `folder/<title>.md` from a template, filling its variables and prompt answers. */
+	createFromTemplate: (template: string, folder: string, title: string, answers: TemplateAnswer[], now: LocalTime, options?: InvokeOptions) => __TAURI_INVOKE<string>("create_from_template", { template, folder, title, answers, now }, options),
+	/**  New, nearly empty template in `.synapse/templates` (opened in the editor by the UI). */
+	createTemplate: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("create_template", { name }, options),
+	/**  Add the starter templates that are missing (never overwrites); returns the ones created. */
+	addStarterTemplates: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("add_starter_templates", undefined, options),
 	/**  Complete/reopen the task at `line` of `path` (guarded by its text; compare-and-swap write). */
 	setTaskDone: (path: string, line: number, text: string, done: boolean, today: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("set_task_done", { path, line, text, done, today }, options),
 	/**
@@ -642,6 +650,41 @@ export type TaskItem_Serialize = {
 	recurrence: string | null,
 	project: string | null,
 	project_path: string | null,
+};
+
+export type TemplateAnswer = {
+	question: string,
+	value: string,
+};
+
+export type TemplateItem = TemplateItem_Serialize | TemplateItem_Deserialize;
+
+export type TemplateItem_Deserialize = {
+	path: string,
+	name: string,
+	/**  `synapse` | `obsidian` */
+	source: string,
+	prompts: TemplatePrompt_Deserialize[],
+};
+
+export type TemplateItem_Serialize = {
+	path: string,
+	name: string,
+	/**  `synapse` | `obsidian` */
+	source: string,
+	prompts: TemplatePrompt_Serialize[],
+};
+
+export type TemplatePrompt = TemplatePrompt_Serialize | TemplatePrompt_Deserialize;
+
+export type TemplatePrompt_Deserialize = {
+	question: string,
+	default?: string | null,
+};
+
+export type TemplatePrompt_Serialize = {
+	question: string,
+	default: string | null,
 };
 
 /**  Emitted when files changed on disk (other apps, sync, or Synapse's own background refresh). */

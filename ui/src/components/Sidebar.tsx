@@ -3,6 +3,7 @@ import { asApiError, commands, type FileItem, type SearchResult } from "../api";
 import type { SearchFacetsInfo, SearchFilterInput } from "../bindings";
 import { EMPTY_FILTER } from "../store";
 import { relativeTime } from "./Home";
+import { TemplateDialog } from "./Templates";
 import { useApp } from "../store";
 import { isImagePath } from "./ImageViewer";
 
@@ -126,12 +127,19 @@ function NewNote() {
 export function FilesPanel() {
   const files = useApp((s) => s.files);
   const tree = useMemo(() => buildTree(files), [files]);
+  const [fromTemplate, setFromTemplate] = useState(false);
   return (
     <div className="panel">
       <div className="panel-head">
         <span>Files</span>
-        <NewNote />
+        <span className="row-tight">
+          <button className="small" onClick={() => setFromTemplate(true)} title="New note from a template">
+            Template…
+          </button>
+          <NewNote />
+        </span>
       </div>
+      {fromTemplate && <TemplateDialog onClose={() => setFromTemplate(false)} />}
       {files.length === 0 ? (
         <p className="empty">This vault has no notes yet. Create the first one with “+ New note”.</p>
       ) : (

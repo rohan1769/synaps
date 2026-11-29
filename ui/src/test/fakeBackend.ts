@@ -13,6 +13,8 @@ export interface FakeOptions {
   files?: Record<string, string>;
   /** Make openVault fail (e.g. a recent vault that no longer exists). */
   openVaultFails?: boolean;
+  /** Start with no templates (default: one "Meeting" template with a prompt). */
+  noTemplates?: boolean;
   /** Home overview with nothing due (fresh vault). */
   homeEmpty?: boolean;
 }
@@ -34,6 +36,9 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       },
     ),
   );
+  // templates live outside the file listing (like .synapse/templates in a real vault)
+  const templates = new Map<string, string>(opts.noTemplates ? [] : [[".synapse/templates/Meeting.md", "# {{title}}\nWith {{prompt:Attendees|team}}\n"]]);
+  const promptsOf = (t: string) => [...t.matchAll(/\{\{prompt:([^}|]+)(?:\|([^}]*))?\}\}/g)].map((m) => ({ question: m[1], default: m[2] ?? null }));
   let vaultOpen = opts.vaultOpen ?? true;
   const calls: string[] = [];
   const listeners = new Map<string, Set<Listener>>();
@@ -251,6 +256,28 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       { path: "Projects/Alpha.md", line: 6, status: "todo", text: "do it", due: "2020-01-01", scheduled: null, priority: "high", recurrence: null, project: "Alpha", project_path: "Projects/Alpha.md" },
       { path: "Beta.md", line: 3, status: "todo", text: "someday", due: null, scheduled: null, priority: null, recurrence: "every week", project: null, project_path: null },
     ]),
+    listTemplates: track("listTemplates", () =>
+      [...templates.entries()].map(([path, t]) => ({ path, name: stem(path), source: "synapse", prompts: promptsOf(t) })),
+    ),
+    createFromTemplate: track("createFromTemplate", (template: string, folder: string, title: string, answers: { question: string; value: string }[], _now: unknown) => {
+      const path = `${folder ? `${folder}/` : ""}${title}.md`;
+      if (files.has(path)) throw err("exists", `${path} already exists`);
+      let text = (templates.get(template) ?? "").replaceAll("{{title}}", title);
+      for (const a of answers) text = text.replace(new RegExp(`\\{\\{prompt:${a.question}[^}]*\\}\\}`, "g"), a.value);
+      files.set(path, text);
+      return path;
+    }),
+    createTemplate: track("createTemplate", (name: string) => {
+      const path = `.synapse/templates/${name}.md`;
+      templates.set(path, "# {{title}}\n");
+      files.set(path, "# {{title}}\n"); // so the editor can open it
+      return path;
+    }),
+    addStarterTemplates: track("addStarterTemplates", () => {
+      const added = ["Meeting", "Resource"].map((n) => `.synapse/templates/${n}.md`).filter((p) => !templates.has(p));
+      added.forEach((p) => templates.set(p, "# {{title}}\n"));
+      return added;
+    }),
     homeOverview: track("homeOverview", (today: string) => {
       const task = (text: string, due: string, line: number) => ({ path: "Projects/Alpha.md", line, status: "todo", text, due, scheduled: null, priority: null, recurrence: null, project: "Alpha", project_path: "Projects/Alpha.md" });
       const empty = !!opts.homeEmpty;

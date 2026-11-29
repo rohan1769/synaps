@@ -82,6 +82,31 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: "new note from template",
+    fake: {},
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().setSidebar("files"));
+      await settle();
+      const b = [...document.querySelectorAll<HTMLButtonElement>("button")].find((x) => x.textContent === "Template…");
+      if (!b) throw new Error("no Template… button");
+      await act(async () => void fireEvent.click(b));
+      await settle();
+      const title = document.querySelector<HTMLInputElement>('[aria-modal="true"] input[placeholder="Note title"]');
+      if (!title) throw new Error("template form not shown");
+      await act(async () => void fireEvent.change(title, { target: { value: "Standup" } }));
+    },
+  },
+  {
+    name: "templates: none yet",
+    fake: { noTemplates: true },
+    enter: async ({ useApp }) => {
+      await act(async () => useApp.getState().setSidebar("files"));
+      await settle();
+      const b = [...document.querySelectorAll<HTMLButtonElement>("button")].find((x) => x.textContent === "Template…");
+      await act(async () => void fireEvent.click(b!));
+    },
+  },
+  {
     name: "inbox",
     fake: {},
     enter: async ({ useApp }) => {

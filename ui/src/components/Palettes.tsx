@@ -8,6 +8,7 @@ import { captureShowSummary, measureTyping, sampleNote, summarize } from "../dia
 import { useApp } from "../store";
 import { NewAreaDialog, NewProjectDialog } from "./Projects";
 import { NewDecisionDialog } from "./Decisions";
+import { TemplateDialog } from "./Templates";
 import { Modal, fuzzyScore } from "./Modal";
 
 function useListNav(count: number) {
@@ -110,7 +111,7 @@ export function CommandPalette({
 }: {
   onClose: () => void;
   onQuickSwitcher: () => void;
-  onOpenDialog: (d: "project" | "area" | "decision") => void;
+  onOpenDialog: (d: "project" | "area" | "decision" | "template") => void;
 }) {
   const { openPath, setSidebar, closeVault, requestNoteAction, setMainView, refreshFiles, openNote, flash, showDiagnostic } = useApp();
   const [q, setQ] = useState("");
@@ -124,6 +125,7 @@ export function CommandPalette({
     { id: "tasks", label: "Show tasks", enabled: true, run: () => setMainView("tasks") },
     { id: "projects", label: "Show projects", enabled: true, run: () => setMainView("projects") },
     { id: "areas", label: "Show areas", enabled: true, run: () => setMainView("areas") },
+    { id: "new-from-template", label: "New note from template…", enabled: true, run: () => onOpenDialog("template") },
     { id: "new-project", label: "New project…", enabled: true, run: () => onOpenDialog("project") },
     { id: "new-area", label: "New area…", enabled: true, run: () => onOpenDialog("area") },
     { id: "switch", label: "Go to note…", hint: "Ctrl+O", enabled: true, run: onQuickSwitcher },
@@ -210,9 +212,10 @@ export function CommandPalette({
 }
 
 /** Dialogs launched from the palette (rendered by the workspace so they outlive the palette). */
-export function PaletteDialogs({ dialog, onClose }: { dialog: "project" | "area" | "decision" | null; onClose: () => void }) {
+export function PaletteDialogs({ dialog, onClose }: { dialog: "project" | "area" | "decision" | "template" | null; onClose: () => void }) {
   if (dialog === "project") return <NewProjectDialog onClose={onClose} />;
   if (dialog === "decision") return <NewDecisionDialog onClose={onClose} />;
   if (dialog === "area") return <NewAreaDialog onClose={onClose} />;
+  if (dialog === "template") return <TemplateDialog onClose={onClose} />;
   return null;
 }

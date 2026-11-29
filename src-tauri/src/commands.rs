@@ -135,6 +135,10 @@ pub fn save_note(state: State<'_, AppState>, path: String, text: String, expecte
     let expected = ContentHash::from_hex(&expected_hash).ok_or_else(|| CmdError::new("invalid_path", "bad hash"))?;
     state.with_session(|s| {
         let hash = s.vault.write_text(&p, &text, Expect::Hash(expected)).map_err(map_vault_err)?;
+        // templates (and anything else in ignored folders) are editable but never indexed as notes
+        if s.scanner.rules.is_ignored(&p) {
+            return Ok(hash.to_hex());
+        }
         if let Err(e) = s.index.reindex_note(&p, &text, hash) {
             tracing::warn!("index update after save failed (background refresh will retry): {e}");
         }
@@ -658,6 +662,49 @@ pub fn list_tasks(state: State<'_, AppState>, include_done: bool) -> Res<Vec<Tas
     state.with_session(|s| {
         let filter = synapse_index::TaskFilter { open_only: !include_done, ..Default::default() };
         Ok(s.index.tasks_with_projects(&filter).map_err(CmdError::internal)?.into_iter().map(Into::into).collect())
+    })
+}
+
+// ---------- templates ----------
+
+/// Templates from `.synapse/templates` (and the Obsidian templates folder, if configured).
+#[tauri::command]
+#[specta::specta]
+pub fn list_templates(state: State<'_, AppState>) -> Res<Vec<TemplateItem>> {
+    state.with_session(|s| Ok(s.list_templates().map_err(map_op_err)?.into_iter().map(Into::into).collect()))
+}
+
+/// Create `folder/<title>.md` from a template, filling its variables and prompt answers.
+#[tauri::command]
+#[specta::specta]
+pub fn create_from_template(
+    state: State<'_, AppState>,
+    template: String,
+    folder: String,
+    title: String,
+    answers: Vec<TemplateAnswer>,
+    now: LocalTime,
+) -> Res<String> {
+    let t = vpath(&template)?;
+    let answers: Vec<(String, String)> = answers.into_iter().map(|a| (a.question, a.value)).collect();
+    state.with_session(|s| {
+        Ok(s.create_from_template(&t, &folder, &title, &answers, &now.into()).map_err(map_op_err)?.to_string())
+    })
+}
+
+/// New, nearly empty template in `.synapse/templates` (opened in the editor by the UI).
+#[tauri::command]
+#[specta::specta]
+pub fn create_template(state: State<'_, AppState>, name: String) -> Res<String> {
+    state.with_session(|s| Ok(s.create_template(&name).map_err(map_op_err)?.to_string()))
+}
+
+/// Add the starter templates that are missing (never overwrites); returns the ones created.
+#[tauri::command]
+#[specta::specta]
+pub fn add_starter_templates(state: State<'_, AppState>) -> Res<Vec<String>> {
+    state.with_session(|s| {
+        Ok(s.add_starter_templates().map_err(map_op_err)?.into_iter().map(|p| p.to_string()).collect())
     })
 }
 

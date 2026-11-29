@@ -7,6 +7,7 @@ pub mod render;
 pub mod resolve;
 pub mod rewrite;
 pub mod tasks;
+pub mod template;
 
 pub use parse::{PARSER_VERSION, ParsedNote, parse_note};
 pub use resolve::LinkResolver;

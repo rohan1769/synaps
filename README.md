@@ -31,6 +31,11 @@ Synapse keeps your knowledge in plain Markdown files in a folder you own. It giv
   - Captures made while the app is closed are kept and imported later.
 - **Inbox processing**: one key moves an item into a note, task, merge, archive or delete.
 - **Daily notes** (`Ctrl+T`) from a built-in or custom template, with previous/next navigation.
+- **Templates with variables**:
+  - `{{title}}`, `{{date}}`, `{{date:D MMMM YYYY}}`;
+  - `{{prompt:Question}}` asks you before the note is created;
+  - compatible with Obsidian's Templates plugin;
+  - starter templates for meetings, resources, people and weekly reviews.
 
 ### Organising
 - **Home**: what needs attention today, on one screen.

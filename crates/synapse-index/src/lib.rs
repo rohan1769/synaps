@@ -16,6 +16,7 @@ mod query;
 mod schema;
 pub mod search;
 pub mod session;
+pub mod templates;
 
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -35,6 +36,7 @@ pub use para::{AreaSummary, Member, PROJECT_STATUSES, ProjectOverview, ProjectSu
 pub use query::{Backlink, DocumentRow, HIGHLIGHT_END, HIGHLIGHT_START, TaskFilter, TaskRow, UnresolvedLink};
 pub use search::{SearchFacets, SearchFilter, SearchHit, parse_query};
 pub use session::{OpenError, VaultSession, app_data_root, vault_data_dir};
+pub use templates::{TEMPLATES_DIR, TemplateInfo};
 
 #[derive(Debug, thiserror::Error)]
 pub enum IndexError {
