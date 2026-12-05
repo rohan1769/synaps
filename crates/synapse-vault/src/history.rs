@@ -110,6 +110,23 @@ impl History {
         Ok(out)
     }
 
+    /// Store content without a log entry (e.g. sync's merge bases, which aren't user-visible
+    /// history). Deduplicated with every other version.
+    pub fn store(&self, bytes: &[u8]) -> Result<ContentHash, VaultError> {
+        let hash = ContentHash::of(bytes);
+        let blob = self.blob_path(&hash);
+        if !blob.exists() {
+            std::fs::create_dir_all(blob.parent().expect("blob has parent")).map_err(|e| VaultError::io(&blob, e))?;
+            crate::write::atomic_replace(&blob, bytes)?;
+        }
+        Ok(hash)
+    }
+
+    /// Is this content in the store?
+    pub fn has(&self, hash: &ContentHash) -> bool {
+        self.blob_path(hash).exists()
+    }
+
     /// Content of a stored version.
     pub fn blob(&self, hash: &ContentHash) -> Result<Vec<u8>, VaultError> {
         let p = self.blob_path(hash);

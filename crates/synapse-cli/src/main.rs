@@ -94,6 +94,25 @@ enum Cmd {
         #[arg(long, default_value_t = 1)]
         seed: u64,
     },
+    /// Run the multi-device sync simulation (fake Drive, faults, crashes) and check invariants.
+    SyncSim {
+        /// First seed.
+        #[arg(long, default_value_t = 0)]
+        seed: u64,
+        /// How many consecutive seeds to run.
+        #[arg(long, default_value_t = 1)]
+        seeds: u64,
+        #[arg(long, default_value_t = 3)]
+        devices: usize,
+        #[arg(long, default_value_t = 300)]
+        steps: usize,
+        /// Disable remote faults and crashes.
+        #[arg(long)]
+        calm: bool,
+        /// Remote with real compare-and-swap (Dropbox/Graph-like) instead of Drive's emulation.
+        #[arg(long)]
+        cas: bool,
+    },
 }
 
 struct ScannedVault {
@@ -187,6 +206,36 @@ fn main() -> Result<()> {
             );
         }
         Cmd::Graph { vault, json } => graph_cmd(&vault, json.as_deref())?,
+        Cmd::SyncSim { seed, seeds, devices, steps, calm, cas } => {
+            use synapse_sync::testkit::sim::{SimConfig, run};
+            let cfg = SimConfig {
+                devices,
+                steps,
+                faults: !calm,
+                crashes: !calm,
+                case_insensitive: if devices > 2 { vec![devices - 1] } else { vec![] },
+                remote_cas: cas,
+            };
+            let t0 = std::time::Instant::now();
+            let (mut conflicts, mut merges, mut crashes) = (0, 0, 0);
+            for s in seed..seed + seeds {
+                match run(s, &cfg) {
+                    Ok(st) => {
+                        conflicts += st.conflicts;
+                        merges += st.merges;
+                        crashes += st.crashes;
+                    }
+                    Err(f) => {
+                        eprintln!("{f}");
+                        std::process::exit(1);
+                    }
+                }
+            }
+            println!(
+                "{seeds} seeds OK in {:.1}s: {conflicts} conflict copies, {merges} automatic merges, {crashes} crashes",
+                t0.elapsed().as_secs_f64()
+            );
+        }
         Cmd::Unresolved { vault } => {
             let (_v, idx) = open_indexed(&vault)?;
             for u in idx.unresolved_links()? {

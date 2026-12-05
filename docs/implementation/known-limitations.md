@@ -14,6 +14,10 @@
 | No macOS WebDriver E2E | tauri-driver limitation | Manual smoke tests on macOS |
 | Qdrant sidecar can't run on iOS | Mobile is post-M7 | `VectorStore` trait → Qdrant Edge / sqlite-vec |
 | Home widgets are fixed (not hideable/reorderable, as IA §Home allows); no suggestions count | Ship the useful overview first; suggestions arrive with the AI queue | M5 (suggestions), widget layout after user feedback |
+| Sync: empty folders don't sync (only files carry paths) | Simpler model; Drive folders are created on demand | If users ask |
+| Sync: a local rename *cycle* (a→b and b→a in one offline period) degrades to trash + re-create (both files kept, in trash and as new files) | Rare; safe either way | Two-phase rename via temp names |
+| Sync: `VaultFs::rename` checks the file's hash just before renaming (no atomic rename-if-unchanged on any OS) | Window of microseconds; a lost race only renames, never loses content | — |
+| Sync mass-delete guard thresholds: > 50 files, or > 20 % of synced files once at least 10 are deleted | Deleting 1 of 3 notes shouldn't prompt | Make configurable if needed |
 | Topic clusters at 20k notes take ~0.4 s on the UI thread; `local_graph` builds the full edge list (~0.25 s at 20k) | Only noticeable in very large vaults (see `spikes/graph-v2.md`) | Move to the worker / frontier query if reported |
 
 ## Open questions → spikes (M1.0)

@@ -14,7 +14,7 @@
 |---|---|---|
 | Rust unit | `cargo nextest`, `insta` snapshots, `proptest` | Markdown parsing (frontmatter round-trip, links, tasks, chunking), ID derivation, path confinement, secret redaction |
 | Rust integration | nextest + temp dirs + fixture vaults | Indexer end-to-end, rebuild equivalence, watcher + reconciler, job queue crash/resume, migrations |
-| Sync simulation | Fake `RemoteProvider` + deterministic scheduler + fault injection | Convergence, no-lost-writes, conflict handling, interrupted sync, rename/delete races, case collisions |
+| Sync simulation | Fake `RemoteProvider` + deterministic scheduler + fault injection (`synapse-sync::testkit`, `synapse sync-sim`) | Convergence, no-lost-writes, conflict handling, interrupted sync, rename/delete races, case collisions. 530 seeds per `cargo test`; run thousands with `just sync-sim 0 5000`. See `docs/architecture/sync-engine-plan.md` |
 | Qdrant integration | Real Qdrant (Docker in CI, sidecar locally) | Idempotent upserts, stale-point deletion, collection switch, loopback-only binding |
 | AI | Recorded fixtures (VCR-style) + a mock provider; a few live smoke tests behind a flag | Context assembly, citation mapping, suggestion-only writes, injection fixtures |
 | Retrieval eval | `synapse-cli eval` over labelled query sets | P@K, R@K, MRR, nDCG, latency, index time, storage, cost |

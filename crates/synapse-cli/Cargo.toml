@@ -16,6 +16,7 @@ synapse-core.workspace = true
 synapse-markdown.workspace = true
 synapse-vault.workspace = true
 synapse-index.workspace = true
+synapse-sync = { workspace = true, features = ["testkit"] }
 anyhow.workspace = true
 clap.workspace = true
 serde_json.workspace = true

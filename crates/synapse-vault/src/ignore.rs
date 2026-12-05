@@ -16,11 +16,22 @@ const IGNORED_NAMES: &[&str] = &[".DS_Store", "Thumbs.db", "desktop.ini", ".tmp.
 pub struct IgnoreRules {
     /// Extra folder names to skip (from settings).
     pub extra_dirs: Vec<String>,
+    /// Include `.synapse/` (vault.json, templates, shared settings, feedback logs). The index
+    /// skips it; sync must not (sync-architecture §2).
+    pub include_config: bool,
 }
 
 impl IgnoreRules {
+    /// Rules for sync: like the index's, but `.synapse/` is synced.
+    pub fn for_sync() -> Self {
+        Self { include_config: true, ..Self::default() }
+    }
+
     /// Is this folder name skipped entirely?
     pub fn is_ignored_dir(&self, name: &str) -> bool {
+        if self.include_config && name == ".synapse" {
+            return false;
+        }
         IGNORED_DIRS.contains(&name) || self.extra_dirs.iter().any(|d| d == name)
     }
 
@@ -65,5 +76,16 @@ mod tests {
         assert!(!ig("Notes/idea.md"));
         assert!(!ig("Attachments/scan.pdf"));
         assert!(!ig("my.git.notes.md"));
+    }
+
+    #[test]
+    fn sync_rules_include_synapse_config_only() {
+        let r = IgnoreRules::for_sync();
+        let ig = |s: &str| r.is_ignored(&VaultPath::new(s).unwrap());
+        assert!(!ig(".synapse/vault.json"));
+        assert!(!ig(".synapse/templates/Meeting.md"));
+        assert!(ig(".git/config"));
+        assert!(ig(".trash/old.md"));
+        assert!(ig("Notes/.synapse-tmp-abc"));
     }
 }

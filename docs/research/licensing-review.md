@@ -45,6 +45,7 @@ Copyleft risk key: **None** = permissive · **Low** = weak/file-level copyleft o
 | ort (ONNX Runtime bindings) | 2.0.0-rc.15 | MIT OR Apache-2.0 | None | Still RC; default feature downloads prebuilt ONNX Runtime binaries — pin and vendor for reproducible builds. |
 | ONNX Runtime (Microsoft) | — | MIT | None | Ships third-party notices (ThirdPartyNotices.txt) — include in app. |
 | rusqlite | 0.43.0 | MIT | None | `bundled` feature compiles SQLite. |
+| similar | 2.7.0 | Apache-2.0 | None | Line diffs for the sync engine's conservative diff3 merge (already in the tree via `insta`). Chosen over `diffy` to avoid a new dependency and to own the "no overlapping hunks" rule. |
 | sqlx | 0.9.1 | MIT OR Apache-2.0 | None | Choose one of rusqlite/sqlx; don't ship both. |
 | SQLite | — | Public domain | None | FTS5 included in bundled build. |
 | tantivy | 0.27.0 | MIT | None | Alternative to FTS5 for BM25; better ranking/fuzzy. |

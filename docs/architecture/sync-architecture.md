@@ -39,6 +39,8 @@ Built-in sync **refuses to enable** on a folder that another sync engine manages
 
 ## 5. Engine
 
+> Implementation: `crates/synapse-sync`; plan, decisions and simulation results in [sync-engine-plan](sync-engine-plan.md).
+
 ### 5.1 State (device-local SQLite; authoritative schema in research §5.3)
 `account`, `vault_link` (remote root, change cursor), `local_node`, `remote_node`, `base`, `journal` (intent log), `conflict`, `version` + `history` (content-addressed store). These **replace** the `sync_*` placeholders sketched in [data-model §6](data-model.md#6-sqlite-schema-device-local-synapsedb). The version store is shared with local file history.
 

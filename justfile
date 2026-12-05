@@ -51,6 +51,10 @@ search vault +query:
 tasks vault="fixtures/obsidian-compat":
     cargo run -q -p synapse-cli -- tasks "{{vault}}"
 
+# Multi-device sync simulation (fake Drive, faults, crashes): just sync-sim 0 5000
+sync-sim seed="0" seeds="1000" *flags="":
+    cargo run -q --release -p synapse-cli -- sync-sim --seed {{seed}} --seeds {{seeds}} {{flags}}
+
 # Graph benchmarks on synthetic 1k/5k/20k vaults (results: <dir>/ui-bench.md + console).
 # Vaults are kept in <dir> for reuse; open one in the app to read the graph's FPS meter.
 # Their indexes live in ~/.local/share/synapse/vaults/ like any other vault's.

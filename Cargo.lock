@@ -4403,6 +4403,7 @@ dependencies = [
  "synapse-core",
  "synapse-index",
  "synapse-markdown",
+ "synapse-sync",
  "synapse-vault",
  "tempfile",
  "walkdir",
@@ -4478,6 +4479,23 @@ dependencies = [
  "serde_yaml_ng",
  "synapse-core",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "synapse-sync"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "rusqlite",
+ "serde_json",
+ "similar",
+ "synapse-core",
+ "synapse-markdown",
+ "synapse-sync",
+ "synapse-vault",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
