@@ -18,6 +18,9 @@
 | Sync: a local rename *cycle* (a→b and b→a in one offline period) degrades to trash + re-create (both files kept, in trash and as new files) | Rare; safe either way | Two-phase rename via temp names |
 | Sync: `VaultFs::rename` checks the file's hash just before renaming (no atomic rename-if-unchanged on any OS) | Window of microseconds; a lost race only renames, never loses content | — |
 | Sync mass-delete guard thresholds: > 50 files, or > 20 % of synced files once at least 10 are deleted | Deleting 1 of 3 notes shouldn't prompt | Make configurable if needed |
+| Drive: one Google account per device; the CLI's `synapse sync` names conflict copies in UTC unless `--utc-offset` is given (the desktop app will pass the real offset) | First provider cut | Multi-account; app wiring |
+| Drive: joining an existing vault on a second device means copying `.synapse/vault.json` into an empty folder (no "link existing Drive vault" flow yet) | CLI-only stage | Link flow in the desktop app |
+| Drive: resumable uploads are sent in one PUT; an interrupted large upload restarts from zero | Simple; attachments are usually small | Chunked resume |
 | Topic clusters at 20k notes take ~0.4 s on the UI thread; `local_graph` builds the full edge list (~0.25 s at 20k) | Only noticeable in very large vaults (see `spikes/graph-v2.md`) | Move to the worker / frontier query if reported |
 
 ## Open questions → spikes (M1.0)

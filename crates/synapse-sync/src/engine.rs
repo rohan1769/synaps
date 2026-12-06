@@ -654,7 +654,9 @@ impl Engine {
             WriteOutcome::Raced { ours, lost } => {
                 // Emulated CAS lost a race: someone's revision landed between our pre-check and
                 // our upload. Pin it and keep it as a conflict copy, so nothing is lost.
-                self.rescue_raced(path, &ours.id, &lost)?;
+                for rev in &lost {
+                    self.rescue_raced(path, &ours.id, rev)?;
+                }
                 ours
             }
         };

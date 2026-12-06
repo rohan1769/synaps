@@ -82,8 +82,8 @@ file. Conflict copies are de-duplicated by content, so a repeated conflict step 
 5. `LocalFs` adapter over the real `Vault` (atomic CAS writes, history), with an end-to-end test on
    temp folders against `FakeRemote`.
 
-Next (week 3+): Google Drive client (OAuth PKCE + keyring, `drive.file`), wiring into `src-tauri`,
-status bar, conflict center.
+Next (week 3+): Google Drive client (OAuth PKCE + keyring, `drive.file`), done: see
+[drive-provider.md](drive-provider.md). Then wiring into `src-tauri`, status bar, conflict center.
 
 ## 5. Results (2026-12-05)
 

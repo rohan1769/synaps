@@ -386,7 +386,7 @@ impl RemoteProvider for FakeRemote {
                 return Ok(WriteOutcome::PreconditionFailed(current));
             }
             let ours = g.apply_content(id, bytes.to_vec()).expect("exists");
-            return g.after_apply(WriteOutcome::Raced { ours, lost });
+            return g.after_apply(WriteOutcome::Raced { ours, lost: vec![lost] });
         }
         let ours = g.apply_content(id, bytes.to_vec()).expect("exists");
         g.after_apply(WriteOutcome::Ok(ours))

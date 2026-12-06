@@ -10,6 +10,9 @@
 //!   synapse tasks <vault> [--all] [--due YYYY-MM-DD] [--in folder]
 //!   synapse unresolved <vault>
 //!   synapse graph <vault> [--json out.json]   graph size + query time (benchmarks)
+//! Google Drive sync:
+//!   synapse drive login|status|logout              sign in (browser), check, sign out (revokes)
+//!   synapse sync <vault> [--allow-mass-delete] [--every SECS]
 //! Benchmarks:
 //!   synapse gen-vault <dir> --notes N [--seed S]   deterministic synthetic vault
 
@@ -19,6 +22,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 
+mod drive;
 mod synth;
 use synapse_core::VaultPath;
 use synapse_index::{Index, OpenError, TaskFilter, VaultSession};
@@ -94,6 +98,29 @@ enum Cmd {
         #[arg(long, default_value_t = 1)]
         seed: u64,
     },
+    /// Google Drive account: sign in, check, sign out.
+    Drive {
+        #[command(subcommand)]
+        cmd: DriveCmd,
+        /// OAuth client JSON (default: $SYNAPSE_GOOGLE_CLIENT_FILE or ~/.config/synapse/google-oauth-client.json).
+        #[arg(long, global = true)]
+        client: Option<PathBuf>,
+    },
+    /// Sync a vault with Google Drive (My Drive/Synapse/<folder name>).
+    Sync {
+        vault: PathBuf,
+        /// Confirm a sync that deletes many files (the mass-delete guard paused it).
+        #[arg(long)]
+        allow_mass_delete: bool,
+        /// Keep running, syncing every SECS seconds.
+        #[arg(long)]
+        every: Option<u64>,
+        /// UTC offset in minutes for conflict-copy names (the desktop app supplies the real one).
+        #[arg(long, default_value_t = 0, allow_hyphen_values = true)]
+        utc_offset: i32,
+        #[arg(long)]
+        client: Option<PathBuf>,
+    },
     /// Run the multi-device sync simulation (fake Drive, faults, crashes) and check invariants.
     SyncSim {
         /// First seed.
@@ -113,6 +140,16 @@ enum Cmd {
         #[arg(long)]
         cas: bool,
     },
+}
+
+#[derive(Subcommand)]
+enum DriveCmd {
+    /// Sign in with Google in the browser (drive.file access only).
+    Login,
+    /// Show the signed-in account and test the connection.
+    Status,
+    /// Revoke Synapse's access and forget the account on this device.
+    Logout,
 }
 
 struct ScannedVault {
@@ -235,6 +272,14 @@ fn main() -> Result<()> {
                 "{seeds} seeds OK in {:.1}s: {conflicts} conflict copies, {merges} automatic merges, {crashes} crashes",
                 t0.elapsed().as_secs_f64()
             );
+        }
+        Cmd::Drive { cmd, client } => match cmd {
+            DriveCmd::Login => drive::login(client.as_deref())?,
+            DriveCmd::Status => drive::status(client.as_deref())?,
+            DriveCmd::Logout => drive::logout()?,
+        },
+        Cmd::Sync { vault, allow_mass_delete, every, utc_offset, client } => {
+            drive::sync(drive::SyncArgs { vault, client, allow_mass_delete, every, utc_offset })?
         }
         Cmd::Unresolved { vault } => {
             let (_v, idx) = open_indexed(&vault)?;

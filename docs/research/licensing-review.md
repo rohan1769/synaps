@@ -50,9 +50,11 @@ Copyleft risk key: **None** = permissive · **Low** = weak/file-level copyleft o
 | SQLite | — | Public domain | None | FTS5 included in bundled build. |
 | tantivy | 0.27.0 | MIT | None | Alternative to FTS5 for BM25; better ranking/fuzzy. |
 | tokio | 1.54.1 | MIT | None | |
-| reqwest | 0.13.5 | MIT OR Apache-2.0 | None | Use `rustls` feature to avoid OpenSSL (Apache-2.0 since 3.0 anyway). |
-| oauth2 | 5.0.0 | MIT OR Apache-2.0 | None | Google Drive OAuth (PKCE, loopback redirect). |
-| keyring | 4.2.0 | MIT OR Apache-2.0 | None | Repo moved to `open-source-cooperative/keyring-rs`; v4 API changes vs v3 — check backends (Secret Service on Linux). |
+| reqwest | 0.13.5 | MIT OR Apache-2.0 | None | Use `rustls` feature to avoid OpenSSL (Apache-2.0 since 3.0 anyway). **Adopted** in `synapse-gdrive` (blocking client; features `blocking, json, rustls, query, form`). |
+| rustls + aws-lc-rs / aws-lc-sys | via reqwest 0.13 | Apache-2.0 OR ISC OR MIT (rustls); ISC AND (Apache-2.0 OR ISC) AND OpenSSL-derived notices (aws-lc) | None | TLS for Drive. aws-lc carries OpenSSL/BoringSSL-derived notices: include its LICENSE in the app's third-party notices. Needs cmake/clang at build time (already installed). |
+| sha2, base64, getrandom, url | 0.10 / 0.23 / 0.3 / 2.5 | MIT OR Apache-2.0 | None | PKCE (S256 challenge, random verifier), OAuth URL building. Hand-written OAuth (~300 lines) instead of the `oauth2` crate: loopback server and token refresh are small, and it avoids an async stack. |
+| oauth2 | 5.0.0 | MIT OR Apache-2.0 | None | Evaluated for Google Drive OAuth; **not used** (own PKCE + loopback in `synapse-gdrive::oauth`). |
+| keyring | 4.2.0 | MIT OR Apache-2.0 | None | Repo moved to `open-source-cooperative/keyring-rs`; v4 API changes vs v3 — check backends (Secret Service on Linux). **Adopted** in `synapse-secrets` with default features (`v1`); verified against KWallet 6 (Secret Service). |
 | notify | 9.0.0 | CC0-1.0 (crates.io metadata) | Low | Historic metadata "CC0-1.0 OR Artistic-2.0" and a Fedora-legal thread noting some code CC0-only; both permissive. |
 
 ## 3. Markdown parsing (Rust side)

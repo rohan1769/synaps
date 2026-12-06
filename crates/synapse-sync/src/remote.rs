@@ -41,11 +41,11 @@ pub enum WriteOutcome {
     /// The remote no longer has the expected revision; nothing was written.
     PreconditionFailed(RemoteEntry),
     /// Emulated CAS only: our write succeeded, but the post-write audit found another revision
-    /// written between our pre-check and our upload. `lost` is that revision; the engine pins
-    /// it and preserves it as a conflict copy.
+    /// written between our pre-check and our upload. `lost` are those revisions (oldest first);
+    /// the engine pins each one and preserves it as a conflict copy.
     Raced {
         ours: RemoteEntry,
-        lost: Rev,
+        lost: Vec<Rev>,
     },
 }
 

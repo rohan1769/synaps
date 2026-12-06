@@ -16,6 +16,8 @@ synapse-markdown = { path = "crates/synapse-markdown" }
 synapse-vault = { path = "crates/synapse-vault" }
 synapse-index = { path = "crates/synapse-index" }
 synapse-sync = { path = "crates/synapse-sync" }
+synapse-secrets = { path = "crates/synapse-secrets" }
+synapse-gdrive = { path = "crates/synapse-gdrive" }
 anyhow = "1"
 blake3 = "1.8"
 clap = { version = "4.6", features = ["derive"] }
@@ -38,6 +40,12 @@ rusqlite_migration = "2.9"
 directories = "6"
 tempfile = "3.27"
 similar = "2.7"
+keyring = "4.2"
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls", "query", "form"] }
+sha2 = "0.10"
+base64 = "0.23"
+getrandom = "0.3"
+url = "2.5"
 # dev
 insta = { version = "1.49", features = ["json"] }
 proptest = "1.12"
