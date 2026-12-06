@@ -21,7 +21,7 @@
 | Topic clusters at 20k notes take ~0.4 s on the UI thread; `local_graph` builds the full edge list (~0.25 s at 20k) | Only noticeable in very large vaults (see `spikes/graph-v2.md`) | Move to the worker / frontier query if reported |
 
 ## Open questions → spikes (M1.0)
-1. **Blocker for M3:** are `drive.file` files created by install A visible to install B? (sync research §8)
+1. ~~**Blocker for M3:** are `drive.file` files created by install A visible to install B?~~ **Resolved (2026-12-06):** yes; see spikes/drive-file.md (also: no If-Match, trashed files accept writes).
 2. ~~CodeMirror 6 typing latency in WebKitGTK on NVIDIA/Wayland~~ **Resolved:** every keystroke within one frame; see spikes/editor-latency.md.
 3. ~~XDG GlobalShortcuts portal on KDE Plasma 6~~ **Resolved:** works (5/5 activations).
 4. ~~Qdrant sidecar measurements~~ **Resolved on Linux** (spikes/qdrant-sidecar.md); Windows shutdown handling still open.

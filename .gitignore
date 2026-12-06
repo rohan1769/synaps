@@ -17,3 +17,5 @@ src-tauri/binaries/
 Thumbs.db
 .idea/
 .vscode/
+# Google OAuth client files (keep outside the repo: ~/.config/synapse/)
+client_secret_*.json

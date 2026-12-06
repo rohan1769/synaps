@@ -6,7 +6,7 @@ Throwaway experiments that settle open questions before M1 code depends on them.
 |---|---|---|---|
 | (a) editor-latency | CodeMirror 6 typing latency in WebKitGTK on NVIDIA/Wayland (ADR-001 exit criterion: < 16 ms p95, 5k-line note) | Needs toolchain | Built after `pacman` install |
 | (b) wayland-shortcut | XDG GlobalShortcuts portal (`ashpd`) works on KDE Plasma 6 for quick capture | Needs toolchain | Built after `pacman` install |
-| (c) drive-file | **Blocker for ADR-003:** `drive.file` cross-device visibility, checksums, If-Match, generateIds | Ready, needs your Google Cloud client | see below |
+| (c) drive-file | **Blocker for ADR-003:** `drive.file` cross-device visibility, checksums, If-Match, generateIds | ✅ Done 2026-12-06 (`docs/implementation/spikes/drive-file.md`) | `SYNAPSE_GCP_CLIENT_FILE=~/.config/synapse/google-oauth-client.json python3 -I spikes/drive-file/drive_spike.py` |
 | (d) qdrant-sidecar | Startup time, RSS, filtered query latency, loopback-only binding, graceful shutdown | Ready | `bash spikes/qdrant-sidecar/run.sh 50000 384` (then `200000 384`) |
 
 ## (c) Google Cloud setup (≈ 10 minutes, one-off; this becomes Synapse's real OAuth project)

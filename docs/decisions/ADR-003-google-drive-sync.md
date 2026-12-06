@@ -1,6 +1,6 @@
 # ADR-003: Google Drive synchronisation — built-in engine, `drive.file` scope, three-way reconciliation
 
-- **Status:** Accepted (2026-11-28, M0 approval)
+- **Status:** Accepted (2026-11-28, M0 approval). The `drive.file` spike condition was met on 2026-12-06 ([spike write-up](../implementation/spikes/drive-file.md)).
 - **Date:** 2026-11-28
 - **Details:** [sync-architecture](../architecture/sync-architecture.md), [research](../research/google-drive-sync-research.md)
 
