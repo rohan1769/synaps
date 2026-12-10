@@ -7,6 +7,8 @@
 //! * Status changes update `status:` surgically and append a dated line to the note's `## Log`
 //!   section, so history stays readable as plain Markdown.
 
+use std::collections::BTreeMap;
+
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 use serde_json::Value;
@@ -18,6 +20,14 @@ use synapse_vault::{Expect, VaultError};
 use crate::journal::LocalNow;
 use crate::ops::OpError;
 use crate::{Index, Result, TaskFilter, TaskRow, VaultSession};
+
+/// Open tasks in `path` itself or (if it is a folder) anywhere below it: the same files the
+/// `tasks` filter's `path_prefix` selects.
+fn open_under(open: &BTreeMap<String, usize>, path: &str) -> usize {
+    // '0' is the character after '/', so this range is exactly the keys starting with "path/"
+    let below = open.range(format!("{path}/")..format!("{path}0")).map(|(_, n)| n).sum::<usize>();
+    open.get(path).copied().unwrap_or(0) + below
+}
 
 pub const PROJECT_STATUSES: [&str; 6] = ["idea", "planned", "active", "paused", "completed", "abandoned"];
 pub const PROJECTS_FOLDER: &str = "Projects";
@@ -122,7 +132,9 @@ impl Index {
             && dir.file_name() == project.file_stem()
         {
             let mut st = self.conn().prepare(
-                "SELECT path, title, note_type, mtime FROM documents WHERE path LIKE ?1 || '/%' AND path != ?2 AND kind = 'markdown'",
+                // a range on the primary key (not `LIKE 'dir/%'`, which scans every document per project)
+                "SELECT path, title, note_type, mtime FROM documents
+                 WHERE path >= ?1 || '/' AND path < ?1 || '0' AND path != ?2 AND kind = 'markdown'",
             )?;
             let rows = st.query_map(params![dir.as_str(), project.as_str()], |r| {
                 Ok(Member {
@@ -144,17 +156,28 @@ impl Index {
         Ok(out)
     }
 
-    fn summarize_project(&self, path: &str, title: String, mtime: Option<i64>) -> Result<ProjectSummary> {
+    /// Open tasks per file, from one grouped query. Callers count a project's tasks with
+    /// [`open_under`] instead of one `tasks` query per project and member: that was
+    /// projects x members full scans and froze Home for about a minute on a 26k-note vault.
+    fn open_task_counts(&self) -> Result<BTreeMap<String, usize>> {
+        let mut st = self
+            .conn()
+            .prepare("SELECT path, COUNT(*) FROM tasks WHERE status IN ('todo', 'in_progress') GROUP BY path")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as usize)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn summarize_project(
+        &self,
+        path: &str,
+        title: String,
+        mtime: Option<i64>,
+        open: &BTreeMap<String, usize>,
+    ) -> Result<ProjectSummary> {
         let vp = VaultPath::new(path).map_err(|e| crate::IndexError::Vault(VaultError::Watch(e.to_string())))?;
         let props = self.props_of(path)?;
         let members = self.project_members(&vp)?;
-        let mut open_tasks =
-            self.tasks(&TaskFilter { open_only: true, path_prefix: Some(path.into()), ..Default::default() })?.len();
-        for m in &members {
-            open_tasks += self
-                .tasks(&TaskFilter { open_only: true, path_prefix: Some(m.path.clone()), ..Default::default() })?
-                .len();
-        }
+        let open_tasks = open_under(open, path) + members.iter().map(|m| open_under(open, &m.path)).sum::<usize>();
         let last_activity = members.iter().filter_map(|m| m.mtime).chain(mtime).max();
         Ok(ProjectSummary {
             path: path.into(),
@@ -177,9 +200,10 @@ impl Index {
             .prepare("SELECT path, title, mtime FROM documents WHERE note_type = 'project' ORDER BY path")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
             .collect::<rusqlite::Result<_>>()?;
+        let open = self.open_task_counts()?;
         let mut out = vec![];
         for (path, title, mtime) in rows {
-            out.push(self.summarize_project(&path, title, mtime)?);
+            out.push(self.summarize_project(&path, title, mtime, &open)?);
         }
         out.sort_by(|a, b| b.last_activity.cmp(&a.last_activity).then(a.title.cmp(&b.title)));
         Ok(out)
@@ -195,7 +219,7 @@ impl Index {
             )
             .optional()?;
         let Some((title, mtime)) = row else { return Ok(None) };
-        let summary = self.summarize_project(project.as_str(), title, mtime)?;
+        let summary = self.summarize_project(project.as_str(), title, mtime, &self.open_task_counts()?)?;
         let members = self.project_members(project)?;
         let mut tasks =
             self.tasks(&TaskFilter { open_only: true, path_prefix: Some(project.to_string()), ..Default::default() })?;
@@ -422,6 +446,23 @@ mod tests {
     }
 
     #[test]
+    fn open_under_matches_the_file_or_folder_only() {
+        let open: BTreeMap<String, usize> = [
+            ("Projects/A.md", 1),
+            ("Projects/A/x.md", 2),
+            ("Projects/A/sub/y.md", 4),
+            ("Projects/AB.md", 8),
+            ("Projects/A0.md", 16),
+        ]
+        .into_iter()
+        .map(|(p, n)| (p.to_owned(), n))
+        .collect();
+        assert_eq!(open_under(&open, "Projects/A.md"), 1);
+        assert_eq!(open_under(&open, "Projects/A"), 6, "folder: everything below, not A.md, AB.md or A0.md");
+        assert_eq!(open_under(&open, "Projects/missing.md"), 0);
+    }
+
+    #[test]
     fn membership_explicit_and_folder_and_area() {
         let (_r, s) = session(&[
             ("Areas/Engineering.md", "---\ntype: area\n---\n# Engineering\n"),
@@ -447,6 +488,8 @@ mod tests {
             ]
         );
         assert_eq!(ov.tasks.len(), 2, "tasks from the project note and its members");
+        assert_eq!(ov.summary.open_tasks, 2, "summary counts the same tasks");
+        assert_eq!(s.index.projects().unwrap()[0].open_tasks, 2);
         assert_eq!(ov.tasks[0].text, "read paper", "dated tasks first");
         assert_eq!(ov.decisions.len(), 1);
         assert_eq!(ov.summary.area.as_deref(), Some("Areas/Engineering.md"));

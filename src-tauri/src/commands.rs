@@ -532,13 +532,13 @@ pub async fn paste_clipboard_image(
 
 // ---------- projects, areas, properties ----------
 
-#[tauri::command]
+#[tauri::command(async)] // off the UI thread: a big vault must not freeze the window
 #[specta::specta]
 pub fn list_projects(state: State<'_, AppState>) -> Res<Vec<ProjectInfo>> {
     state.with_session(|s| Ok(s.index.projects().map_err(CmdError::internal)?.into_iter().map(Into::into).collect()))
 }
 
-#[tauri::command]
+#[tauri::command(async)] // off the UI thread: a big vault must not freeze the window
 #[specta::specta]
 pub fn project_page(state: State<'_, AppState>, path: String) -> Res<ProjectPage> {
     let p = vpath(&path)?;
@@ -568,7 +568,7 @@ pub fn project_page(state: State<'_, AppState>, path: String) -> Res<ProjectPage
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)] // off the UI thread: a big vault must not freeze the window
 #[specta::specta]
 pub fn list_areas(state: State<'_, AppState>) -> Res<Vec<AreaInfo>> {
     state.with_session(|s| {
@@ -764,7 +764,7 @@ pub fn on_this_day(state: State<'_, AppState>, date: String) -> Res<Vec<JournalN
 // ---------- home ----------
 
 /// Home overview for the user's local date `today` (`YYYY-MM-DD`).
-#[tauri::command]
+#[tauri::command(async)] // off the UI thread: a big vault must not freeze the window
 #[specta::specta]
 pub fn home_overview(state: State<'_, AppState>, today: String) -> Res<HomeData> {
     state.with_session(|s| Ok(s.home(&today).map_err(CmdError::internal)?.into()))
