@@ -2,12 +2,17 @@
 // pauses that need a decision, and the conflict center).
 
 import { useCallback, useEffect, useState } from "react";
-import { Cloud, CloudOff, RefreshCw, TriangleAlert } from "lucide-react";
+import { Check, Cloud, CloudOff, FolderSync, GitMerge, LogIn, RefreshCw, TriangleAlert } from "lucide-react";
 import { asApiError, commands, events } from "../api";
 import type { DriveAccount, SyncConflict, SyncStatus } from "../bindings";
 import { relativeTime } from "../format";
 import { useApp } from "../store";
 import { Modal } from "./Modal";
+import { Switch } from "./Switch";
+
+type Tone = "ok" | "busy" | "warn" | "bad" | "off";
+
+const toneIcon = (tone: Tone) => (tone === "off" ? CloudOff : tone === "busy" ? RefreshCw : tone === "ok" ? Cloud : TriangleAlert);
 
 /** Minutes east of UTC: the backend has no timezone; this names conflict copies in local time. */
 export const utcOffset = () => -new Date().getTimezoneOffset();
@@ -21,7 +26,7 @@ const KIND_LABEL: Record<string, string> = {
   merged_append: "Added to on two devices: merged automatically",
 };
 
-export function syncLabel(s: SyncStatus | null): { text: string; tone: "ok" | "busy" | "warn" | "bad" | "off" } {
+export function syncLabel(s: SyncStatus | null): { text: string; tone: Tone } {
   if (!s || !s.enabled) return { text: "Sync off", tone: "off" };
   switch (s.state) {
     case "syncing":
@@ -51,7 +56,7 @@ export function SyncIndicator() {
     return () => window.clearInterval(t);
   }, []);
   const { text, tone } = syncLabel(sync);
-  const Icon = tone === "off" ? CloudOff : tone === "busy" ? RefreshCw : tone === "ok" ? Cloud : TriangleAlert;
+  const Icon = toneIcon(tone);
   const conflicts = sync?.open_conflicts ?? 0;
   return (
     <button
@@ -108,22 +113,33 @@ function AccountCard({ account, onChange }: { account: DriveAccount | null; onCh
   }
 
   return (
-    <section className="card">
-      <h2>Google Drive</h2>
+    <section className="card sync-card">
+      <h2 className="sync-card-title">Google Drive account</h2>
       {account.email ? (
         <>
-          <p className="hint">
-            Signed in as <strong>{account.name || account.email}</strong> ({account.email}). Synapse can only see the files it creates in your Drive.
-          </p>
-          <div className="row">
+          <div className="sync-account">
+            <span className="sync-avatar" aria-hidden>
+              {(account.name || account.email).trim().charAt(0).toUpperCase()}
+            </span>
+            <div className="sync-account-who">
+              <div className="sync-account-name">
+                {account.name || account.email}
+                <span className="sync-pill ok">
+                  <Check size={11} aria-hidden /> Connected
+                </span>
+              </div>
+              <div className="muted">{account.email}</div>
+            </div>
             <button onClick={() => setConfirmOut(true)}>Sign out…</button>
           </div>
+          <p className="hint">Synapse can only see the files it creates in your Drive.</p>
         </>
       ) : (
         <>
-          <p className="hint">Sign in to keep this vault in your Google Drive and on your other devices. Synapse only gets access to the files it creates.</p>
+          <p className="hint first">Sign in to keep this vault in your Google Drive and on your other devices. Synapse only gets access to the files it creates.</p>
           <div className="row">
-            <button className="primary" disabled={busy} onClick={() => void signIn()}>
+            <button className="primary with-icon" disabled={busy} onClick={() => void signIn()}>
+              <LogIn size={14} aria-hidden />
               {busy ? "Waiting for the browser…" : "Sign in with Google"}
             </button>
           </div>
@@ -207,9 +223,12 @@ function Conflicts({ refreshKey }: { refreshKey: number }) {
   }
 
   return (
-    <section className="card">
+    <section className="card sync-card">
       <div className="page-head">
-        <h2>Conflicts</h2>
+        <h2 className="sync-card-title">
+          <GitMerge size={15} aria-hidden /> Conflicts
+          {open.length > 0 && <span className="sync-pill bad">{open.length} open</span>}
+        </h2>
         {rows.length > open.length && (
           <button className="small" aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>
             {showAll ? "Show open conflicts only" : `Show history (${rows.length})`}
@@ -278,33 +297,45 @@ export function SyncView() {
     }
   }
 
-  const { text } = syncLabel(status);
+  const { text, tone } = syncLabel(status);
+  const StatusIcon = toneIcon(tone);
+  const busy = status?.state === "syncing" || status?.state === "starting";
   return (
     <div className="page sync-page">
       <div className="page-head">
         <h1>Sync</h1>
       </div>
+      <p className="sync-intro muted">Keep your notes in your own Google Drive and on your other devices. Your Markdown files stay the source of truth.</p>
       <AccountCard account={account} onChange={setAccount} />
       {signedIn && (
-        <section className="card">
-          <h2>This vault</h2>
-          <label className="check">
-            <input type="checkbox" checked={!!status?.enabled} onChange={(e) => void setEnabled(e.target.checked)} />
-            Sync “{vault?.name}” with Google Drive (<span className="mono">My Drive/Synapse/{vault?.name}</span>)
-          </label>
-          {status?.enabled && (
-            <>
-              <p className="hint" role="status">
-                {text}
-                {status.message && status.state !== "paused" ? ` · ${status.message}` : ""}
-              </p>
-              <div className="row">
-                <button disabled={status.state === "syncing" || status.state === "starting"} onClick={() => void syncNow()}>
-                  Sync now
-                </button>
+        <section className="card sync-card">
+          <div className="sync-vault">
+            <span className={`sync-vault-icon${status?.enabled ? " on" : ""}`} aria-hidden>
+              <FolderSync size={18} />
+            </span>
+            <div className="sync-vault-text">
+              <div className="sync-vault-name">
+                Sync “{vault?.name}”
               </div>
-            </>
+              <div className="muted">
+                to <span className="mono sync-path">My Drive/Synapse/{vault?.name}</span>
+              </div>
+            </div>
+            <Switch checked={!!status?.enabled} onChange={(on) => void setEnabled(on)} label={`Sync “${vault?.name}” with Google Drive`} />
+          </div>
+          {status?.enabled && (
+            <div className={`sync-status ${tone}`}>
+              <StatusIcon size={15} aria-hidden className={busy ? "spin" : undefined} />
+              <div className="sync-status-text" role="status">
+                <span>{text}</span>
+                {status.message && status.state !== "paused" && <span className="muted">{status.message}</span>}
+              </div>
+              <button className="with-icon" disabled={busy} onClick={() => void syncNow()}>
+                <RefreshCw size={13} aria-hidden /> Sync now
+              </button>
+            </div>
           )}
+          {!status?.enabled && <p className="hint">Sync is off for this vault on this device. Turn it on to upload it and keep it up to date.</p>}
         </section>
       )}
       {status?.enabled && <PauseBanner status={status} />}
