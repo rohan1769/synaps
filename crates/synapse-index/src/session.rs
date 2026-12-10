@@ -33,7 +33,8 @@ pub enum OpenError {
 }
 
 pub struct VaultSession {
-    pub vault: Vault,
+    /// Shared with the sync engine (`synapse_sync::vault_fs::VaultFs`); all writes are CAS-checked.
+    pub vault: std::sync::Arc<Vault>,
     pub index: Index,
     pub scanner: Scanner,
     data_dir: PathBuf,
@@ -66,7 +67,7 @@ impl VaultSession {
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
         scanner.rules = IgnoreRules::default();
-        Ok(Self { vault, index, scanner, data_dir })
+        Ok(Self { vault: std::sync::Arc::new(vault), index, scanner, data_dir })
     }
 
     pub fn data_dir(&self) -> &Path {

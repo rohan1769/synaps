@@ -696,3 +696,57 @@ impl From<synapse_index::Graph> for GraphData {
 pub struct VaultChanged {
     pub paths: Vec<String>,
 }
+
+// ---- Google Drive sync ----
+
+/// Google Drive connection of this device.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct DriveAccount {
+    /// `false` if this build/device has no Google OAuth client configured: sync can't be offered.
+    pub configured: bool,
+    pub email: Option<String>,
+    pub name: Option<String>,
+}
+
+/// Why sync stopped before changing anything; needs the user.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct SyncPause {
+    /// `vault_missing` | `vault_mismatch` | `remote_missing` | `mass_delete`
+    pub kind: String,
+    pub deletes: Option<u32>,
+    pub total: Option<u32>,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct SyncStatus {
+    /// `off` | `starting` | `syncing` | `idle` | `paused` | `offline` | `needs_sign_in` | `error`
+    pub state: String,
+    /// Sync is switched on for this vault on this device.
+    pub enabled: bool,
+    pub account: Option<String>,
+    pub message: Option<String>,
+    /// Unix ms of the last complete sync in this session.
+    pub last_synced_ms: Option<f64>,
+    pub pause: Option<SyncPause>,
+    pub open_conflicts: u32,
+}
+
+/// Emitted whenever the sync status changes.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
+pub struct SyncStatusChanged(pub SyncStatus);
+
+/// A conflict or automatic merge, for the conflict center.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct SyncConflict {
+    pub id: u32,
+    /// `edit_edit` | `create_create` | `rename_rename` | `raced_overwrite` | `merged` | `merged_append`
+    pub kind: String,
+    pub path: String,
+    /// The conflict copy holding the other version (none for automatic merges).
+    pub copy_path: Option<String>,
+    /// Unix ms.
+    pub at: f64,
+    /// `open` | `resolved`
+    pub status: String,
+}

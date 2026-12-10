@@ -358,6 +358,11 @@ impl Store<'_> {
         Ok(self.conn.last_insert_rowid())
     }
 
+    /// Mark a conflict `open` or `resolved` (the conflict center). Returns `false` if no such row.
+    pub fn set_conflict_status(&self, id: i64, status: &str) -> Result<bool> {
+        Ok(self.conn.execute("UPDATE conflict SET status = ?2 WHERE id = ?1", params![id, status])? == 1)
+    }
+
     pub fn conflicts(&self) -> Result<Vec<ConflictRow>> {
         let mut stmt = self.conn.prepare("SELECT id, kind, path, copy_path, at, status FROM conflict ORDER BY id")?;
         let rows = stmt.query_map([], |r| {
@@ -388,6 +393,18 @@ fn base_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<BaseRow> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn conflicts_can_be_resolved_from_a_second_connection() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut engine_side = State::open(&dir.path().join("sync.db")).unwrap();
+        let p = VaultPath::new("a.md").unwrap();
+        let id = engine_side.tx(|s| s.add_conflict("edit_edit", &p, None, 1)).unwrap();
+        let ui_side = State::open(&dir.path().join("sync.db")).unwrap();
+        assert!(ui_side.read().set_conflict_status(id, "resolved").unwrap());
+        assert!(!ui_side.read().set_conflict_status(id + 100, "resolved").unwrap());
+        assert_eq!(engine_side.read().conflicts().unwrap()[0].status, "resolved");
+    }
 
     #[test]
     fn base_round_trip_and_transactions_roll_back() {

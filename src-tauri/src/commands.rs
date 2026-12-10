@@ -78,8 +78,9 @@ pub async fn open_vault(app: AppHandle, state: State<'_, AppState>, path: String
     .map_err(CmdError::internal)??;
     let (session, info, root) = opened;
     recent::remember(&info.name, &info.root);
-    let open = start_watcher(app, root.clone(), Arc::new(Mutex::new(session)));
+    let open = start_watcher(app.clone(), root.clone(), Arc::new(Mutex::new(session)));
     *state.current.lock().expect("state lock") = Some(open); // drops (and stops) any previous vault
+    crate::sync_cmd::on_vault_opened(&app, &state);
     Ok(info)
 }
 

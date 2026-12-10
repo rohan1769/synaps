@@ -6,6 +6,8 @@ mod commands;
 mod dto;
 mod recent;
 mod state;
+mod sync;
+mod sync_cmd;
 
 use tauri::Manager;
 use tauri_specta::{Builder, collect_commands, collect_events};
@@ -73,8 +75,17 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::toggle_task_at,
             commands::graph_global,
             commands::graph_local,
+            sync_cmd::drive_account,
+            sync_cmd::drive_sign_in,
+            sync_cmd::drive_sign_out,
+            sync_cmd::sync_status,
+            sync_cmd::sync_set_enabled,
+            sync_cmd::sync_now,
+            sync_cmd::sync_confirm_deletes,
+            sync_cmd::sync_conflicts,
+            sync_cmd::sync_set_conflict_resolved,
         ])
-        .events(collect_events![dto::VaultChanged])
+        .events(collect_events![dto::VaultChanged, dto::SyncStatusChanged])
 }
 
 fn main() {

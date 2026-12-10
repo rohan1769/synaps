@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fuzzyScore } from "../components/Modal";
 import { summarize } from "../diagnostics";
+import { syncLabel } from "../components/Sync";
 import { DAILY_RE, localDay, localNow } from "../time";
 
 describe("fuzzyScore", () => {
@@ -34,5 +35,18 @@ describe("diagnostics summary", () => {
     const s = summarize([5, 8, 12, 16, 17, 40]);
     expect(s).toContain("6 keys");
     expect(s).toContain("1 missed frame");
+  });
+});
+
+describe("syncLabel", () => {
+  const st = (state: string, enabled = true) => ({ state, enabled, account: null, message: null, last_synced_ms: null, pause: null, open_conflicts: 0 });
+  it("maps engine states to short status-bar labels", () => {
+    expect(syncLabel(null)).toEqual({ text: "Sync off", tone: "off" });
+    expect(syncLabel(st("idle", false)).tone).toBe("off");
+    expect(syncLabel(st("syncing")).tone).toBe("busy");
+    expect(syncLabel({ ...st("idle"), last_synced_ms: Date.now() - 10_000 }).text).toBe("Synced just now");
+    expect(syncLabel(st("paused")).tone).toBe("warn");
+    expect(syncLabel(st("offline")).text).toBe("Offline");
+    expect(syncLabel(st("needs_sign_in")).tone).toBe("bad");
   });
 });

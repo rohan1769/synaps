@@ -7,6 +7,7 @@ import type { ProjectInfo, TaskItem } from "../bindings";
 import { EMPTY_FILTER } from "../store";
 import { openToday } from "../actions";
 import { captureShowSummary, measureTyping, sampleNote, summarize } from "../diagnostics";
+import { utcOffset } from "./Sync";
 import { useApp } from "../store";
 import { NewAreaDialog, NewProjectDialog } from "./Projects";
 import { NewDecisionDialog } from "./Decisions";
@@ -135,6 +136,13 @@ export function useCommands(onQuickSwitcher: () => void, onOpenDialog: (d: Dialo
     { id: "paste-image", label: "Paste image from clipboard into note", hint: "Ctrl+Shift+V", enabled: !!openPath, run: () => requestNoteAction("paste-image") },
     { id: "history", label: "Show history of current note…", enabled: !!openPath, run: () => requestNoteAction("history") },
     { id: "delete", label: "Delete current note…", enabled: !!openPath, run: () => requestNoteAction("delete") },
+    { id: "sync", label: "Show sync and conflicts", enabled: true, run: () => setMainView("sync") },
+    {
+      id: "sync-now",
+      label: "Sync now",
+      enabled: !!useApp.getState().sync?.enabled,
+      run: () => void commands.syncNow(utcOffset()).then(useApp.getState().setSync).catch((e) => flash(asApiError(e).message)),
+    },
     { id: "vault", label: "Switch vault…", enabled: true, run: closeVault },
     {
       id: "diag-note",

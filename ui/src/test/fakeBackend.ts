@@ -17,6 +17,8 @@ export interface FakeOptions {
   noTemplates?: boolean;
   /** Home overview with nothing due (fresh vault). */
   homeEmpty?: boolean;
+  /** Google Drive: "signed_out" (default), "on" (signed in, syncing, one conflict), "paused" (mass-delete guard), "unconfigured". */
+  sync?: "signed_out" | "on" | "paused" | "unconfigured";
 }
 
 const hashOf = (s: string) => {
@@ -94,7 +96,56 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       return await fn(...a);
     };
 
+  const syncMode = opts.sync ?? "signed_out";
+  const account = { configured: syncMode !== "unconfigured", email: syncMode === "on" || syncMode === "paused" ? "me@example.com" : null, name: "Me" as string | null };
+  const syncStatus = {
+    state: syncMode === "paused" ? "paused" : syncMode === "on" ? "idle" : "off",
+    enabled: syncMode === "on" || syncMode === "paused",
+    account: account.email,
+    message: syncMode === "paused" ? "This sync would delete 60 of 100 synced files. Nothing was deleted yet." : null,
+    last_synced_ms: syncMode === "on" ? Date.now() - 60_000 : null,
+    pause: syncMode === "paused" ? { kind: "mass_delete", deletes: 60, total: 100, message: "This sync would delete 60 of 100 synced files. Nothing was deleted yet." } : null,
+    open_conflicts: syncMode === "on" ? 1 : 0,
+  };
+  const conflicts = [
+    { id: 2, kind: "edit_edit", path: "Beta.md", copy_path: "Beta (conflict 2026-12-06 1031 laptop).md", at: Date.now() - 3_600_000, status: "open" },
+    { id: 1, kind: "merged", path: "Projects/Alpha.md", copy_path: null, at: Date.now() - 7_200_000, status: "open" },
+  ];
+  const emitSync = () => listeners.get("sync-status-changed")?.forEach((l) => l({ payload: { ...syncStatus } }));
+
   const commands: Commands = {
+    driveAccount: track("driveAccount", () => ({ ...account })),
+    driveSignIn: track("driveSignIn", () => {
+      account.email = "me@example.com";
+      return { ...account };
+    }),
+    driveSignOut: track("driveSignOut", () => {
+      account.email = null;
+      syncStatus.enabled = false;
+      syncStatus.state = "off";
+      emitSync();
+      return { ...account };
+    }),
+    syncStatus: track("syncStatus", () => ({ ...syncStatus })),
+    syncSetEnabled: track("syncSetEnabled", (enabled: boolean, _offset: number) => {
+      syncStatus.enabled = enabled;
+      syncStatus.state = enabled ? "idle" : "off";
+      emitSync();
+      return { ...syncStatus };
+    }),
+    syncNow: track("syncNow", (_offset: number) => {
+      syncStatus.state = "syncing";
+      emitSync();
+      return { ...syncStatus };
+    }),
+    syncConfirmDeletes: track("syncConfirmDeletes", () => null),
+    syncConflicts: track("syncConflicts", () => (syncStatus.enabled ? conflicts.map((c) => ({ ...c })) : [])),
+    syncSetConflictResolved: track("syncSetConflictResolved", (id: number, resolved: boolean) => {
+      const c = conflicts.find((x) => x.id === id);
+      if (!c) throw err("not_found", "no such conflict");
+      c.status = resolved ? "resolved" : "open";
+      return null;
+    }),
     openVault: track("openVault", (_path: string, _init: boolean) => {
       if (opts.openVaultFails) throw err("internal", "vault folder is gone");
       vaultOpen = true;
@@ -347,6 +398,14 @@ export function createFakeBackend(opts: FakeOptions = {}) {
   } satisfies Commands;
 
   const events = {
+    syncStatusChanged: {
+      listen: async (cb: Listener) => {
+        const set = listeners.get("sync-status-changed") ?? new Set();
+        set.add(cb);
+        listeners.set("sync-status-changed", set);
+        return () => set.delete(cb);
+      },
+    },
     vaultChanged: {
       listen: async (cb: Listener) => {
         const set = listeners.get("vault-changed") ?? new Set();

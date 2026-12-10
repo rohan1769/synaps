@@ -129,10 +129,27 @@ export const commands = {
 	graphGlobal: (types: string[], hideOrphans: boolean, hideArchived: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GraphData_Serialize>("graph_global", { types, hideOrphans, hideArchived }, options),
 	/**  Notes within `depth` (1–3) hops of `center`. */
 	graphLocal: (center: string, depth: number, options?: InvokeOptions) => __TAURI_INVOKE<GraphData_Serialize>("graph_local", { center, depth }, options),
+	driveAccount: (options?: InvokeOptions) => __TAURI_INVOKE<DriveAccount_Serialize>("drive_account", undefined, options),
+	/**  Browser sign-in (opens the system browser; waits up to 5 minutes). */
+	driveSignIn: (options?: InvokeOptions) => __TAURI_INVOKE<DriveAccount_Serialize>("drive_sign_in", undefined, options),
+	/**  Stop syncing, revoke Synapse's Google access and forget the account on this device. */
+	driveSignOut: (options?: InvokeOptions) => __TAURI_INVOKE<DriveAccount_Serialize>("drive_sign_out", undefined, options),
+	syncStatus: (options?: InvokeOptions) => __TAURI_INVOKE<SyncStatus_Serialize>("sync_status", undefined, options),
+	/**  Switch Drive sync on or off for the open vault on this device. */
+	syncSetEnabled: (enabled: boolean, utcOffsetMinutes: number, options?: InvokeOptions) => __TAURI_INVOKE<SyncStatus_Serialize>("sync_set_enabled", { enabled, utcOffsetMinutes }, options),
+	/**  Sync now (also retries after "sign in again" or an error). */
+	syncNow: (utcOffsetMinutes: number, options?: InvokeOptions) => __TAURI_INVOKE<SyncStatus_Serialize>("sync_now", { utcOffsetMinutes }, options),
+	/**  The user confirmed a sync the mass-delete guard paused: run it once with the deletes. */
+	syncConfirmDeletes: (options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_confirm_deletes", undefined, options),
+	/**  Conflicts and automatic merges, newest first. */
+	syncConflicts: (options?: InvokeOptions) => __TAURI_INVOKE<SyncConflict_Serialize[]>("sync_conflicts", undefined, options),
+	/**  Mark a conflict resolved (or open again). */
+	syncSetConflictResolved: (id: number, resolved: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_set_conflict_resolved", { id, resolved }, options),
 };
 
 /** Events */
 export const events = {
+	syncStatusChanged: makeEvent<SyncStatusChanged_Serialize, SyncStatusChanged_Deserialize>("sync-status-changed"),
 	vaultChanged: makeEvent<VaultChanged, VaultChanged>("vault-changed"),
 };
 
@@ -292,6 +309,25 @@ export type DoneTaskInfo = {
 	line: number,
 	text: string,
 	done: string,
+};
+
+/**  Google Drive connection of this device. */
+export type DriveAccount = DriveAccount_Serialize | DriveAccount_Deserialize;
+
+/**  Google Drive connection of this device. */
+export type DriveAccount_Deserialize = {
+	/**  `false` if this build/device has no Google OAuth client configured: sync can't be offered. */
+	configured: boolean,
+	email?: string | null,
+	name?: string | null,
+};
+
+/**  Google Drive connection of this device. */
+export type DriveAccount_Serialize = {
+	/**  `false` if this build/device has no Google OAuth client configured: sync can't be offered. */
+	configured: boolean,
+	email: string | null,
+	name: string | null,
 };
 
 export type Facet = {
@@ -730,6 +766,95 @@ export type SearchResult_Serialize = {
 	note_type: string | null,
 	/**  Unix ms. */
 	mtime: number | null,
+};
+
+/**  A conflict or automatic merge, for the conflict center. */
+export type SyncConflict = SyncConflict_Serialize | SyncConflict_Deserialize;
+
+/**  A conflict or automatic merge, for the conflict center. */
+export type SyncConflict_Deserialize = {
+	id: number,
+	/**  `edit_edit` | `create_create` | `rename_rename` | `raced_overwrite` | `merged` | `merged_append` */
+	kind: string,
+	path: string,
+	/**  The conflict copy holding the other version (none for automatic merges). */
+	copy_path?: string | null,
+	/**  Unix ms. */
+	at: number | null,
+	/**  `open` | `resolved` */
+	status: string,
+};
+
+/**  A conflict or automatic merge, for the conflict center. */
+export type SyncConflict_Serialize = {
+	id: number,
+	/**  `edit_edit` | `create_create` | `rename_rename` | `raced_overwrite` | `merged` | `merged_append` */
+	kind: string,
+	path: string,
+	/**  The conflict copy holding the other version (none for automatic merges). */
+	copy_path: string | null,
+	/**  Unix ms. */
+	at: number | null,
+	/**  `open` | `resolved` */
+	status: string,
+};
+
+/**  Why sync stopped before changing anything; needs the user. */
+export type SyncPause = SyncPause_Serialize | SyncPause_Deserialize;
+
+/**  Why sync stopped before changing anything; needs the user. */
+export type SyncPause_Deserialize = {
+	/**  `vault_missing` | `vault_mismatch` | `remote_missing` | `mass_delete` */
+	kind: string,
+	deletes?: number | null,
+	total?: number | null,
+	message: string,
+};
+
+/**  Why sync stopped before changing anything; needs the user. */
+export type SyncPause_Serialize = {
+	/**  `vault_missing` | `vault_mismatch` | `remote_missing` | `mass_delete` */
+	kind: string,
+	deletes: number | null,
+	total: number | null,
+	message: string,
+};
+
+export type SyncStatus = SyncStatus_Serialize | SyncStatus_Deserialize;
+
+/**  Emitted whenever the sync status changes. */
+export type SyncStatusChanged = SyncStatusChanged_Serialize | SyncStatusChanged_Deserialize;
+
+/**  Emitted whenever the sync status changes. */
+export type SyncStatusChanged_Deserialize = SyncStatus_Deserialize;
+
+/**  Emitted whenever the sync status changes. */
+export type SyncStatusChanged_Serialize = SyncStatus_Serialize;
+
+export type SyncStatus_Deserialize = {
+	/**  `off` | `starting` | `syncing` | `idle` | `paused` | `offline` | `needs_sign_in` | `error` */
+	state: string,
+	/**  Sync is switched on for this vault on this device. */
+	enabled: boolean,
+	account?: string | null,
+	message?: string | null,
+	/**  Unix ms of the last complete sync in this session. */
+	last_synced_ms?: number | null,
+	pause?: SyncPause_Deserialize | null,
+	open_conflicts: number,
+};
+
+export type SyncStatus_Serialize = {
+	/**  `off` | `starting` | `syncing` | `idle` | `paused` | `offline` | `needs_sign_in` | `error` */
+	state: string,
+	/**  Sync is switched on for this vault on this device. */
+	enabled: boolean,
+	account: string | null,
+	message: string | null,
+	/**  Unix ms of the last complete sync in this session. */
+	last_synced_ms: number | null,
+	pause: SyncPause_Serialize | null,
+	open_conflicts: number,
 };
 
 export type TaskInfo = TaskInfo_Serialize | TaskInfo_Deserialize;

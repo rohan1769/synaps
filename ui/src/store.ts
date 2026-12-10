@@ -3,14 +3,14 @@
 
 import { create } from "zustand";
 import { asApiError, commands, type FileItem, type RecentVault, type VaultInfo } from "./api";
-import type { SearchFilterInput } from "./bindings";
+import type { SearchFilterInput, SyncStatus } from "./bindings";
 
 export const EMPTY_FILTER: SearchFilterInput = { types: [], folder: null, project: null, tags: [], modified_after: null, modified_before: null };
 
 export type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 export type SidebarView = "files" | "search";
 export type NoteAction = "rename" | "delete" | "history" | "paste-image" | "toggle-mode";
-export type MainView = "home" | "journal" | "note" | "inbox" | "resources" | "archive" | "projects" | "areas" | "tasks" | "decisions" | "graph";
+export type MainView = "home" | "journal" | "note" | "inbox" | "resources" | "archive" | "projects" | "areas" | "tasks" | "decisions" | "graph" | "sync";
 
 interface AppStore {
   vault: VaultInfo | null;
@@ -55,6 +55,9 @@ interface AppStore {
   setInboxCount(n: number): void;
   refreshInboxCount(): Promise<void>;
   showDiagnostic(text: string | null): void;
+  /** Google Drive sync status of the open vault (null until first fetched). */
+  sync: SyncStatus | null;
+  setSync(s: SyncStatus): void;
 }
 
 export const useApp = create<AppStore>((set, get) => ({
@@ -75,6 +78,7 @@ export const useApp = create<AppStore>((set, get) => ({
   searchQuery: "",
   searchFilter: EMPTY_FILTER,
   diagnostic: null,
+  sync: null,
 
   async loadRecent() {
     set({ recent: await commands.recentVaults() });
@@ -152,6 +156,10 @@ export const useApp = create<AppStore>((set, get) => ({
 
   showDiagnostic(diagnostic) {
     set({ diagnostic });
+  },
+
+  setSync(sync) {
+    set({ sync });
   },
 
   setSaveState(saveState) {

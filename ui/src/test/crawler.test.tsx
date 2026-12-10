@@ -114,6 +114,11 @@ const SCENARIOS: Scenario[] = [
       await act(async () => useApp.getState().setMainView("journal"));
     },
   })),
+  ...(["signed_out", "on", "paused", "unconfigured"] as const).map((m) => ({
+    name: `sync (${m})`,
+    fake: { sync: m },
+    enter: async ({ useApp }: typeof import("../store")) => void (await act(async () => useApp.getState().setMainView("sync"))),
+  })),
   { name: "resources", fake: {}, enter: async ({ useApp }) => void (await act(async () => useApp.getState().setMainView("resources"))) },
   { name: "archive", fake: {}, enter: async ({ useApp }) => void (await act(async () => useApp.getState().setMainView("archive"))) },
   {

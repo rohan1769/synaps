@@ -404,7 +404,7 @@ fn open_session(root: &Path, init: bool) -> Result<VaultSession> {
     })
 }
 
-fn open_indexed(root: &Path) -> Result<(Vault, Index)> {
+fn open_indexed(root: &Path) -> Result<(std::sync::Arc<Vault>, Index)> {
     let session = open_session(root, false)?;
     if !session.data_dir().join("scanner.json").exists() {
         bail!("no index yet — run `synapse index {}` first", root.display());

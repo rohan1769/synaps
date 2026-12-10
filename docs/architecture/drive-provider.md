@@ -1,6 +1,6 @@
 # Google Drive provider (`synapse-gdrive`, `synapse-secrets`): M3 week 3
 
-> Status: **done** (2026-12-06), live-tested against real Drive · Design: [sync-architecture](sync-architecture.md), [ADR-003](../decisions/ADR-003-google-drive-sync.md), [G6 spike](../implementation/spikes/drive-file.md), [engine plan](sync-engine-plan.md)
+> Status: **done** (2026-12-06), live-tested against real Drive; wired into the desktop app (§5) · Design: [sync-architecture](sync-architecture.md), [ADR-003](../decisions/ADR-003-google-drive-sync.md), [G6 spike](../implementation/spikes/drive-file.md), [engine plan](sync-engine-plan.md)
 
 ## 1. Problem
 
@@ -96,11 +96,22 @@ synapse drive login
 cargo test -p synapse-gdrive --test live -- --ignored --nocapture --test-threads 1
 ```
 
-## 5. Next
+## 5. Desktop app wiring (2026-12-06)
 
-- Wire into `src-tauri`: an engine thread per open vault, sync triggered by the watcher and a poll timer,
-  the device's real UTC offset, and the sign-in flow in the UI.
-- Status bar indicator and conflict center (`conflict` table rows; kinds `edit_edit`, `create_create`,
-  `rename_rename`, `raced_overwrite`, `merged`, `merged_append`).
+| Piece | Where |
+|---|---|
+| Sync worker: one thread per open vault running the engine; cycles on local changes (3 s quiet, max 30 s debounce), a 60 s poll, "Sync now", or a confirmed mass delete; backoff when offline (30 s → 10 min); stops on auth errors until the user acts | `src-tauri/src/sync.rs` |
+| Commands: `drive_account`, `drive_sign_in` (system browser via the opener plugin), `drive_sign_out`, `sync_status`, `sync_set_enabled`, `sync_now`, `sync_confirm_deletes`, `sync_conflicts`, `sync_set_conflict_resolved`; event `SyncStatusChanged` | `src-tauri/src/sync_cmd.rs`, `dto.rs` |
+| Per-vault opt-in (`sync-settings.json`) in the device's app-data dir, never in the vault | `sync.rs` `Settings` |
+| `VaultSession.vault` is now an `Arc<Vault>` shared by the editor and the engine; every write on both sides is compare-and-swap, so neither can overwrite the other unseen | `synapse-index::session` |
+| UTC offset from the UI (`-getTimezoneOffset()`), used only for conflict-copy names | `utcOffset()` in `Sync.tsx` |
+| Status-bar indicator (Synced 2 min ago / Syncing… / Offline / Sync paused / Sync: sign in, plus the open-conflict count) | `SyncIndicator` |
+| Sync page: account (sign in/out), this vault's switch, Sync now, pause banner (mass delete needs explicit confirmation; others "Try again"), **conflict center** (open both versions, mark resolved; history incl. automatic merges) | `SyncView` (`mainView = "sync"`, palette: "Show sync and conflicts", "Sync now") |
+
+States: `off`, `starting`, `syncing`, `idle`, `paused`, `offline`, `needs_sign_in`, `error`.
+
+## 6. Next
+
+- User check in the real app: sign in from the Sync page, switch sync on, edit on two devices.
 - "Link existing Drive vault" on a second device: list folders tagged `synapseVaultId`, download the sentinel.
 - Picker spike (adopt an existing Drive folder); switch the consent screen to *In production* before daily use.

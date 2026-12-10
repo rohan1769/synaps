@@ -31,6 +31,7 @@ import { ensureTodayExists, openToday, resetEnsuredDay } from "./actions";
 import { NoteEditor } from "./components/NoteEditor";
 import { CommandPalette, type DialogKind, PaletteDialogs, QuickSwitcher, SearchEverywhere } from "./components/Palettes";
 import { FilesPanel, SearchPanel } from "./components/Sidebar";
+import { SyncIndicator, SyncView, useSyncStatus } from "./components/Sync";
 import { Welcome } from "./components/Welcome";
 import { useApp, type SaveState } from "./store";
 
@@ -61,6 +62,7 @@ function StatusBar() {
         </span>
       )}
       <span className="spacer" />
+      <SyncIndicator />
       <button className="link" onClick={closeVault}>
         Switch vault
       </button>
@@ -97,6 +99,7 @@ function Workspace() {
   const { sidebar, setSidebar, openPath, refreshFiles, requestNoteAction, mainView, setMainView, inboxCount, refreshInboxCount, diagnostic, showDiagnostic } =
     useApp();
   const [palette, setPalette] = useState<"switcher" | "commands" | "everything" | null>(null);
+  useSyncStatus();
   const [paletteDialog, setPaletteDialog] = useState<DialogKind | null>(null);
 
   // FR-16: today's daily note exists from the first open of the day (and after midnight)
@@ -227,6 +230,8 @@ function Workspace() {
           <ProjectsView />
         ) : mainView === "areas" ? (
           <AreasView />
+        ) : mainView === "sync" ? (
+          <SyncView />
         ) : openPath && isImagePath(openPath) ? (
           <ImageViewer path={openPath} />
         ) : openPath ? (
