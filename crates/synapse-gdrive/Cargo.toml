@@ -10,6 +10,7 @@ rust-version.workspace = true
 [dependencies]
 synapse-sync.workspace = true
 synapse-secrets.workspace = true
+synapse-vault.workspace = true
 base64.workspace = true
 getrandom.workspace = true
 reqwest.workspace = true
@@ -23,7 +24,6 @@ directories.workspace = true
 
 [dev-dependencies]
 synapse-core.workspace = true
-synapse-vault.workspace = true
 tempfile.workspace = true
 
 [lints]

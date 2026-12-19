@@ -8,6 +8,7 @@
 //! | [`mapping`] | Drive JSON → engine model (pure) |
 //! | [`audit`] | post-write revision audit for emulated compare-and-swap (pure) |
 //! | [`provider`] | [`DriveProvider`]: the engine's `RemoteProvider` |
+//! | [`vaults`] | vaults already on Drive; download a vault's sentinel to link it on another device |
 //!
 //! Scope is `drive.file` only: the app sees the files it created, nothing else in the user's Drive.
 
@@ -17,6 +18,8 @@ pub mod audit;
 pub mod mapping;
 pub mod oauth;
 pub mod provider;
+pub mod vaults;
 
 pub use account::{AccountError, AccountFile, DriveUser, connect, load_client, sign_in, sign_out};
 pub use provider::DriveProvider;
+pub use vaults::DriveVault;

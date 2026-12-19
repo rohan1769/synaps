@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { asApiError } from "../api";
 import { useApp } from "../store";
+import { DriveLink } from "./DriveLink";
 
 export function Welcome() {
   const { recent, loadRecent, openVault } = useApp();
@@ -64,6 +65,8 @@ export function Welcome() {
       )}
 
       {error && <p className="error" role="alert">{error}</p>}
+
+      {!pendingInit && <DriveLink disabled={busy} onOpenLocal={(root) => void tryOpen(root)} />}
 
       {recent.length > 0 && !pendingInit && (
         <section className="card">

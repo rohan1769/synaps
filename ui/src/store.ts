@@ -36,6 +36,8 @@ interface AppStore {
 
   loadRecent(): Promise<void>;
   openVault(root: string, init: boolean): Promise<{ notAVault: boolean }>;
+  /** Make the empty folder `root` this device's copy of a Drive vault, sync it and open it. */
+  linkDriveVault(folderId: string, root: string): Promise<void>;
   closeVault(): void;
   refreshFiles(): Promise<void>;
   setSidebar(v: SidebarView): void;
@@ -60,7 +62,15 @@ interface AppStore {
   setSync(s: SyncStatus): void;
 }
 
-export const useApp = create<AppStore>((set, get) => ({
+export const useApp = create<AppStore>((set, get) => {
+  /** Show a freshly opened vault. */
+  const opened = async (vault: VaultInfo) => {
+    set({ vault, openPath: null, saveState: "saved", message: null, expanded: new Set(), mainView: "home", searchQuery: "", searchFilter: EMPTY_FILTER });
+    await get().refreshFiles();
+    await get().refreshInboxCount();
+    await get().loadRecent();
+  };
+  return {
   vault: null,
   recent: [],
   files: [],
@@ -87,10 +97,7 @@ export const useApp = create<AppStore>((set, get) => ({
   async openVault(root, init) {
     try {
       const vault = await commands.openVault(root, init);
-      set({ vault, openPath: null, saveState: "saved", message: null, expanded: new Set(), mainView: "home", searchQuery: "", searchFilter: EMPTY_FILTER });
-      await get().refreshFiles();
-      await get().refreshInboxCount();
-      await get().loadRecent();
+      await opened(vault);
       return { notAVault: false };
     } catch (e) {
       const err = asApiError(e);
@@ -98,6 +105,10 @@ export const useApp = create<AppStore>((set, get) => ({
       set({ message: err.message });
       throw err;
     }
+  },
+
+  async linkDriveVault(folderId, root) {
+    await opened(await commands.driveLinkVault(folderId, root));
   },
 
   closeVault() {
@@ -187,4 +198,5 @@ export const useApp = create<AppStore>((set, get) => ({
     for (let i = 1; i < parts.length; i++) expanded.add(parts.slice(0, i).join("/"));
     set({ expanded });
   },
-}));
+};
+});

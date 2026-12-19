@@ -39,9 +39,9 @@ pub struct DriveProvider {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct FileList {
-    #[serde(default)]
-    files: Vec<DriveFile>,
+struct FileList<T> {
+    #[serde(default = "Vec::new")]
+    files: Vec<T>,
     next_page_token: Option<String>,
 }
 
@@ -85,11 +85,20 @@ impl DriveProvider {
 
     /// All files matching `q`, following pagination.
     fn list(&self, q: Option<&str>) -> Result<Vec<DriveFile>, Failure> {
+        self.list_fields(q, FILE_FIELDS)
+    }
+
+    /// All files matching `q` with the given per-file `fields`, following pagination.
+    pub(crate) fn list_fields<T: serde::de::DeserializeOwned>(
+        &self,
+        q: Option<&str>,
+        file_fields: &str,
+    ) -> Result<Vec<T>, Failure> {
         let mut out = Vec::new();
         let mut page: Option<String> = None;
         loop {
-            let fields = format!("nextPageToken,files({FILE_FIELDS})");
-            let resp: FileList = self.api.json("files.list", true, |c| {
+            let fields = format!("nextPageToken,files({file_fields})");
+            let resp: FileList<T> = self.api.json("files.list", true, |c| {
                 let mut r = c.get(self.files_url()).query(&[
                     ("spaces", "drive"),
                     ("pageSize", "1000"),

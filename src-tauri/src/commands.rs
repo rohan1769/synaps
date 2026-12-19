@@ -53,7 +53,11 @@ fn vault_info(session: &VaultSession, root: &std::path::Path) -> Res<VaultInfo> 
 #[tauri::command]
 #[specta::specta]
 pub async fn open_vault(app: AppHandle, state: State<'_, AppState>, path: String, init: bool) -> Res<VaultInfo> {
-    let root = PathBuf::from(&path);
+    open_vault_at(&app, &state, PathBuf::from(&path), init).await
+}
+
+/// Open `root` as the current vault (shared by `open_vault` and linking a Drive vault).
+pub async fn open_vault_at(app: &AppHandle, state: &AppState, root: PathBuf, init: bool) -> Res<VaultInfo> {
     let opened = tauri::async_runtime::spawn_blocking(move || -> Res<(VaultSession, VaultInfo, PathBuf)> {
         let mut session = VaultSession::open(&root, init).map_err(|e| match e {
             OpenError::NotAVault(p) => CmdError::new(
@@ -80,7 +84,7 @@ pub async fn open_vault(app: AppHandle, state: State<'_, AppState>, path: String
     recent::remember(&info.name, &info.root);
     let open = start_watcher(app.clone(), root.clone(), Arc::new(Mutex::new(session)));
     *state.current.lock().expect("state lock") = Some(open); // drops (and stops) any previous vault
-    crate::sync_cmd::on_vault_opened(&app, &state);
+    crate::sync_cmd::on_vault_opened(app, state);
     Ok(info)
 }
 

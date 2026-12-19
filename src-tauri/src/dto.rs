@@ -708,6 +708,20 @@ pub struct DriveAccount {
     pub name: Option<String>,
 }
 
+/// A vault this Google account has synced to Drive (for linking it on this device).
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct DriveVaultItem {
+    /// The vault's Drive folder.
+    pub folder_id: String,
+    pub vault_id: String,
+    /// The folder's name on Drive.
+    pub name: String,
+    /// RFC 3339, as Drive reports it.
+    pub modified: Option<String>,
+    /// A folder on this device that already holds this vault (from the recent vaults).
+    pub local_root: Option<String>,
+}
+
 /// Why sync stopped before changing anything; needs the user.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct SyncPause {

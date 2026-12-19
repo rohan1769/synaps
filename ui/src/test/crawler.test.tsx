@@ -53,6 +53,17 @@ interface Scenario {
 
 const SCENARIOS: Scenario[] = [
   { name: "welcome (no vault)", fake: { vaultOpen: false, recent: [] } },
+  { name: "welcome, Drive not configured", fake: { vaultOpen: false, recent: [], sync: "unconfigured" } },
+  {
+    name: "welcome, Drive vaults listed",
+    fake: { vaultOpen: false, recent: [], sync: "on" },
+    enter: async () => {
+      await settle();
+      const b = [...document.querySelectorAll<HTMLButtonElement>("button")].find((x) => x.textContent === "Link a vault from Google Drive…");
+      if (!b) throw new Error("no link button");
+      await act(async () => void fireEvent.click(b));
+    },
+  },
   {
     name: "welcome with recent vaults",
     // currentVault=null and auto-open fails → stays on welcome with the recent list

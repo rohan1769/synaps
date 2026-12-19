@@ -1,13 +1,18 @@
 //! IPC commands for Google Drive: account (sign in/out) and sync of the open vault.
 
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::Duration;
 
+use synapse_gdrive::vaults::{LinkError, StaleState};
+use synapse_gdrive::{AccountError, DriveProvider};
 use synapse_secrets::KeyringStore;
-use synapse_sync::State as SyncState;
+use synapse_sync::{RemoteError, State as SyncState};
+use synapse_vault::{Vault, VaultError};
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::dto::{CmdError, DriveAccount, SyncConflict, SyncStatus};
+use crate::dto::{CmdError, DriveAccount, DriveVaultItem, SyncConflict, SyncStatus, VaultInfo};
 use crate::state::{AppState, OpenVault};
 use crate::sync::{self, Msg, Settings};
 
@@ -100,6 +105,105 @@ pub async fn drive_sign_out(app: AppHandle, state: State<'_, AppState>) -> Res<D
         apply(&app, open);
     }
     Ok(account_info())
+}
+
+fn remote_error(e: RemoteError) -> CmdError {
+    match e {
+        RemoteError::Auth(_) => CmdError::new("needs_sign_in", "Google Drive needs you to sign in again"),
+        RemoteError::Transient(_) => CmdError::new("offline", "Can't reach Google Drive. Check your connection."),
+        other => CmdError::new("drive", other.to_string()),
+    }
+}
+
+fn connect() -> Res<DriveProvider> {
+    let client = sync::client()
+        .ok_or_else(|| CmdError::new("not_configured", "Google Drive isn't configured on this device"))?;
+    let file = sync::account_file().ok_or_else(|| CmdError::internal("cannot find the config directory"))?;
+    synapse_gdrive::connect(&client, &KeyringStore, &file).map(|(_, p)| p).map_err(|e| match e {
+        AccountError::NotSignedIn => CmdError::new("needs_sign_in", "Sign in to Google Drive first"),
+        AccountError::Remote(r) => remote_error(r),
+        other => CmdError::new("drive", other.to_string()),
+    })
+}
+
+/// Vault ID → a recent vault folder on this device that holds it.
+fn local_roots() -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    for r in crate::recent::list() {
+        if let Ok(Some(m)) = Vault::manifest_at(std::path::Path::new(&r.root)) {
+            out.entry(m.id.to_string()).or_insert(r.root);
+        }
+    }
+    out
+}
+
+/// The vaults this Google account has synced to Drive.
+#[tauri::command(async)]
+#[specta::specta]
+pub fn drive_vaults() -> Res<Vec<DriveVaultItem>> {
+    let found = connect()?.list_vaults().map_err(remote_error)?;
+    let local = local_roots();
+    Ok(found
+        .into_iter()
+        .map(|v| DriveVaultItem {
+            local_root: local.get(&v.vault_id).cloned(),
+            folder_id: v.folder.0,
+            vault_id: v.vault_id,
+            name: v.name,
+            modified: v.modified,
+        })
+        .collect())
+}
+
+/// Make the empty folder `path` this device's copy of the Drive vault in `folder_id`, switch
+/// sync on for it and open it. The first sync downloads the notes.
+#[tauri::command]
+#[specta::specta]
+pub async fn drive_link_vault(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    folder_id: String,
+    path: String,
+) -> Res<VaultInfo> {
+    let root = PathBuf::from(&path);
+    let target = root.clone();
+    tauri::async_runtime::spawn_blocking(move || -> Res<()> {
+        let provider = connect()?;
+        let vault = provider
+            .list_vaults()
+            .map_err(remote_error)?
+            .into_iter()
+            .find(|v| v.folder.0 == folder_id)
+            .ok_or_else(|| CmdError::new("not_found", "That vault is no longer on Google Drive"))?;
+        // Old sync state with no copy of the vault in use here (e.g. its folder was deleted) is
+        // moved aside; with a copy in use, linking a second one is refused.
+        if let Some(existing) = local_roots().get(&vault.vault_id) {
+            return Err(CmdError::new(
+                "already_on_device",
+                format!("This vault is already on this device in {existing}. Open it from the recent vaults."),
+            ));
+        }
+        let data_dir =
+            |m: &synapse_vault::VaultManifest| synapse_index::vault_data_dir(m.id).map_err(|e| e.to_string());
+        let manifest = synapse_gdrive::vaults::link(&provider, &vault, &target, data_dir, StaleState::MoveAside)
+            .map_err(|e| match e {
+                LinkError::Vault(VaultError::NotEmpty(_)) => {
+                    CmdError::new("not_empty", "That folder isn't empty. Choose an empty folder (or make a new one).")
+                }
+                LinkError::Vault(VaultError::AlreadyAVault(_)) => {
+                    CmdError::new("already_a_vault", "That folder is already a Synapse vault. Choose an empty folder.")
+                }
+                LinkError::Remote(r) => remote_error(r),
+                LinkError::NoSentinel => CmdError::new("not_ready", e.to_string()),
+                other => CmdError::new("link_failed", other.to_string()),
+            })?;
+        let dir = synapse_index::vault_data_dir(manifest.id).map_err(CmdError::internal)?;
+        Settings { enabled: true }.save(&dir).map_err(CmdError::internal)?;
+        Ok(())
+    })
+    .await
+    .map_err(CmdError::internal)??;
+    crate::commands::open_vault_at(&app, &state, root, false).await
 }
 
 #[tauri::command]

@@ -126,6 +126,17 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       emitSync();
       return { ...account };
     }),
+    driveVaults: track("driveVaults", () => {
+      if (!account.email) throw err("needs_sign_in", "Sign in to Google Drive first");
+      return [
+        { folder_id: "f-personal", vault_id: "01PERSONAL0000000000000000", name: "Personal", modified: "2026-12-01T10:00:00.000Z", local_root: null },
+        { folder_id: "f-test", vault_id: "01TESTVAULT0000000000000000", name: "Test vault", modified: "2026-12-05T10:00:00.000Z", local_root: "/tmp/test-vault" },
+      ];
+    }),
+    driveLinkVault: track("driveLinkVault", (_folderId: string, _path: string) => {
+      vaultOpen = true;
+      return vault();
+    }),
     syncStatus: track("syncStatus", () => ({ ...syncStatus })),
     syncSetEnabled: track("syncSetEnabled", (enabled: boolean, _offset: number) => {
       syncStatus.enabled = enabled;

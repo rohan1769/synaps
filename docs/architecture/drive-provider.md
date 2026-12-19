@@ -110,8 +110,34 @@ cargo test -p synapse-gdrive --test live -- --ignored --nocapture --test-threads
 
 States: `off`, `starting`, `syncing`, `idle`, `paused`, `offline`, `needs_sign_in`, `error`.
 
-## 6. Next
+## 6. Link an existing Drive vault on another device (2026-12-19)
 
-- User check in the real app: sign in from the Sync page, switch sync on, edit on two devices.
-- "Link existing Drive vault" on a second device: list folders tagged `synapseVaultId`, download the sentinel.
-- Picker spike (adopt an existing Drive folder); switch the consent screen to *In production* before daily use.
+**Problem.** A second device could join a vault only by copying `.synapse/vault.json` by hand.
+
+**Flow.** Welcome screen → "Already use Synapse on another device?" (shown only when Drive is configured)
+→ sign in if needed → the vaults on this Google account → **Link…** → choose an empty folder → the vault
+opens with sync on, and the first cycle downloads the notes. A vault already in this device's recent list
+shows **Open** instead.
+
+| Step | Where |
+|---|---|
+| List vaults: every non-trashed folder (cheap under `drive.file`) whose `appProperties.synapseVaultId` is set; one entry per vault ID, lowest folder ID (the one `ensure_root` syncs with) | `synapse-gdrive::vaults::list_vaults` |
+| Download `<vault>/.synapse/vault.json` and check its `id` equals the tag | `download_sentinel`, `check_sentinel` |
+| Write **the same bytes** into the chosen folder. Refuse a folder that holds anything (no accidental mixing of unrelated files into a vault), or is already a vault | `synapse-vault::Vault::adopt_manifest` |
+| Sync state this device already has for the vault: **refused** if a recent vault folder holds it (sync that one); otherwise `sync.db` is **moved aside** (`sync.db.replaced-<ms>`, never deleted), because a stale base would make the empty folder look like "everything was deleted" | `vaults::link` (`StaleState`), `drive_link_vault` |
+| Pin `remote_root` in the new `sync.db` to the chosen folder; switch sync on in `sync-settings.json`; open the vault | `vaults::link`, `src-tauri/src/sync_cmd.rs` |
+
+Because the sentinel is byte-identical on both sides and there is no base, the first reconcile pulls
+everything: no conflicts, no deletes, and the mass-delete guard can't trigger.
+
+CLI: `synapse drive vaults`, `synapse drive link <vault-id> <dir> [--replace-state]`, then `synapse sync <dir>`.
+
+Tests: pure listing/sentinel tests (`vaults.rs`), `adopt_manifest` tests (`synapse-vault`), live test
+`link_existing_vault_on_a_second_device` (opt-in, real Drive: list → link → refused second link → first sync
+equals device A, no conflicts), crawler scenarios for the Welcome card (Drive unconfigured → no card;
+signed in → vault list).
+
+## 7. Next
+
+- User check: run the live tests (incl. the new link test) and link a vault in the app on a second device or folder.
+- Picker spike (adopt a Drive folder Synapse didn't create; script ready in `spikes/drive-picker/`); switch the consent screen to *In production* before daily use.

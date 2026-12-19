@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
+use synapse_gdrive::vaults::StaleState;
 use synapse_gdrive::{AccountFile, DriveProvider};
 use synapse_index::vault_data_dir;
 use synapse_secrets::KeyringStore;
@@ -47,6 +48,44 @@ pub fn status(client: Option<&Path>) -> Result<()> {
         Ok(_) => println!("Connection: OK (scope drive.file)"),
         Err(e) => println!("Connection: FAILED: {e}"),
     }
+    Ok(())
+}
+
+fn connect(client: Option<&Path>) -> Result<DriveProvider> {
+    let cfg = synapse_gdrive::load_client(client)?;
+    Ok(synapse_gdrive::connect(&cfg, &KeyringStore, &account_file()?)?.1)
+}
+
+pub fn vaults(client: Option<&Path>) -> Result<()> {
+    let found = connect(client)?.list_vaults()?;
+    if found.is_empty() {
+        println!("No Synapse vaults on this Google Drive yet.");
+    }
+    for v in found {
+        println!("{}  {}  (modified {})", v.vault_id, v.name, v.modified.as_deref().unwrap_or("?"));
+    }
+    Ok(())
+}
+
+pub fn link(client: Option<&Path>, vault_id: &str, dir: &Path, replace_state: bool) -> Result<()> {
+    let provider = connect(client)?;
+    let vault = provider
+        .list_vaults()?
+        .into_iter()
+        .find(|v| v.vault_id == vault_id)
+        .with_context(|| format!("no vault {vault_id} on this Google Drive (see `synapse drive vaults`)"))?;
+    let stale = if replace_state { StaleState::MoveAside } else { StaleState::Refuse };
+    let data_dir = |m: &synapse_vault::VaultManifest| vault_data_dir(m.id).map_err(|e| e.to_string());
+    match synapse_gdrive::vaults::link(&provider, &vault, dir, data_dir, stale) {
+        Ok(_) => {}
+        Err(synapse_gdrive::vaults::LinkError::AlreadyOnDevice) => bail!(
+            "this device already has sync state for {:?}. If another folder here syncs it, use that one; \
+             if that copy is gone, run again with --replace-state",
+            vault.name
+        ),
+        Err(e) => return Err(e.into()),
+    }
+    println!("Linked {:?} into {}. Run `synapse sync {}` to download it.", vault.name, dir.display(), dir.display());
     Ok(())
 }
 

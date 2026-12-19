@@ -221,3 +221,57 @@ fn emulated_cas_on_real_drive() {
     let page = drive.changes_since(&cursor).unwrap();
     assert!(!page.more || !page.next.0.is_empty());
 }
+
+#[test]
+#[ignore = "talks to the real Google Drive; run with --ignored after `synapse drive login`"]
+fn link_existing_vault_on_a_second_device() {
+    use synapse_gdrive::vaults::{LinkError, StaleState, link};
+    let drive = provider();
+    let name = unique("synapse-live");
+    let mut a = device("laptop", &name, &drive, None);
+    let mut cleanup = TrashOnDrop(drive.clone(), None);
+    a.vault.write_text(&p("Notes/Hello.md"), "# Hello\n", Expect::Absent).unwrap();
+    sync(&mut a);
+    cleanup.1 = a.engine.state().read().root().unwrap();
+
+    // B finds the vault by its tag and links it into a new, empty folder
+    let found = drive.list_vaults().unwrap();
+    let v = found.iter().find(|v| v.vault_id == a.vault.id().to_string()).expect("vault listed");
+    assert_eq!(v.name, name);
+    assert_eq!(Some(&v.folder), cleanup.1.as_ref());
+    let parent = tempfile::tempdir().unwrap();
+    let root = parent.path().join("linked");
+    let data = tempfile::tempdir().unwrap();
+    let data_dir = data.path().to_path_buf();
+    let m = link(&drive, v, &root, |_| Ok(data_dir.clone()), StaleState::Refuse).unwrap();
+    assert_eq!(m.id, a.vault.id());
+    assert_eq!(
+        std::fs::read(root.join(".synapse/vault.json")).unwrap(),
+        std::fs::read(a.vault.root().join(".synapse/vault.json")).unwrap(),
+        "the sentinel is copied byte for byte"
+    );
+    // a second link with that sync state is refused
+    let other = parent.path().join("again");
+    assert!(matches!(
+        link(&drive, v, &other, |_| Ok(data_dir.clone()), StaleState::Refuse),
+        Err(LinkError::AlreadyOnDevice)
+    ));
+    assert!(!other.join(".synapse").exists());
+
+    // the first sync downloads everything, without conflicts
+    let vault = Arc::new(Vault::open(&root, data.path(), false).unwrap());
+    let r: Arc<dyn RemoteProvider> = drive.clone();
+    let state = State::open(&data.path().join("sync.db")).unwrap();
+    assert_eq!(state.read().root().unwrap().as_ref(), Some(&v.folder), "points at the chosen folder");
+    let engine = Engine::new(
+        Box::new(VaultFs::new(vault.clone())),
+        r,
+        state,
+        Box::new(SystemEnv { utc_offset_minutes: 0 }),
+        EngineConfig::new(vault.id().to_string(), &name, "desktop"),
+    );
+    let mut b = Device { vault, engine, _dirs: (parent, data) };
+    sync(&mut b);
+    assert_eq!(files(&a), files(&b));
+    assert!(b.engine.state().read().conflicts().unwrap().is_empty());
+}

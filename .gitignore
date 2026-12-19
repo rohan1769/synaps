@@ -19,3 +19,4 @@ Thumbs.db
 .vscode/
 # Google OAuth client files (keep outside the repo: ~/.config/synapse/)
 client_secret_*.json
+__pycache__/

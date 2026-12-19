@@ -12,6 +12,10 @@ pub enum VaultError {
     },
     #[error("{0} is not a directory")]
     NotADirectory(PathBuf),
+    #[error("{0} is not empty; choose an empty folder")]
+    NotEmpty(PathBuf),
+    #[error("{0} is already a Synapse vault")]
+    AlreadyAVault(PathBuf),
     #[error("{0} is not a Synapse vault (no .synapse/vault.json)")]
     NotAVault(PathBuf),
     #[error("invalid .synapse/vault.json: {0}")]

@@ -12,6 +12,8 @@
 //!   synapse graph <vault> [--json out.json]   graph size + query time (benchmarks)
 //! Google Drive sync:
 //!   synapse drive login|status|logout              sign in (browser), check, sign out (revokes)
+//!   synapse drive vaults                           vaults this account synced to Drive
+//!   synapse drive link <vault-id> <dir>            copy one into an empty folder (then `synapse sync <dir>`)
 //!   synapse sync <vault> [--allow-mass-delete] [--every SECS]
 //! Benchmarks:
 //!   synapse gen-vault <dir> --notes N [--seed S]   deterministic synthetic vault
@@ -150,6 +152,18 @@ enum DriveCmd {
     Status,
     /// Revoke Synapse's access and forget the account on this device.
     Logout,
+    /// List the vaults this account has synced to Google Drive.
+    Vaults,
+    /// Set up an empty folder as this device's copy of a vault on Drive (then run `synapse sync <dir>`).
+    Link {
+        /// The vault ID (from `synapse drive vaults`).
+        vault_id: String,
+        /// An empty or new folder.
+        dir: PathBuf,
+        /// This device has old sync state for the vault but no copy in use: move it aside.
+        #[arg(long)]
+        replace_state: bool,
+    },
 }
 
 struct ScannedVault {
@@ -277,6 +291,10 @@ fn main() -> Result<()> {
             DriveCmd::Login => drive::login(client.as_deref())?,
             DriveCmd::Status => drive::status(client.as_deref())?,
             DriveCmd::Logout => drive::logout()?,
+            DriveCmd::Vaults => drive::vaults(client.as_deref())?,
+            DriveCmd::Link { vault_id, dir, replace_state } => {
+                drive::link(client.as_deref(), &vault_id, &dir, replace_state)?
+            }
         },
         Cmd::Sync { vault, allow_mass_delete, every, utc_offset, client } => {
             drive::sync(drive::SyncArgs { vault, client, allow_mass_delete, every, utc_offset })?

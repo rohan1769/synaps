@@ -78,6 +78,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             sync_cmd::drive_account,
             sync_cmd::drive_sign_in,
             sync_cmd::drive_sign_out,
+            sync_cmd::drive_vaults,
+            sync_cmd::drive_link_vault,
             sync_cmd::sync_status,
             sync_cmd::sync_set_enabled,
             sync_cmd::sync_now,

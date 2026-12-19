@@ -98,6 +98,32 @@ impl Vault {
         Ok(Self { root, manifest, history })
     }
 
+    /// Make an empty folder (created if missing) a copy of an existing vault by writing the
+    /// manifest bytes downloaded from that vault's remote, unchanged: the first sync then sees
+    /// identical content on both sides. Refuses a folder that holds anything, so a link never
+    /// mixes unrelated files into a vault.
+    pub fn adopt_manifest(root: &Path, bytes: &[u8]) -> Result<VaultManifest, VaultError> {
+        let manifest: VaultManifest =
+            serde_json::from_slice(bytes).map_err(|e| VaultError::BadManifest(e.to_string()))?;
+        if manifest.format > VAULT_FORMAT {
+            return Err(VaultError::UnsupportedFormat(manifest.format));
+        }
+        std::fs::create_dir_all(root).map_err(|e| VaultError::io(root, e))?;
+        if !root.is_dir() {
+            return Err(VaultError::NotADirectory(root.to_path_buf()));
+        }
+        if root.join(MANIFEST).exists() {
+            return Err(VaultError::AlreadyAVault(root.to_path_buf()));
+        }
+        if std::fs::read_dir(root).map_err(|e| VaultError::io(root, e))?.next().is_some() {
+            return Err(VaultError::NotEmpty(root.to_path_buf()));
+        }
+        let path = root.join(MANIFEST);
+        std::fs::create_dir_all(path.parent().expect("has parent")).map_err(|e| VaultError::io(&path, e))?;
+        write::atomic_replace(&path, bytes)?;
+        Ok(manifest)
+    }
+
     /// Read a folder's manifest without opening it. `Ok(None)` if it isn't a vault yet.
     pub fn manifest_at(root: &Path) -> Result<Option<VaultManifest>, VaultError> {
         let path = root.join(MANIFEST);
@@ -200,6 +226,37 @@ mod tests {
         let b = Vault::open(root.path(), data.path(), false).unwrap();
         assert_eq!(a.id(), b.id());
         assert!(root.path().join(".synapse/vault.json").exists());
+    }
+
+    #[test]
+    fn adopt_manifest_writes_the_exact_bytes_into_an_empty_folder() {
+        let parent = tempfile::tempdir().unwrap();
+        let root = parent.path().join("new vault");
+        let bytes = br#"{
+  "id": "01JF0000000000000000000000",
+  "format": 1
+}"#;
+        let m = Vault::adopt_manifest(&root, bytes).unwrap();
+        assert_eq!(m.format, 1);
+        assert_eq!(std::fs::read(root.join(".synapse/vault.json")).unwrap(), bytes);
+        // again: it is a vault now
+        assert!(matches!(Vault::adopt_manifest(&root, bytes), Err(VaultError::AlreadyAVault(_))));
+        let data = tempfile::tempdir().unwrap();
+        assert_eq!(Vault::open(&root, data.path(), false).unwrap().id(), m.id);
+    }
+
+    #[test]
+    fn adopt_manifest_refuses_non_empty_folders_and_bad_manifests() {
+        let root = tempfile::tempdir().unwrap();
+        let ok = br#"{"id":"01JF0000000000000000000000","format":1}"#;
+        std::fs::write(root.path().join("note.md"), "x").unwrap();
+        assert!(matches!(Vault::adopt_manifest(root.path(), ok), Err(VaultError::NotEmpty(_))));
+        assert!(!root.path().join(".synapse").exists());
+        let empty = tempfile::tempdir().unwrap();
+        assert!(matches!(Vault::adopt_manifest(empty.path(), b"{}"), Err(VaultError::BadManifest(_))));
+        let future = br#"{"id":"01JF0000000000000000000000","format":99}"#;
+        assert!(matches!(Vault::adopt_manifest(empty.path(), future), Err(VaultError::UnsupportedFormat(99))));
+        assert!(std::fs::read_dir(empty.path()).unwrap().next().is_none(), "nothing written on refusal");
     }
 
     #[test]

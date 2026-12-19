@@ -134,6 +134,13 @@ export const commands = {
 	driveSignIn: (options?: InvokeOptions) => __TAURI_INVOKE<DriveAccount_Serialize>("drive_sign_in", undefined, options),
 	/**  Stop syncing, revoke Synapse's Google access and forget the account on this device. */
 	driveSignOut: (options?: InvokeOptions) => __TAURI_INVOKE<DriveAccount_Serialize>("drive_sign_out", undefined, options),
+	/**  The vaults this Google account has synced to Drive. */
+	driveVaults: (options?: InvokeOptions) => __TAURI_INVOKE<DriveVaultItem_Serialize[]>("drive_vaults", undefined, options),
+	/**
+	 *  Make the empty folder `path` this device's copy of the Drive vault in `folder_id`, switch
+	 *  sync on for it and open it. The first sync downloads the notes.
+	 */
+	driveLinkVault: (folderId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<VaultInfo>("drive_link_vault", { folderId, path }, options),
 	syncStatus: (options?: InvokeOptions) => __TAURI_INVOKE<SyncStatus_Serialize>("sync_status", undefined, options),
 	/**  Switch Drive sync on or off for the open vault on this device. */
 	syncSetEnabled: (enabled: boolean, utcOffsetMinutes: number, options?: InvokeOptions) => __TAURI_INVOKE<SyncStatus_Serialize>("sync_set_enabled", { enabled, utcOffsetMinutes }, options),
@@ -328,6 +335,35 @@ export type DriveAccount_Serialize = {
 	configured: boolean,
 	email: string | null,
 	name: string | null,
+};
+
+/**  A vault this Google account has synced to Drive (for linking it on this device). */
+export type DriveVaultItem = DriveVaultItem_Serialize | DriveVaultItem_Deserialize;
+
+/**  A vault this Google account has synced to Drive (for linking it on this device). */
+export type DriveVaultItem_Deserialize = {
+	/**  The vault's Drive folder. */
+	folder_id: string,
+	vault_id: string,
+	/**  The folder's name on Drive. */
+	name: string,
+	/**  RFC 3339, as Drive reports it. */
+	modified?: string | null,
+	/**  A folder on this device that already holds this vault (from the recent vaults). */
+	local_root?: string | null,
+};
+
+/**  A vault this Google account has synced to Drive (for linking it on this device). */
+export type DriveVaultItem_Serialize = {
+	/**  The vault's Drive folder. */
+	folder_id: string,
+	vault_id: string,
+	/**  The folder's name on Drive. */
+	name: string,
+	/**  RFC 3339, as Drive reports it. */
+	modified: string | null,
+	/**  A folder on this device that already holds this vault (from the recent vaults). */
+	local_root: string | null,
 };
 
 export type Facet = {
