@@ -28,7 +28,7 @@
 2. ~~CodeMirror 6 typing latency in WebKitGTK on NVIDIA/Wayland~~ **Resolved:** every keystroke within one frame; see spikes/editor-latency.md.
 3. ~~XDG GlobalShortcuts portal on KDE Plasma 6~~ **Resolved:** works (5/5 activations).
 4. ~~Qdrant sidecar measurements~~ **Resolved on Linux** (spikes/qdrant-sidecar.md); Windows shutdown handling still open.
-5. Picker folder selection: does it grant access to existing children?
+5. ~~Picker folder selection: does it grant access to existing children?~~ **Resolved (2026-12-20):** no. Picking a folder grants only the folder itself (Synapse can create files in it), not its existing or later children; see docs/implementation/spikes/drive-picker.md.
 
 ## Decisions deferred to measurement
 - Default local embedding model (M5 eval on the user's own vault; starting candidate `multilingual-e5-small`).

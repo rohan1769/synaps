@@ -140,4 +140,4 @@ signed in → vault list).
 ## 7. Next
 
 - User check: run the live tests (incl. the new link test) and link a vault in the app on a second device or folder.
-- Picker spike (adopt a Drive folder Synapse didn't create; script ready in `spikes/drive-picker/`); switch the consent screen to *In production* before daily use.
+- ~~Picker spike~~ done 2026-12-20 (`docs/implementation/spikes/drive-picker.md`: a picked folder grants only the folder, not its children). Next: "Import from Google Drive…" on picked files; switch the consent screen to *In production* before daily use.

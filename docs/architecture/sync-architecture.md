@@ -86,7 +86,7 @@ FakeProvider (Drive semantics without CAS, plus CAS variant) + FakeFs (case-inse
 
 ## 8. Spikes required before M3 implementation (from research §8)
 1. **Blocker:** confirm `drive.file` files created on device A are visible to device B (same Cloud project, separate installs). If false, fallback: `drive` scope via user-supplied OAuth client, or external-sync mode as the primary recommendation.
-2. Does a Picker folder selection grant access to the folder's existing children? (Determines "adopt an existing Drive folder".)
+2. ~~Does a Picker folder selection grant access to the folder's existing children?~~ **Resolved (2026-12-20):** no. Picking a folder grants only the folder itself (Synapse can create files in it), not its existing or later children; see docs/implementation/spikes/drive-picker.md. Existing Drive trees come in through the local disk; "Import from Google Drive…" picks files.
 3. `If-Match` support, `sha256Checksum` latency after upload, revision download semantics, `changes.list` quota cost.
 
 Recommendation: run spike 1 **early in M1** (it's a half-day script with two OAuth sessions), so M3 isn't blocked by a surprise.

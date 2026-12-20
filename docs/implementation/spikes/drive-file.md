@@ -22,5 +22,5 @@ ADR-003 chose the narrow `drive.file` scope (no restricted-scope audit). That is
 The spike moved its test folders to the Drive trash (also one left by an interrupted run).
 
 ## Still open
-- **Picker:** does picking a folder with the Google Picker grant access to its existing children? This decides "adopt an existing Drive folder" and is needed for "Import from Google Drive…". It requires a web page with the Picker API key, so it gets tested with the real provider.
+- ~~**Picker:** does picking a folder grant access to its existing children?~~ **No** (2026-12-20, see drive-picker.md). The desktop Picker needed no web page or API key, only the Picker API enabled.
 - Before daily use: switch the OAuth consent screen to **In production** (in *Testing*, refresh tokens expire after 7 days and only listed test users can sign in).
