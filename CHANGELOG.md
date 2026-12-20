@@ -1,7 +1,15 @@
 # Changelog
 
 ## [Unreleased]
+
+## [0.1.0] — 2026-12-20
+First public release (Linux: AppImage, .deb, .rpm).
+
 ### Added
+- Releases: Linux installers built by `.github/workflows/release.yml` on every push to `prod`, as a draft GitHub Release with SHA-256 checksums (`docs/implementation/release-process.md`). Release builds carry Synapse's Google OAuth client (`SYNAPSE_GOOGLE_CLIENT_ID`/`_SECRET` at build time), so users sign in without a Google Cloud project of their own.
+- Website https://synapse-second-brain.web.app (`site/`, Firebase Hosting) with a privacy policy; new logo and app icons.
+- MIT licence.
+- M3: Google Drive sync — sign in on the Sync page (OAuth PKCE, refresh token in the OS keyring, `drive.file` scope only), per-vault sync switch, status-bar indicator, automatic sync of edits, line-level merge of concurrent edits (diff3, append-union for logs), conflict center, never hard-deletes (Drive trash), mass-delete and missing-root guards with a pause banner; link a Drive vault on another computer from the welcome screen; CLI `synapse drive login|status|logout|vaults|link` and `synapse sync`.
 - M2: Resources view (resource/concept notes and `Resources/`, grouped by topic = subfolder or first tag; filter; "+ Resource") and Archive view (completed/abandoned projects with Reactivate, inactive areas, `Archive/` notes by folder).
 - M2: project activity timeline on the project page (status log, decisions, notes created and last edited, tasks completed), grouped by day.
 - M2: search everywhere (`Ctrl+K`): note names, note text, open tasks, projects and commands in one grouped list.

@@ -105,9 +105,21 @@ There is no telemetry, no account and no cloud dependency. A vault is an ordinar
 
 ---
 
-## Install (build from source)
+## Install
 
-Pre-built packages (AppImage, .deb/.rpm, Windows, macOS) are planned for a later milestone. For now, build on Linux.
+### Download (Linux)
+
+Get the latest release from the [Releases page](https://github.com/rohan1769/synaps/releases/latest):
+
+- **AppImage** (any distribution): download it, `chmod +x Synapse_*.AppImage`, and run it.
+- **Debian / Ubuntu**: `sudo apt install ./Synapse_*_amd64.deb`
+- **Fedora / openSUSE**: `sudo dnf install ./Synapse-*.x86_64.rpm`
+
+Windows and macOS packages are planned.
+
+## Build from source
+
+Build on Linux if you want the latest development version.
 
 ### 1. Prerequisites
 
@@ -207,4 +219,4 @@ Design principles:
 
 ## Licence
 
-Copyright © 2026 rohan1769. All rights reserved for now; an open-source licence is planned (see [`docs/research/licensing-review.md`](docs/research/licensing-review.md)).
+[MIT](LICENSE). Copyright © 2026 rohan1769.

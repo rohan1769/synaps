@@ -144,19 +144,77 @@ pub fn sign_out(secrets: &dyn SecretStore, file: &AccountFile) -> Result<Option<
     Ok(Some(user))
 }
 
-/// Load the OAuth client configuration from `path` or the default location.
+/// The OAuth client built into this binary, if the build set `SYNAPSE_GOOGLE_CLIENT_ID` (and
+/// `SYNAPSE_GOOGLE_CLIENT_SECRET`) at compile time, as release builds do. Google treats a
+/// desktop client's secret as public (PKCE protects the flow), so shipping it is expected; it is
+/// kept out of the repository only to avoid secret scanners and forks reusing the project.
+pub fn embedded_client() -> Option<ClientConfig> {
+    let id = option_env!("SYNAPSE_GOOGLE_CLIENT_ID").filter(|s| !s.is_empty())?;
+    Some(ClientConfig {
+        client_id: id.to_owned(),
+        client_secret: option_env!("SYNAPSE_GOOGLE_CLIENT_SECRET").unwrap_or("").to_owned(),
+        auth_uri: "https://accounts.google.com/o/oauth2/auth".to_owned(),
+        token_uri: "https://oauth2.googleapis.com/token".to_owned(),
+    })
+}
+
+/// Load the OAuth client: an explicit `path`, else `SYNAPSE_GOOGLE_CLIENT_FILE` or the client
+/// file in the config directory when it exists (development), else the client built into the
+/// binary (release builds).
 pub fn load_client(path: Option<&Path>) -> Result<ClientConfig, AccountError> {
-    let path = path
-        .map(Path::to_path_buf)
-        .or_else(default_client_file)
-        .ok_or(AuthError::Config("no OAuth client file; set SYNAPSE_GOOGLE_CLIENT_FILE".into()))?;
-    Ok(ClientConfig::from_file(&path)?)
+    resolve_client(path, default_client_file(), embedded_client())
+}
+
+fn resolve_client(
+    explicit: Option<&Path>,
+    default_file: Option<PathBuf>,
+    embedded: Option<ClientConfig>,
+) -> Result<ClientConfig, AccountError> {
+    if let Some(p) = explicit {
+        return Ok(ClientConfig::from_file(p)?);
+    }
+    let from_env = std::env::var_os("SYNAPSE_GOOGLE_CLIENT_FILE").is_some();
+    match (default_file, embedded) {
+        (Some(f), _) if from_env || f.exists() => Ok(ClientConfig::from_file(&f)?),
+        (_, Some(c)) => Ok(c),
+        _ => Err(AuthError::Config(
+            "this build has no Google OAuth client: put one at ~/.config/synapse/google-oauth-client.json \
+             or set SYNAPSE_GOOGLE_CLIENT_FILE"
+                .into(),
+        )
+        .into()),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use synapse_secrets::MemoryStore;
+
+    #[test]
+    fn client_resolution_prefers_a_file_then_the_built_in_client() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("client.json");
+        let built_in = || {
+            Some(ClientConfig {
+                client_id: "built-in".into(),
+                client_secret: String::new(),
+                auth_uri: String::new(),
+                token_uri: String::new(),
+            })
+        };
+        // no file on disk: the built-in client
+        assert_eq!(resolve_client(None, Some(file.clone()), built_in()).unwrap().client_id, "built-in");
+        // neither: a clear error
+        assert!(resolve_client(None, Some(file.clone()), None).is_err());
+        // a file on disk wins (development)
+        std::fs::write(&file, br#"{"installed":{"client_id":"from-file","client_secret":"s"}}"#).unwrap();
+        assert_eq!(resolve_client(None, Some(file.clone()), built_in()).unwrap().client_id, "from-file");
+        // an explicit path wins over everything
+        let other = dir.path().join("other.json");
+        std::fs::write(&other, br#"{"installed":{"client_id":"explicit","client_secret":"s"}}"#).unwrap();
+        assert_eq!(resolve_client(Some(&other), Some(file), built_in()).unwrap().client_id, "explicit");
+    }
 
     #[test]
     fn account_file_round_trip_and_connect_needs_keyring_entry() {
