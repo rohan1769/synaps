@@ -4,7 +4,9 @@
 
 Synapse keeps your knowledge in plain Markdown files in a folder you own. It gives you fast capture, PARA organisation (Projects, Areas, Resources, Archive), tasks, a decision journal and a live knowledge graph on top. Everything works offline. Your notes stay readable by any other editor (Obsidian-compatible syntax), and Synapse never locks them into a database.
 
-> **Status: early development (v0.1, milestone M2 of 7).** Synapse is usable day to day for notes, capture, tasks, projects, decisions and the graph. It is not packaged yet, so you build it from source. Sync, semantic search and the AI assistant are planned (see [Roadmap](#roadmap)).
+> **Status: early development (v0.1, milestone M3 of 7).** Synapse is usable day to day for notes, capture, tasks, projects, decisions, the graph and Google Drive sync. It is not packaged yet, so you build it from source. Semantic search and the AI assistant are planned (see [Roadmap](#roadmap)).
+>
+> Website: <https://synapse-second-brain.web.app>
 
 ---
 
@@ -67,6 +69,13 @@ Synapse keeps your knowledge in plain Markdown files in a folder you own. It giv
   - Filters alone list matching notes, newest first.
 - **Quick switcher** (`Ctrl+O`) and **command palette** (`Ctrl+P`).
 
+### Sync through Google Drive
+- **Automatic sync** between your computers through a folder in your own Google Drive. Sign in on the **Sync** page and switch sync on per vault.
+- **Never loses an edit:** concurrent edits are merged line by line; real conflicts go to a **conflict center**.
+- **Never hard-deletes** (deletes go to the Drive trash) and pauses before a suspicious mass delete.
+- **Link a vault on another computer** from the welcome screen (or `synapse drive link`).
+- **Minimal access:** Synapse asks only for `drive.file`, so it sees only the files it created. Files you add to the Drive folder by other means stay invisible to it.
+
 ### Knowledge graph
 - **Live, fluid graph**: physics runs off the main thread and rendering uses WebGL. It stays smooth with 20,000 notes.
 - **Interaction**:
@@ -89,7 +98,8 @@ Synapse keeps your knowledge in plain Markdown files in a folder you own. It giv
 |---|---|
 | Your notes and attachments | Plain files in your vault folder. Synapse adds only `.synapse/vault.json` (vault ID) |
 | Search index, graph data, history, layout cache | `~/.local/share/synapse/vaults/<vault-id>/` (rebuildable; delete it any time) |
-| Credentials (future sync/AI) | Your OS keyring only |
+| Credentials (Google sign-in, future AI keys) | Your OS keyring only |
+| Synced copy (optional) | A folder in your own Google Drive. Synapse can access only the files it created there (`drive.file`) |
 
 There is no telemetry, no account and no cloud dependency. A vault is an ordinary folder, so you can open the same folder in Obsidian or any text editor.
 
@@ -173,12 +183,12 @@ cargo run -q -p synapse-cli -- unresolved <vault>    # broken links
 |---|---|---|
 | M0 | Research, requirements, architecture, decisions (ADRs) | ✅ |
 | M1 | Core vault, editor, search, capture, inbox, daily notes | ✅ |
-| M2 | Knowledge organisation: PARA, tasks, decisions, graph, Home, search filters, templates, journal calendar | 🚧 in progress |
-| M3 | Google Drive sync (conflict-safe, never hard-deletes) | planned |
-| M4 | Ingestion: web clips, PDFs, imports | planned |
-| M5 | Semantic search (local Qdrant) and AI suggestions, always behind your approval | planned |
-| M6 | Ask your knowledge (answers with cited sources), personal context model | planned |
-| M7 | Packaging, updates, polish | planned |
+| M2 | Knowledge organisation: PARA, tasks, decisions, graph, Home, search filters, templates, journal calendar | ✅ |
+| M3 | Google Drive sync (conflict-safe, never hard-deletes) | 🚧 working end to end; import from Drive next |
+| M4 | AI assistant: your choice of provider, cited answers, suggestions behind your approval | planned |
+| M5 | Semantic search (local Qdrant) and related notes | planned |
+| M6 | Documents (PDF, Office, web clips) and personal context | planned |
+| M7 | Reviews, packaging, updates, polish | planned |
 
 Design principles:
 - **Your files are the source of truth.**

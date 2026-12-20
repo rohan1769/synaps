@@ -1,0 +1,4 @@
+{
+  "projects": { "default": "my-portfolio-49baa" },
+  "targets": { "my-portfolio-49baa": { "hosting": { "site": ["synapse-second-brain"] } } }
+}

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synapse: a local-first second brain for your desktop</title>
+<meta name="description" content="Synapse is a free, open-source desktop app for notes, projects, tasks and decisions. Plain Markdown files on your computer, a live knowledge graph, and optional sync through your own Google Drive.">
+<meta property="og:title" content="Synapse: a second brain that stays yours">
+<meta property="og:description" content="Plain Markdown on your disk, PARA projects, tasks, a decision journal, a live knowledge graph and private sync through your own Google Drive.">
+<meta property="og:image" content="logo-512.png">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav>
+  <div class="wrap">
+    <a class="brand" href="./"><img src="logo.svg" alt="">Synapse</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#privacy">Your data</a>
+      <a href="#roadmap">Roadmap</a>
+      <a class="btn" href="https://github.com/rohan1769/synaps"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <span class="pill">Free and open source · early development</span>
+      <h1>A second brain that <em>stays yours</em>.</h1>
+      <p class="lead">Synapse is a desktop app for your notes, projects, tasks and decisions. Everything is plain Markdown in a folder on your computer. It works offline, and it can sync through your own Google Drive.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/rohan1769/synaps"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Get it on GitHub</a>
+        <a class="btn" href="#features">See what it does</a>
+      </div>
+    </div>
+    <div class="hero-art"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 420" role="img" aria-label="A knowledge graph: notes clustered by topic and linked together">
+<g stroke="currentColor" stroke-opacity=".16" stroke-width="1.4">
+<line x1="150" y1="140" x2="204" y2="136"/>
+<line x1="150" y1="140" x2="213" y2="168"/>
+<line x1="150" y1="140" x2="148" y2="189"/>
+<line x1="150" y1="140" x2="134" y2="182"/>
+<line x1="148" y1="189" x2="134" y2="182"/>
+<line x1="150" y1="140" x2="65" y2="164"/>
+<line x1="150" y1="140" x2="89" y2="119"/>
+<line x1="65" y1="164" x2="89" y2="119"/>
+<line x1="150" y1="140" x2="129" y2="91"/>
+<line x1="150" y1="140" x2="165" y2="80"/>
+<line x1="129" y1="91" x2="165" y2="80"/>
+<line x1="150" y1="140" x2="194" y2="111"/>
+<line x1="400" y1="120" x2="449" y2="111"/>
+<line x1="400" y1="120" x2="455" y2="159"/>
+<line x1="400" y1="120" x2="398" y2="174"/>
+<line x1="400" y1="120" x2="366" y2="161"/>
+<line x1="398" y1="174" x2="366" y2="161"/>
+<line x1="400" y1="120" x2="341" y2="138"/>
+<line x1="366" y1="161" x2="341" y2="138"/>
+<line x1="400" y1="120" x2="356" y2="95"/>
+<line x1="341" y1="138" x2="356" y2="95"/>
+<line x1="400" y1="120" x2="350" y2="58"/>
+<line x1="356" y1="95" x2="350" y2="58"/>
+<line x1="400" y1="120" x2="421" y2="53"/>
+<line x1="400" y1="120" x2="454" y2="93"/>
+<line x1="170" y1="310" x2="238" y2="312"/>
+<line x1="170" y1="310" x2="212" y2="357"/>
+<line x1="238" y1="312" x2="212" y2="357"/>
+<line x1="170" y1="310" x2="176" y2="375"/>
+<line x1="212" y1="357" x2="176" y2="375"/>
+<line x1="170" y1="310" x2="135" y2="369"/>
+<line x1="170" y1="310" x2="102" y2="336"/>
+<line x1="135" y1="369" x2="102" y2="336"/>
+<line x1="170" y1="310" x2="122" y2="289"/>
+<line x1="170" y1="310" x2="148" y2="254"/>
+<line x1="170" y1="310" x2="187" y2="238"/>
+<line x1="170" y1="310" x2="216" y2="269"/>
+<line x1="410" y1="300" x2="468" y2="297"/>
+<line x1="410" y1="300" x2="460" y2="325"/>
+<line x1="468" y1="297" x2="460" y2="325"/>
+<line x1="410" y1="300" x2="411" y2="348"/>
+<line x1="460" y1="325" x2="411" y2="348"/>
+<line x1="410" y1="300" x2="380" y2="348"/>
+<line x1="411" y1="348" x2="380" y2="348"/>
+<line x1="410" y1="300" x2="336" y2="337"/>
+<line x1="410" y1="300" x2="349" y2="274"/>
+<line x1="410" y1="300" x2="381" y2="262"/>
+<line x1="349" y1="274" x2="381" y2="262"/>
+<line x1="410" y1="300" x2="408" y2="251"/>
+<line x1="381" y1="262" x2="408" y2="251"/>
+<line x1="410" y1="300" x2="452" y2="273"/>
+<line x1="408" y1="251" x2="452" y2="273"/>
+<line x1="150" y1="140" x2="400" y2="120" stroke-width="2.4" stroke-opacity=".28"/>
+<line x1="150" y1="140" x2="170" y2="310" stroke-width="2.4" stroke-opacity=".28"/>
+<line x1="400" y1="120" x2="410" y2="300" stroke-width="2.4" stroke-opacity=".28"/>
+<line x1="170" y1="310" x2="410" y2="300" stroke-width="2.4" stroke-opacity=".28"/>
+<line x1="150" y1="140" x2="410" y2="300" stroke-width="2.4" stroke-opacity=".28"/>
+<line x1="89" y1="119" x2="176" y2="375"/>
+<line x1="452" y1="273" x2="204" y2="136"/>
+<line x1="134" y1="182" x2="398" y2="174"/>
+<line x1="452" y1="273" x2="135" y2="369"/>
+<line x1="194" y1="111" x2="356" y2="95"/>
+<line x1="212" y1="357" x2="408" y2="251"/>
+<line x1="176" y1="375" x2="410" y2="300"/>
+</g>
+<circle cx="150" cy="140" r="18" fill="#4a63e7" fill-opacity=".15"/>
+<circle cx="150" cy="140" r="11" fill="#4a63e7"/>
+<circle cx="204" cy="136" r="4" fill="#4a63e7"/>
+<circle cx="213" cy="168" r="5" fill="#4a63e7"/>
+<circle cx="148" cy="189" r="4" fill="#4a63e7"/>
+<circle cx="134" cy="182" r="6" fill="#4a63e7"/>
+<circle cx="65" cy="164" r="7" fill="#4a63e7"/>
+<circle cx="89" cy="119" r="5" fill="#4a63e7"/>
+<circle cx="129" cy="91" r="5" fill="#4a63e7"/>
+<circle cx="165" cy="80" r="5" fill="#4a63e7"/>
+<circle cx="194" cy="111" r="4" fill="#4a63e7"/>
+<circle cx="400" cy="120" r="18" fill="#e0814a" fill-opacity=".15"/>
+<circle cx="400" cy="120" r="11" fill="#e0814a"/>
+<circle cx="449" cy="111" r="5" fill="#e0814a"/>
+<circle cx="455" cy="159" r="5" fill="#e0814a"/>
+<circle cx="398" cy="174" r="5" fill="#e0814a"/>
+<circle cx="366" cy="161" r="7" fill="#e0814a"/>
+<circle cx="341" cy="138" r="6" fill="#e0814a"/>
+<circle cx="356" cy="95" r="6" fill="#e0814a"/>
+<circle cx="350" cy="58" r="6" fill="#e0814a"/>
+<circle cx="421" cy="53" r="7" fill="#e0814a"/>
+<circle cx="454" cy="93" r="5" fill="#e0814a"/>
+<circle cx="170" cy="310" r="18" fill="#2fa37a" fill-opacity=".15"/>
+<circle cx="170" cy="310" r="11" fill="#2fa37a"/>
+<circle cx="238" cy="312" r="4" fill="#2fa37a"/>
+<circle cx="212" cy="357" r="4" fill="#2fa37a"/>
+<circle cx="176" cy="375" r="6" fill="#2fa37a"/>
+<circle cx="135" cy="369" r="4" fill="#2fa37a"/>
+<circle cx="102" cy="336" r="6" fill="#2fa37a"/>
+<circle cx="122" cy="289" r="5" fill="#2fa37a"/>
+<circle cx="148" cy="254" r="5" fill="#2fa37a"/>
+<circle cx="187" cy="238" r="6" fill="#2fa37a"/>
+<circle cx="216" cy="269" r="5" fill="#2fa37a"/>
+<circle cx="410" cy="300" r="18" fill="#a35bd6" fill-opacity=".15"/>
+<circle cx="410" cy="300" r="11" fill="#a35bd6"/>
+<circle cx="468" cy="297" r="4" fill="#a35bd6"/>
+<circle cx="460" cy="325" r="5" fill="#a35bd6"/>
+<circle cx="411" cy="348" r="5" fill="#a35bd6"/>
+<circle cx="380" cy="348" r="7" fill="#a35bd6"/>
+<circle cx="336" cy="337" r="7" fill="#a35bd6"/>
+<circle cx="349" cy="274" r="7" fill="#a35bd6"/>
+<circle cx="381" cy="262" r="6" fill="#a35bd6"/>
+<circle cx="408" cy="251" r="5" fill="#a35bd6"/>
+<circle cx="452" cy="273" r="7" fill="#a35bd6"/>
+<g font-family="system-ui,sans-serif" font-size="13" font-weight="600"><rect x="111" y="162" width="79" height="24" rx="12" fill="#4a63e7"/><text x="150" y="178" text-anchor="middle" fill="#fff">Projects</text></g>
+<g font-family="system-ui,sans-serif" font-size="13" font-weight="600"><rect x="364" y="142" width="71" height="24" rx="12" fill="#e0814a"/><text x="400" y="158" text-anchor="middle" fill="#fff">Reading</text></g>
+<g font-family="system-ui,sans-serif" font-size="13" font-weight="600"><rect x="134" y="332" width="71" height="24" rx="12" fill="#2fa37a"/><text x="170" y="348" text-anchor="middle" fill="#fff">Journal</text></g>
+<g font-family="system-ui,sans-serif" font-size="13" font-weight="600"><rect x="367" y="322" width="86" height="24" rx="12" fill="#a35bd6"/><text x="410" y="338" text-anchor="middle" fill="#fff">Decisions</text></g>
+</svg></div>
+  </div>
+</header>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="principles">
+      <div class="principle">
+        <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+        <h3>Local first</h3>
+        <p>Your notes live on your disk and everything works offline. Search, the graph and task lists are built on your machine.</p>
+      </div>
+      <div class="principle">
+        <div class="icon"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div>
+        <h3>Plain Markdown</h3>
+        <p>Ordinary <code>.md</code> files that any editor can open, with Obsidian-compatible links, tasks and templates. Nothing is locked in.</p>
+      </div>
+      <div class="principle">
+        <div class="icon"><svg viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.6 1.5A3.8 3.8 0 0 1 17.5 18z"/><path d="M12 11v5M9.5 13.5 12 11l2.5 2.5"/></svg></div>
+        <h3>Your own cloud</h3>
+        <p>Sync goes through a folder in your own Google Drive. There is no Synapse server and no account to create.</p>
+      </div>
+      <div class="principle">
+        <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <h3>No tracking</h3>
+        <p>No telemetry, no analytics, no ads. Sign-in tokens are kept in your operating system's keyring.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Everything a second brain needs</h2>
+    <p class="sub">Capture fast, organise with projects and areas, keep track of tasks and decisions, and see how your ideas connect.</p>
+    <div class="features">
+
+      <div class="card">
+        <h3><span class="icon"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></span>Writing</h3>
+        <ul>
+          <li><strong>Live-preview editor:</strong> Markdown renders as you type, and stays fast in 5,000-line notes</li>
+          <li><strong>Wikilinks</strong> with <code>[[</code> autocomplete, Ctrl+click to follow, and a backlinks panel</li>
+          <li><strong>Reading mode</strong> with callouts, tables, code and clickable checkboxes</li>
+          <li><strong>Properties panel</strong> for frontmatter</li>
+          <li><strong>Attachments:</strong> paste screenshots, drag in files, see images inline</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3><span class="icon"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>Capture and journal</h3>
+        <ul>
+          <li><strong>Quick capture from anywhere</strong> with a global shortcut, even when the app is closed</li>
+          <li><strong>Inbox:</strong> turn each capture into a note or task, merge, archive or delete with one key</li>
+          <li><strong>Daily notes</strong> from your own template</li>
+          <li><strong>Journal calendar</strong> with an activity heatmap, week and month views, and "on this day"</li>
+          <li><strong>Templates</strong> with dates and prompts, compatible with Obsidian's</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3><span class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>Projects and areas</h3>
+        <ul>
+          <li><strong>PARA views:</strong> Projects, Areas, Resources and Archive</li>
+          <li><strong>Project pages</strong> with objective, status log, open tasks, decisions and notes</li>
+          <li><strong>Activity timeline</strong> per project</li>
+          <li><strong>Home:</strong> today's tasks, overdue items, decisions to review and active projects on one screen</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3><span class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 10 2 2 3-3M7 16h0M14 10h3M14 16h3"/></svg></span>Tasks and decisions</h3>
+        <ul>
+          <li><strong>Tasks across the vault</strong> in the Obsidian Tasks format: due dates, priorities, recurrence</li>
+          <li>Ticking a task <strong>edits exactly that line</strong> in its note</li>
+          <li><strong>Decision journal:</strong> a structured template, review dates, status history and "superseded by" chains</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3><span class="icon"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8.3 7.2 15.7 7.6M7 8.4l1.4 7.2M16.4 10l-5.6 6.3"/></svg></span>Knowledge graph</h3>
+        <ul>
+          <li><strong>Live, fluid graph</strong> that stays smooth with 20,000 notes</li>
+          <li><strong>Colour</strong> by type, project, area, folder, tag or automatically detected topic</li>
+          <li><strong>Path finder:</strong> see how two notes are connected</li>
+          <li><strong>Time-lapse</strong> of your vault growing, and a local graph beside every note</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3><span class="icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg></span>Search and navigation</h3>
+        <ul>
+          <li><strong>Ranked full-text search</strong>, insensitive to accents and partial words</li>
+          <li><strong>Filters</strong> by type, folder, project, tag and date, or typed as <code>#tag</code> and <code>in:Folder</code></li>
+          <li><strong>Search everywhere</strong> (Ctrl+K), quick switcher and command palette</li>
+          <li><strong>Rename and move safely:</strong> every link is updated, with a preview first</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3><span class="icon"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg></span>Sync through Google Drive</h3>
+        <ul>
+          <li><strong>Automatic sync</strong> between your computers through a folder in your own Drive</li>
+          <li><strong>Never loses an edit:</strong> concurrent changes are merged, and real conflicts go to a conflict center</li>
+          <li><strong>Never hard-deletes,</strong> and pauses itself before a suspicious mass delete</li>
+          <li><strong>Minimal access:</strong> Synapse sees only the files it created, not the rest of your Drive</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3><span class="icon"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span>Safe by design</h3>
+        <ul>
+          <li><strong>Autosave with conflict detection:</strong> never silently overwrites another app's changes</li>
+          <li><strong>Version history</strong> for every note, with restore</li>
+          <li><strong>Deletes go to a trash folder</strong>, never straight to oblivion</li>
+          <li>Works with an <strong>existing Obsidian vault</strong>: open the folder and go</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3><span class="icon"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h0M10 10h0M14 10h0M18 10h0M7 14h10"/></svg></span>Keyboard first</h3>
+        <ul>
+          <li><kbd>Ctrl</kbd>+<kbd>P</kbd> command palette, <kbd>Ctrl</kbd>+<kbd>O</kbd> quick switcher</li>
+          <li><kbd>Ctrl</kbd>+<kbd>T</kbd> today's note, <kbd>Ctrl</kbd>+<kbd>E</kbd> reading mode</li>
+          <li>Global capture shortcut, including on Wayland</li>
+        </ul>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<section id="privacy" class="alt">
+  <div class="wrap">
+    <h2>Your data, where you can see it</h2>
+    <p class="sub">A vault is an ordinary folder. Synapse adds a single small file to it, and keeps everything it can rebuild outside it.</p>
+    <table class="data">
+      <tr><th>Your notes and attachments</th><td>Plain files in your vault folder, readable by any editor</td></tr>
+      <tr><th>Search index, graph and history</th><td>On your computer, outside the vault. Rebuildable: delete it any time</td></tr>
+      <tr><th>Synced copy (optional)</th><td>A folder in your own Google Drive that you can browse and download</td></tr>
+      <tr><th>Sign-in tokens</th><td>Your operating system's keyring only</td></tr>
+      <tr><th>Telemetry and analytics</th><td>None</td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="roadmap">
+  <div class="wrap">
+    <h2>Where it's going</h2>
+    <p class="sub">Synapse is built in milestones. The first three are done or nearly done; the rest are planned.</p>
+    <div class="roadmap">
+      <div class="step done"><span class="tag">Done</span><h3>Core workspace</h3><p>Editor, links, capture, inbox, daily notes, history.</p></div>
+      <div class="step done"><span class="tag">Done</span><h3>Knowledge organisation</h3><p>PARA, tasks, decisions, templates, journal, graph, search filters.</p></div>
+      <div class="step done"><span class="tag">In progress</span><h3>Google Drive sync</h3><p>Working end to end; import from Drive and packaging next.</p></div>
+      <div class="step"><span class="tag">Planned</span><h3>AI assistant</h3><p>Bring your own provider. Answers cite your notes, and AI changes are only suggestions until you approve them.</p></div>
+      <div class="step"><span class="tag">Planned</span><h3>Semantic search</h3><p>Search by meaning with a local embedding model, plus "related notes".</p></div>
+      <div class="step"><span class="tag">Planned</span><h3>Documents</h3><p>PDF, Word, Excel, PowerPoint and web pages as searchable sources.</p></div>
+      <div class="step"><span class="tag">Planned</span><h3>Reviews</h3><p>Guided weekly and monthly reviews, forgotten ideas, stalled projects.</p></div>
+      <div class="step"><span class="tag">Planned</span><h3>Installers</h3><p>Packages for Linux, Windows and macOS, with updates.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt get" id="get">
+  <div class="wrap">
+    <h2>Try Synapse</h2>
+    <p class="sub">Installers are on the roadmap. Today you build it from source on Linux; the README has the full steps.</p>
+<pre>git clone https://github.com/rohan1769/synaps.git
+cd synaps
+cd ui &amp;&amp; pnpm install &amp;&amp; cd ..
+just app</pre>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/rohan1769/synaps"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>View on GitHub</a>
+      <a class="btn" href="https://github.com/rohan1769/synaps#install-build-from-source">Install guide</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="./"><img src="logo.svg" alt="">Synapse</a>
+    <span>Free and open source.</span>
+    <div class="right">
+      <a href="/privacy">Privacy policy</a>
+      <a href="https://github.com/rohan1769/synaps">GitHub</a>
+      <a href="https://github.com/rohan1769/synaps/issues">Report an issue</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

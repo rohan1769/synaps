@@ -20,3 +20,6 @@ Thumbs.db
 # Google OAuth client files (keep outside the repo: ~/.config/synapse/)
 client_secret_*.json
 __pycache__/
+
+# Firebase Hosting deploy cache
+.firebase/

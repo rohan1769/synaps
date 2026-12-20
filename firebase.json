@@ -1,0 +1,11 @@
+{
+  "hosting": {
+    "target": "site",
+    "public": "site",
+    "cleanUrls": true,
+    "trailingSlash": false,
+    "headers": [
+      { "source": "**/*.@(css|svg|png)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] }
+    ]
+  }
+}
