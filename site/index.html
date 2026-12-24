@@ -3,345 +3,269 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Synapse: a local-first second brain for your desktop</title>
-<meta name="description" content="Synapse is a free, open-source desktop app for notes, projects, tasks and decisions. Plain Markdown files on your computer, a live knowledge graph, and optional sync through your own Google Drive.">
-<meta property="og:title" content="Synapse: a second brain that stays yours">
-<meta property="og:description" content="Plain Markdown on your disk, PARA projects, tasks, a decision journal, a live knowledge graph and private sync through your own Google Drive.">
-<meta property="og:image" content="logo-512.png">
+<title>Synapse: your second brain, on your disk</title>
+<meta name="description" content="Synapse is a free, open-source desktop app for notes, projects, tasks and decisions. Plain Markdown on your computer, a live knowledge graph, and private sync through your own Google Drive.">
+<meta name="theme-color" content="#07080f">
+<meta property="og:title" content="Synapse: your second brain, on your disk">
+<meta property="og:description" content="Plain Markdown, a live knowledge graph, tasks, decisions and private sync through your own Google Drive.">
+<meta property="og:image" content="https://synapse-second-brain.web.app/logo-512.png">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="bg-glow" aria-hidden="true"></div>
+<div class="bg-grid" aria-hidden="true"></div>
+
 <nav>
   <div class="wrap">
     <a class="brand" href="./"><img src="logo.svg" alt="">Synapse</a>
     <div class="links">
       <a href="#features">Features</a>
-      <a href="#privacy">Your data</a>
+      <a href="#privacy">Privacy</a>
       <a href="#roadmap">Roadmap</a>
-      <a class="btn" href="https://github.com/rohan1769/synaps"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      <a class="btn" href="https://github.com/rohan1769/synaps"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
     </div>
   </div>
 </nav>
 
+<main>
 <header class="hero">
   <div class="wrap">
-    <div>
-      <span class="pill">Free and open source · v0.1 for Linux</span>
-      <h1>A second brain that <em>stays yours</em>.</h1>
-      <p class="lead">Synapse is a desktop app for your notes, projects, tasks and decisions. Everything is plain Markdown in a folder on your computer. It works offline, and it can sync through your own Google Drive.</p>
-      <div class="cta">
-        <a class="btn primary" href="#get"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Linux</a>
-        <a class="btn" href="https://github.com/rohan1769/synaps"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
-              </div>
+    <a class="badge" href="#download"><b>v0.1</b> Now available for Linux</a>
+    <h1>Your second brain, <span class="grad-text">on your disk.</span></h1>
+    <p class="lead">Notes, projects, tasks and decisions in plain Markdown, connected in a live knowledge graph. Offline first. Synced through your own Google Drive.</p>
+    <div class="cta">
+      <a class="btn primary" href="#download"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Linux</a>
+      <a class="btn" href="https://github.com/rohan1769/synaps"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Star on GitHub</a>
     </div>
-    <div class="hero-art"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 420" role="img" aria-label="A knowledge graph: notes clustered by topic and linked together">
-<g stroke="currentColor" stroke-opacity=".16" stroke-width="1.4">
-<line x1="150" y1="140" x2="204" y2="136"/>
-<line x1="150" y1="140" x2="213" y2="168"/>
-<line x1="150" y1="140" x2="148" y2="189"/>
-<line x1="150" y1="140" x2="134" y2="182"/>
-<line x1="148" y1="189" x2="134" y2="182"/>
-<line x1="150" y1="140" x2="65" y2="164"/>
-<line x1="150" y1="140" x2="89" y2="119"/>
-<line x1="65" y1="164" x2="89" y2="119"/>
-<line x1="150" y1="140" x2="129" y2="91"/>
-<line x1="150" y1="140" x2="165" y2="80"/>
-<line x1="129" y1="91" x2="165" y2="80"/>
-<line x1="150" y1="140" x2="194" y2="111"/>
-<line x1="400" y1="120" x2="449" y2="111"/>
-<line x1="400" y1="120" x2="455" y2="159"/>
-<line x1="400" y1="120" x2="398" y2="174"/>
-<line x1="400" y1="120" x2="366" y2="161"/>
-<line x1="398" y1="174" x2="366" y2="161"/>
-<line x1="400" y1="120" x2="341" y2="138"/>
-<line x1="366" y1="161" x2="341" y2="138"/>
-<line x1="400" y1="120" x2="356" y2="95"/>
-<line x1="341" y1="138" x2="356" y2="95"/>
-<line x1="400" y1="120" x2="350" y2="58"/>
-<line x1="356" y1="95" x2="350" y2="58"/>
-<line x1="400" y1="120" x2="421" y2="53"/>
-<line x1="400" y1="120" x2="454" y2="93"/>
-<line x1="170" y1="310" x2="238" y2="312"/>
-<line x1="170" y1="310" x2="212" y2="357"/>
-<line x1="238" y1="312" x2="212" y2="357"/>
-<line x1="170" y1="310" x2="176" y2="375"/>
-<line x1="212" y1="357" x2="176" y2="375"/>
-<line x1="170" y1="310" x2="135" y2="369"/>
-<line x1="170" y1="310" x2="102" y2="336"/>
-<line x1="135" y1="369" x2="102" y2="336"/>
-<line x1="170" y1="310" x2="122" y2="289"/>
-<line x1="170" y1="310" x2="148" y2="254"/>
-<line x1="170" y1="310" x2="187" y2="238"/>
-<line x1="170" y1="310" x2="216" y2="269"/>
-<line x1="410" y1="300" x2="468" y2="297"/>
-<line x1="410" y1="300" x2="460" y2="325"/>
-<line x1="468" y1="297" x2="460" y2="325"/>
-<line x1="410" y1="300" x2="411" y2="348"/>
-<line x1="460" y1="325" x2="411" y2="348"/>
-<line x1="410" y1="300" x2="380" y2="348"/>
-<line x1="411" y1="348" x2="380" y2="348"/>
-<line x1="410" y1="300" x2="336" y2="337"/>
-<line x1="410" y1="300" x2="349" y2="274"/>
-<line x1="410" y1="300" x2="381" y2="262"/>
-<line x1="349" y1="274" x2="381" y2="262"/>
-<line x1="410" y1="300" x2="408" y2="251"/>
-<line x1="381" y1="262" x2="408" y2="251"/>
-<line x1="410" y1="300" x2="452" y2="273"/>
-<line x1="408" y1="251" x2="452" y2="273"/>
-<line x1="150" y1="140" x2="400" y2="120" stroke-width="2.4" stroke-opacity=".28"/>
-<line x1="150" y1="140" x2="170" y2="310" stroke-width="2.4" stroke-opacity=".28"/>
-<line x1="400" y1="120" x2="410" y2="300" stroke-width="2.4" stroke-opacity=".28"/>
-<line x1="170" y1="310" x2="410" y2="300" stroke-width="2.4" stroke-opacity=".28"/>
-<line x1="150" y1="140" x2="410" y2="300" stroke-width="2.4" stroke-opacity=".28"/>
-<line x1="89" y1="119" x2="176" y2="375"/>
-<line x1="452" y1="273" x2="204" y2="136"/>
-<line x1="134" y1="182" x2="398" y2="174"/>
-<line x1="452" y1="273" x2="135" y2="369"/>
-<line x1="194" y1="111" x2="356" y2="95"/>
-<line x1="212" y1="357" x2="408" y2="251"/>
-<line x1="176" y1="375" x2="410" y2="300"/>
-</g>
-<circle cx="150" cy="140" r="18" fill="#4a63e7" fill-opacity=".15"/>
-<circle cx="150" cy="140" r="11" fill="#4a63e7"/>
-<circle cx="204" cy="136" r="4" fill="#4a63e7"/>
-<circle cx="213" cy="168" r="5" fill="#4a63e7"/>
-<circle cx="148" cy="189" r="4" fill="#4a63e7"/>
-<circle cx="134" cy="182" r="6" fill="#4a63e7"/>
-<circle cx="65" cy="164" r="7" fill="#4a63e7"/>
-<circle cx="89" cy="119" r="5" fill="#4a63e7"/>
-<circle cx="129" cy="91" r="5" fill="#4a63e7"/>
-<circle cx="165" cy="80" r="5" fill="#4a63e7"/>
-<circle cx="194" cy="111" r="4" fill="#4a63e7"/>
-<circle cx="400" cy="120" r="18" fill="#e0814a" fill-opacity=".15"/>
-<circle cx="400" cy="120" r="11" fill="#e0814a"/>
-<circle cx="449" cy="111" r="5" fill="#e0814a"/>
-<circle cx="455" cy="159" r="5" fill="#e0814a"/>
-<circle cx="398" cy="174" r="5" fill="#e0814a"/>
-<circle cx="366" cy="161" r="7" fill="#e0814a"/>
-<circle cx="341" cy="138" r="6" fill="#e0814a"/>
-<circle cx="356" cy="95" r="6" fill="#e0814a"/>
-<circle cx="350" cy="58" r="6" fill="#e0814a"/>
-<circle cx="421" cy="53" r="7" fill="#e0814a"/>
-<circle cx="454" cy="93" r="5" fill="#e0814a"/>
-<circle cx="170" cy="310" r="18" fill="#2fa37a" fill-opacity=".15"/>
-<circle cx="170" cy="310" r="11" fill="#2fa37a"/>
-<circle cx="238" cy="312" r="4" fill="#2fa37a"/>
-<circle cx="212" cy="357" r="4" fill="#2fa37a"/>
-<circle cx="176" cy="375" r="6" fill="#2fa37a"/>
-<circle cx="135" cy="369" r="4" fill="#2fa37a"/>
-<circle cx="102" cy="336" r="6" fill="#2fa37a"/>
-<circle cx="122" cy="289" r="5" fill="#2fa37a"/>
-<circle cx="148" cy="254" r="5" fill="#2fa37a"/>
-<circle cx="187" cy="238" r="6" fill="#2fa37a"/>
-<circle cx="216" cy="269" r="5" fill="#2fa37a"/>
-<circle cx="410" cy="300" r="18" fill="#a35bd6" fill-opacity=".15"/>
-<circle cx="410" cy="300" r="11" fill="#a35bd6"/>
-<circle cx="468" cy="297" r="4" fill="#a35bd6"/>
-<circle cx="460" cy="325" r="5" fill="#a35bd6"/>
-<circle cx="411" cy="348" r="5" fill="#a35bd6"/>
-<circle cx="380" cy="348" r="7" fill="#a35bd6"/>
-<circle cx="336" cy="337" r="7" fill="#a35bd6"/>
-<circle cx="349" cy="274" r="7" fill="#a35bd6"/>
-<circle cx="381" cy="262" r="6" fill="#a35bd6"/>
-<circle cx="408" cy="251" r="5" fill="#a35bd6"/>
-<circle cx="452" cy="273" r="7" fill="#a35bd6"/>
-<g font-family="system-ui,sans-serif" font-size="13" font-weight="600"><rect x="111" y="162" width="79" height="24" rx="12" fill="#4a63e7"/><text x="150" y="178" text-anchor="middle" fill="#fff">Projects</text></g>
-<g font-family="system-ui,sans-serif" font-size="13" font-weight="600"><rect x="364" y="142" width="71" height="24" rx="12" fill="#e0814a"/><text x="400" y="158" text-anchor="middle" fill="#fff">Reading</text></g>
-<g font-family="system-ui,sans-serif" font-size="13" font-weight="600"><rect x="134" y="332" width="71" height="24" rx="12" fill="#2fa37a"/><text x="170" y="348" text-anchor="middle" fill="#fff">Journal</text></g>
-<g font-family="system-ui,sans-serif" font-size="13" font-weight="600"><rect x="367" y="322" width="86" height="24" rx="12" fill="#a35bd6"/><text x="410" y="338" text-anchor="middle" fill="#fff">Decisions</text></g>
-</svg></div>
+    <div class="note">Free and open source · MIT licence</div>
+
+    <div class="shot">
+      <div class="window" role="img" aria-label="Illustration of the Synapse app: file list, a project note with tasks, and a mini knowledge graph">
+        <div class="titlebar"><i></i><i></i><i></i><span>Synapse — Second Brain</span></div>
+        <div class="app">
+          <div class="rail">
+            <div class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></div><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></svg></div><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 10 2 2 3-3M14 11h3M7 16h10"/></svg></div><div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8.3 7.2 15.7 7.6M7 8.4l1.4 7.2M16.4 10l-5.6 6.3"/></svg></div><div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg></div>
+          </div>
+          <div class="tree">
+            <div class="h">Projects</div>
+            <div class="f on"><span class="dot" style="background:var(--indigo)"></span>Launch plan</div>
+            <div class="f"><span class="dot" style="background:var(--indigo)"></span>Website redesign</div>
+            <div class="h" style="margin-top:16px">Areas</div>
+            <div class="f"><span class="dot" style="background:var(--teal)"></span>Health</div>
+            <div class="f"><span class="dot" style="background:var(--teal)"></span>Finances</div>
+            <div class="h" style="margin-top:16px">Resources</div>
+            <div class="f"><span class="dot" style="background:var(--amber)"></span>Reading notes</div>
+            <div class="f"><span class="dot" style="background:var(--violet)"></span>Decisions</div>
+            <div class="f"><span class="dot" style="background:var(--dim)"></span>Journal</div>
+          </div>
+          <div class="editor">
+            <div class="crumb">Projects / Launch plan.md</div>
+            <h3>Launch plan</h3>
+            <div class="props"><span class="chip c1">project</span><span class="chip c2">active</span><span class="chip c3">due Jan 15</span></div>
+            <p>Ship the first public release. Pricing follows <span class="wl">Decision: free and open source</span>, and the launch copy builds on <span class="wl">Reading notes / Positioning</span>.</p>
+            <h4>Next steps</h4>
+            <div class="task done"><span class="box done"></span><span>Write the release notes</span></div>
+            <div class="task done"><span class="box done"></span><span>Record a short demo</span></div>
+            <div class="task"><span class="box"></span><span>Post the launch thread</span><em>today</em></div>
+            <div class="task"><span class="box"></span><span>Collect first feedback</span><em>🔁 weekly</em></div>
+            <p style="margin-top:16px">Idea: link this to <span class="wl">[[Journal</span><span class="cursor"></span></p>
+          </div>
+          <div class="side">
+            <div class="h">Local graph</div>
+            <div class="mini"><svg viewBox="0 0 280 250" role="img" aria-label="Knowledge graph: notes clustered by topic and linked together" preserveAspectRatio="xMidYMid meet"><defs><filter id="gl5" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter></defs><g stroke="#fff" stroke-opacity=".10" stroke-width="0.8"><line x1="90" y1="80" x2="142" y2="83"/><line x1="90" y1="80" x2="111" y2="121"/><line x1="142" y1="83" x2="111" y2="121"/><line x1="90" y1="80" x2="78" y2="129"/><line x1="111" y1="121" x2="78" y2="129"/><line x1="90" y1="80" x2="58" y2="101"/><line x1="90" y1="80" x2="55" y2="74"/><line x1="58" y1="101" x2="55" y2="74"/><line x1="90" y1="80" x2="70" y2="34"/><line x1="55" y1="74" x2="70" y2="34"/><line x1="90" y1="80" x2="114" y2="62"/><line x1="200" y1="90" x2="258" y2="79"/><line x1="200" y1="90" x2="226" y2="109"/><line x1="200" y1="90" x2="194" y2="140"/><line x1="200" y1="90" x2="169" y2="100"/><line x1="194" y1="140" x2="169" y2="100"/><line x1="200" y1="90" x2="170" y2="67"/><line x1="200" y1="90" x2="187" y2="65"/><line x1="170" y1="67" x2="187" y2="65"/><line x1="200" y1="90" x2="236" y2="64"/><line x1="140" y1="180" x2="178" y2="177"/><line x1="140" y1="180" x2="164" y2="205"/><line x1="140" y1="180" x2="139" y2="211"/><line x1="140" y1="180" x2="105" y2="198"/><line x1="140" y1="180" x2="97" y2="166"/><line x1="140" y1="180" x2="135" y2="139"/><line x1="97" y1="166" x2="135" y2="139"/><line x1="140" y1="180" x2="167" y2="140"/><line x1="135" y1="139" x2="167" y2="140"/><line x1="90" y1="80" x2="200" y2="90" stroke-opacity=".28" stroke-width="1.2"/><line x1="90" y1="80" x2="140" y2="180" stroke-opacity=".28" stroke-width="1.2"/><line x1="78" y1="129" x2="164" y2="205"/><line x1="167" y1="140" x2="194" y2="140"/><line x1="258" y1="79" x2="142" y2="83"/><line x1="170" y1="67" x2="111" y2="121"/></g><g filter="url(#gl5)" opacity=".9"></g><circle class="" cx="90" cy="80" r="6" fill="#7c8cff"/><circle class="" cx="142" cy="83" r="3" fill="#7c8cff"/><circle class="" cx="111" cy="121" r="3" fill="#7c8cff"/><circle class="" cx="78" cy="129" r="3" fill="#7c8cff"/><circle class="" cx="58" cy="101" r="2" fill="#7c8cff"/><circle class="" cx="55" cy="74" r="3" fill="#7c8cff"/><circle class="" cx="70" cy="34" r="2.5" fill="#7c8cff"/><circle class="" cx="114" cy="62" r="3" fill="#7c8cff"/><circle class="" cx="200" cy="90" r="6" fill="#b36bff"/><circle class="" cx="258" cy="79" r="2" fill="#b36bff"/><circle class="" cx="226" cy="109" r="2" fill="#b36bff"/><circle class="" cx="194" cy="140" r="3" fill="#b36bff"/><circle class="" cx="169" cy="100" r="3" fill="#b36bff"/><circle class="" cx="170" cy="67" r="2" fill="#b36bff"/><circle class="" cx="187" cy="65" r="2" fill="#b36bff"/><circle class="" cx="236" cy="64" r="3" fill="#b36bff"/><circle class="" cx="140" cy="180" r="6" fill="#3ee0c5"/><circle class="" cx="178" cy="177" r="2.5" fill="#3ee0c5"/><circle class="" cx="164" cy="205" r="2.5" fill="#3ee0c5"/><circle class="" cx="139" cy="211" r="2" fill="#3ee0c5"/><circle class="" cx="105" cy="198" r="3" fill="#3ee0c5"/><circle class="" cx="97" cy="166" r="2" fill="#3ee0c5"/><circle class="" cx="135" cy="139" r="2" fill="#3ee0c5"/><circle class="" cx="167" cy="140" r="2.5" fill="#3ee0c5"/></svg></div>
+            <div class="h">Backlinks</div>
+            <div class="bl"><b>Weekly review — Dec 22</b>“…moved the launch to January…”</div>
+            <div class="bl"><b>Decision: free and open source</b>“…for the Launch plan…”</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="strip">
+      <span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Works offline</span>
+      <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>Plain Markdown files</span>
+      <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg>Opens Obsidian vaults</span>
+      <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.6 1.5A3.8 3.8 0 0 1 17.5 18z"/></svg>Your own Google Drive</span>
+      <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Zero tracking</span>
+    </div>
   </div>
 </header>
 
-<section class="alt">
-  <div class="wrap">
-    <div class="principles">
-      <div class="principle">
-        <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
-        <h3>Local first</h3>
-        <p>Your notes live on your disk and everything works offline. Search, the graph and task lists are built on your machine.</p>
-      </div>
-      <div class="principle">
-        <div class="icon"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div>
-        <h3>Plain Markdown</h3>
-        <p>Ordinary <code>.md</code> files that any editor can open, with Obsidian-compatible links, tasks and templates. Nothing is locked in.</p>
-      </div>
-      <div class="principle">
-        <div class="icon"><svg viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.6 1.5A3.8 3.8 0 0 1 17.5 18z"/><path d="M12 11v5M9.5 13.5 12 11l2.5 2.5"/></svg></div>
-        <h3>Your own cloud</h3>
-        <p>Sync goes through a folder in your own Google Drive. There is no Synapse server and no account to create.</p>
-      </div>
-      <div class="principle">
-        <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
-        <h3>No tracking</h3>
-        <p>No telemetry, no analytics, no ads. Sign-in tokens are kept in your operating system's keyring.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
 <section id="features">
   <div class="wrap">
-    <h2>Everything a second brain needs</h2>
-    <p class="sub">Capture fast, organise with projects and areas, keep track of tasks and decisions, and see how your ideas connect.</p>
-    <div class="features">
+    <div class="center reveal">
+      <div class="kicker">Features</div>
+      <h2>Think in connections.</h2>
+      <p class="sub">Everything you capture becomes part of a web of ideas you can see, search and act on.</p>
+    </div>
 
-      <div class="card">
-        <h3><span class="icon"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></span>Writing</h3>
-        <ul>
-          <li><strong>Live-preview editor:</strong> Markdown renders as you type, and stays fast in 5,000-line notes</li>
-          <li><strong>Wikilinks</strong> with <code>[[</code> autocomplete, Ctrl+click to follow, and a backlinks panel</li>
-          <li><strong>Reading mode</strong> with callouts, tables, code and clickable checkboxes</li>
-          <li><strong>Properties panel</strong> for frontmatter</li>
-          <li><strong>Attachments:</strong> paste screenshots, drag in files, see images inline</li>
-        </ul>
+    <div class="bento">
+      <div class="tile t-graph glow-a reveal">
+        <h3>A living knowledge graph</h3>
+        <p>Smooth with 20,000 notes. Colour by project or topic, find the path between two ideas, replay how your vault grew.</p>
+        <div class="vis"><svg viewBox="0 0 720 460" role="img" aria-label="Knowledge graph: notes clustered by topic and linked together" preserveAspectRatio="xMidYMid meet"><defs><filter id="gl11" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs><g stroke="#fff" stroke-opacity=".10" stroke-width="1.1"><line x1="170" y1="140" x2="247" y2="138"/><line x1="170" y1="140" x2="250" y2="181"/><line x1="247" y1="138" x2="250" y2="181"/><line x1="170" y1="140" x2="203" y2="203"/><line x1="250" y1="181" x2="203" y2="203"/><line x1="170" y1="140" x2="169" y2="183"/><line x1="170" y1="140" x2="127" y2="188"/><line x1="170" y1="140" x2="80" y2="156"/><line x1="127" y1="188" x2="80" y2="156"/><line x1="170" y1="140" x2="111" y2="135"/><line x1="170" y1="140" x2="113" y2="94"/><line x1="170" y1="140" x2="166" y2="78"/><line x1="170" y1="140" x2="199" y2="58"/><line x1="170" y1="140" x2="216" y2="109"/><line x1="199" y1="58" x2="216" y2="109"/><line x1="520" y1="110" x2="572" y2="112"/><line x1="520" y1="110" x2="568" y2="150"/><line x1="520" y1="110" x2="558" y2="147"/><line x1="520" y1="110" x2="492" y2="162"/><line x1="520" y1="110" x2="478" y2="171"/><line x1="492" y1="162" x2="478" y2="171"/><line x1="520" y1="110" x2="428" y2="142"/><line x1="478" y1="171" x2="428" y2="142"/><line x1="520" y1="110" x2="477" y2="94"/><line x1="520" y1="110" x2="459" y2="70"/><line x1="520" y1="110" x2="533" y2="36"/><line x1="520" y1="110" x2="534" y2="52"/><line x1="533" y1="36" x2="534" y2="52"/><line x1="520" y1="110" x2="614" y2="81"/><line x1="534" y1="52" x2="614" y2="81"/><line x1="140" y1="350" x2="196" y2="361"/><line x1="140" y1="350" x2="191" y2="401"/><line x1="196" y1="361" x2="191" y2="401"/><line x1="140" y1="350" x2="148" y2="399"/><line x1="191" y1="401" x2="148" y2="399"/><line x1="140" y1="350" x2="121" y2="426"/><line x1="148" y1="399" x2="121" y2="426"/><line x1="140" y1="350" x2="105" y2="409"/><line x1="121" y1="426" x2="105" y2="409"/><line x1="140" y1="350" x2="65" y2="374"/><line x1="140" y1="350" x2="65" y2="332"/><line x1="65" y1="374" x2="65" y2="332"/><line x1="140" y1="350" x2="63" y2="301"/><line x1="65" y1="332" x2="63" y2="301"/><line x1="140" y1="350" x2="112" y2="280"/><line x1="63" y1="301" x2="112" y2="280"/><line x1="140" y1="350" x2="201" y2="288"/><line x1="112" y1="280" x2="201" y2="288"/><line x1="140" y1="350" x2="175" y2="317"/><line x1="420" y1="320" x2="504" y2="309"/><line x1="420" y1="320" x2="503" y2="361"/><line x1="504" y1="309" x2="503" y2="361"/><line x1="420" y1="320" x2="470" y2="379"/><line x1="503" y1="361" x2="470" y2="379"/><line x1="420" y1="320" x2="409" y2="389"/><line x1="420" y1="320" x2="367" y2="389"/><line x1="420" y1="320" x2="361" y2="350"/><line x1="367" y1="389" x2="361" y2="350"/><line x1="420" y1="320" x2="354" y2="315"/><line x1="420" y1="320" x2="376" y2="294"/><line x1="420" y1="320" x2="416" y2="249"/><line x1="420" y1="320" x2="465" y2="247"/><line x1="420" y1="320" x2="509" y2="283"/><line x1="620" y1="330" x2="668" y2="319"/><line x1="620" y1="330" x2="711" y2="368"/><line x1="620" y1="330" x2="644" y2="366"/><line x1="620" y1="330" x2="595" y2="381"/><line x1="620" y1="330" x2="564" y2="365"/><line x1="620" y1="330" x2="542" y2="346"/><line x1="620" y1="330" x2="570" y2="330"/><line x1="620" y1="330" x2="582" y2="257"/><line x1="620" y1="330" x2="620" y2="264"/><line x1="620" y1="330" x2="653" y2="273"/><line x1="620" y1="264" x2="653" y2="273"/><line x1="620" y1="330" x2="683" y2="300"/><line x1="170" y1="140" x2="520" y2="110" stroke-opacity=".28" stroke-width="2"/><line x1="170" y1="140" x2="420" y2="320" stroke-opacity=".28" stroke-width="2"/><line x1="170" y1="140" x2="620" y2="330" stroke-opacity=".28" stroke-width="2"/><line x1="520" y1="110" x2="420" y2="320" stroke-opacity=".28" stroke-width="2"/><line x1="520" y1="110" x2="620" y2="330" stroke-opacity=".28" stroke-width="2"/><line x1="140" y1="350" x2="420" y2="320" stroke-opacity=".28" stroke-width="2"/><line x1="140" y1="350" x2="620" y2="330" stroke-opacity=".28" stroke-width="2"/><line x1="533" y1="36" x2="361" y2="350"/><line x1="683" y1="300" x2="121" y2="426"/><line x1="65" y1="332" x2="620" y2="264"/><line x1="196" y1="361" x2="361" y2="350"/><line x1="409" y1="389" x2="148" y2="399"/><line x1="653" y1="273" x2="520" y2="110"/><line x1="582" y1="257" x2="572" y2="112"/></g><g filter="url(#gl11)" opacity=".9"><circle cx="170" cy="140" r="22.0" fill="#7c8cff"/><circle cx="520" cy="110" r="22.0" fill="#ffb35c"/><circle cx="140" cy="350" r="22.0" fill="#3ee0c5"/><circle cx="420" cy="320" r="22.0" fill="#b36bff"/><circle cx="620" cy="330" r="22.0" fill="#ff6fae"/></g><circle class="" cx="170" cy="140" r="10" fill="#7c8cff"/><circle class="n" cx="247" cy="138" r="4.5" fill="#7c8cff" style="animation-delay:0.4s"/><circle class="n" cx="250" cy="181" r="3.5" fill="#7c8cff" style="animation-delay:0.8s"/><circle class="n" cx="203" cy="203" r="3.5" fill="#7c8cff" style="animation-delay:1.2s"/><circle class="n" cx="169" cy="183" r="3" fill="#7c8cff" style="animation-delay:1.6s"/><circle class="n" cx="127" cy="188" r="5.5" fill="#7c8cff" style="animation-delay:2.0s"/><circle class="n" cx="80" cy="156" r="3" fill="#7c8cff" style="animation-delay:2.4s"/><circle class="n" cx="111" cy="135" r="3" fill="#7c8cff" style="animation-delay:0.0s"/><circle class="n" cx="113" cy="94" r="3.5" fill="#7c8cff" style="animation-delay:0.4s"/><circle class="n" cx="166" cy="78" r="3" fill="#7c8cff" style="animation-delay:0.8s"/><circle class="n" cx="199" cy="58" r="3" fill="#7c8cff" style="animation-delay:1.2s"/><circle class="n" cx="216" cy="109" r="4" fill="#7c8cff" style="animation-delay:1.6s"/><circle class="" cx="520" cy="110" r="10" fill="#ffb35c"/><circle class="n" cx="572" cy="112" r="3" fill="#ffb35c" style="animation-delay:2.4s"/><circle class="n" cx="568" cy="150" r="3" fill="#ffb35c" style="animation-delay:0.0s"/><circle class="n" cx="558" cy="147" r="3" fill="#ffb35c" style="animation-delay:0.4s"/><circle class="n" cx="492" cy="162" r="3" fill="#ffb35c" style="animation-delay:0.8s"/><circle class="n" cx="478" cy="171" r="4" fill="#ffb35c" style="animation-delay:1.2s"/><circle class="n" cx="428" cy="142" r="3" fill="#ffb35c" style="animation-delay:1.6s"/><circle class="n" cx="477" cy="94" r="4.5" fill="#ffb35c" style="animation-delay:2.0s"/><circle class="n" cx="459" cy="70" r="4.5" fill="#ffb35c" style="animation-delay:2.4s"/><circle class="n" cx="533" cy="36" r="4.5" fill="#ffb35c" style="animation-delay:0.0s"/><circle class="n" cx="534" cy="52" r="3.5" fill="#ffb35c" style="animation-delay:0.4s"/><circle class="n" cx="614" cy="81" r="5.5" fill="#ffb35c" style="animation-delay:0.8s"/><circle class="" cx="140" cy="350" r="10" fill="#3ee0c5"/><circle class="n" cx="196" cy="361" r="4.5" fill="#3ee0c5" style="animation-delay:1.6s"/><circle class="n" cx="191" cy="401" r="5.5" fill="#3ee0c5" style="animation-delay:2.0s"/><circle class="n" cx="148" cy="399" r="4" fill="#3ee0c5" style="animation-delay:2.4s"/><circle class="n" cx="121" cy="426" r="4.5" fill="#3ee0c5" style="animation-delay:0.0s"/><circle class="n" cx="105" cy="409" r="3.5" fill="#3ee0c5" style="animation-delay:0.4s"/><circle class="n" cx="65" cy="374" r="3.5" fill="#3ee0c5" style="animation-delay:0.8s"/><circle class="n" cx="65" cy="332" r="4.5" fill="#3ee0c5" style="animation-delay:1.2s"/><circle class="n" cx="63" cy="301" r="5.5" fill="#3ee0c5" style="animation-delay:1.6s"/><circle class="n" cx="112" cy="280" r="5.5" fill="#3ee0c5" style="animation-delay:2.0s"/><circle class="n" cx="201" cy="288" r="5.5" fill="#3ee0c5" style="animation-delay:2.4s"/><circle class="n" cx="175" cy="317" r="5.5" fill="#3ee0c5" style="animation-delay:0.0s"/><circle class="" cx="420" cy="320" r="10" fill="#b36bff"/><circle class="n" cx="504" cy="309" r="4" fill="#b36bff" style="animation-delay:0.8s"/><circle class="n" cx="503" cy="361" r="4.5" fill="#b36bff" style="animation-delay:1.2s"/><circle class="n" cx="470" cy="379" r="3" fill="#b36bff" style="animation-delay:1.6s"/><circle class="n" cx="409" cy="389" r="5.5" fill="#b36bff" style="animation-delay:2.0s"/><circle class="n" cx="367" cy="389" r="3.5" fill="#b36bff" style="animation-delay:2.4s"/><circle class="n" cx="361" cy="350" r="3.5" fill="#b36bff" style="animation-delay:0.0s"/><circle class="n" cx="354" cy="315" r="5.5" fill="#b36bff" style="animation-delay:0.4s"/><circle class="n" cx="376" cy="294" r="4.5" fill="#b36bff" style="animation-delay:0.8s"/><circle class="n" cx="416" cy="249" r="5.5" fill="#b36bff" style="animation-delay:1.2s"/><circle class="n" cx="465" cy="247" r="4.5" fill="#b36bff" style="animation-delay:1.6s"/><circle class="n" cx="509" cy="283" r="3" fill="#b36bff" style="animation-delay:2.0s"/><circle class="" cx="620" cy="330" r="10" fill="#ff6fae"/><circle class="n" cx="668" cy="319" r="4" fill="#ff6fae" style="animation-delay:0.0s"/><circle class="n" cx="711" cy="368" r="3" fill="#ff6fae" style="animation-delay:0.4s"/><circle class="n" cx="644" cy="366" r="3.5" fill="#ff6fae" style="animation-delay:0.8s"/><circle class="n" cx="595" cy="381" r="4.5" fill="#ff6fae" style="animation-delay:1.2s"/><circle class="n" cx="564" cy="365" r="3" fill="#ff6fae" style="animation-delay:1.6s"/><circle class="n" cx="542" cy="346" r="4.5" fill="#ff6fae" style="animation-delay:2.0s"/><circle class="n" cx="570" cy="330" r="3" fill="#ff6fae" style="animation-delay:2.4s"/><circle class="n" cx="582" cy="257" r="4" fill="#ff6fae" style="animation-delay:0.0s"/><circle class="n" cx="620" cy="264" r="4.5" fill="#ff6fae" style="animation-delay:0.4s"/><circle class="n" cx="653" cy="273" r="5.5" fill="#ff6fae" style="animation-delay:0.8s"/><circle class="n" cx="683" cy="300" r="3.5" fill="#ff6fae" style="animation-delay:1.2s"/><g font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="600"><rect x="118" y="158" width="103" height="25" rx="12.5" fill="#0b0d17" stroke="#7c8cff" stroke-opacity=".6"/><text x="170" y="175" text-anchor="middle" fill="#eef0ff">Launch plan</text></g><g font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="600"><rect x="483" y="128" width="74" height="25" rx="12.5" fill="#0b0d17" stroke="#ffb35c" stroke-opacity=".6"/><text x="520" y="145" text-anchor="middle" fill="#eef0ff">Reading</text></g><g font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="600"><rect x="103" y="368" width="74" height="25" rx="12.5" fill="#0b0d17" stroke="#3ee0c5" stroke-opacity=".6"/><text x="140" y="385" text-anchor="middle" fill="#eef0ff">Journal</text></g><g font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="600"><rect x="376" y="338" width="89" height="25" rx="12.5" fill="#0b0d17" stroke="#b36bff" stroke-opacity=".6"/><text x="420" y="355" text-anchor="middle" fill="#eef0ff">Decisions</text></g><g font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="600"><rect x="587" y="348" width="66" height="25" rx="12.5" fill="#0b0d17" stroke="#ff6fae" stroke-opacity=".6"/><text x="620" y="365" text-anchor="middle" fill="#eef0ff">People</text></g></svg></div>
       </div>
 
-      <div class="card">
-        <h3><span class="icon"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>Capture and journal</h3>
-        <ul>
-          <li><strong>Quick capture from anywhere</strong> with a global shortcut, even when the app is closed</li>
-          <li><strong>Inbox:</strong> turn each capture into a note or task, merge, archive or delete with one key</li>
-          <li><strong>Daily notes</strong> from your own template</li>
-          <li><strong>Journal calendar</strong> with an activity heatmap, week and month views, and "on this day"</li>
-          <li><strong>Templates</strong> with dates and prompts, compatible with Obsidian's</li>
-        </ul>
+      <div class="tile t-capture reveal">
+        <h3>Capture in a second</h3>
+        <p>One shortcut, from anywhere.</p>
+        <div class="vis" style="flex-direction:column">
+          <div class="keys"><kbd>Ctrl</kbd><i>+</i><kbd>Alt</kbd><i>+</i><kbd>Space</kbd></div>
+          <div class="capbox">t Call the bank about the card<small>→ Inbox · task</small></div>
+        </div>
       </div>
 
-      <div class="card">
-        <h3><span class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>Projects and areas</h3>
-        <ul>
-          <li><strong>PARA views:</strong> Projects, Areas, Resources and Archive</li>
-          <li><strong>Project pages</strong> with objective, status log, open tasks, decisions and notes</li>
-          <li><strong>Activity timeline</strong> per project</li>
-          <li><strong>Home:</strong> today's tasks, overdue items, decisions to review and active projects on one screen</li>
-        </ul>
+      <div class="tile t-tasks reveal">
+        <h3>Tasks, everywhere</h3>
+        <p>Due dates, priorities, repeats.</p>
+        <div class="vis">
+          <div class="stack">
+            <div class="task done"><span class="box done"></span><span>Book flights</span></div>
+            <div class="task"><span class="box"></span><span>Renew passport</span><em>⏫ Fri</em></div>
+            <div class="task"><span class="box"></span><span>Water the plants</span><em>🔁 3 days</em></div>
+          </div>
+        </div>
       </div>
 
-      <div class="card">
-        <h3><span class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 10 2 2 3-3M7 16h0M14 10h3M14 16h3"/></svg></span>Tasks and decisions</h3>
-        <ul>
-          <li><strong>Tasks across the vault</strong> in the Obsidian Tasks format: due dates, priorities, recurrence</li>
-          <li>Ticking a task <strong>edits exactly that line</strong> in its note</li>
-          <li><strong>Decision journal:</strong> a structured template, review dates, status history and "superseded by" chains</li>
-        </ul>
+      <div class="tile t-sync glow-b reveal">
+        <h3>Sync without a server</h3>
+        <p>Your computers sync through a folder in your own Google Drive. Edits merge line by line; nothing is ever hard-deleted.</p>
+        <div class="vis">
+          <div class="devices">
+            <div class="dev"><i></i><i></i><i></i></div>
+            <div class="flow"></div>
+            <div class="cloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.6 1.5A3.8 3.8 0 0 1 17.5 18z"/><path d="m9.5 13.5 2 2 3.5-3.5"/></svg></div>
+            <div class="flow rev"></div>
+            <div class="dev"><i></i><i></i><i></i></div>
+          </div>
+        </div>
       </div>
 
-      <div class="card">
-        <h3><span class="icon"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8.3 7.2 15.7 7.6M7 8.4l1.4 7.2M16.4 10l-5.6 6.3"/></svg></span>Knowledge graph</h3>
-        <ul>
-          <li><strong>Live, fluid graph</strong> that stays smooth with 20,000 notes</li>
-          <li><strong>Colour</strong> by type, project, area, folder, tag or automatically detected topic</li>
-          <li><strong>Path finder:</strong> see how two notes are connected</li>
-          <li><strong>Time-lapse</strong> of your vault growing, and a local graph beside every note</li>
-        </ul>
+      <div class="tile t-search reveal">
+        <h3>Find anything instantly</h3>
+        <p>Ranked full-text search with filters you can type.</p>
+        <div class="vis">
+          <div class="searchbox">
+            <div class="q"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>pricing <span class="op">#launch</span> <span class="op">type:decision</span></div>
+            <div class="r on"><span>Decision: free and open <mark>pricing</mark></span><span>2d</span></div>
+            <div class="r"><span>Launch plan › <mark>pricing</mark> notes</span><span>5d</span></div>
+          </div>
+        </div>
       </div>
 
-      <div class="card">
-        <h3><span class="icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg></span>Search and navigation</h3>
-        <ul>
-          <li><strong>Ranked full-text search</strong>, insensitive to accents and partial words</li>
-          <li><strong>Filters</strong> by type, folder, project, tag and date, or typed as <code>#tag</code> and <code>in:Folder</code></li>
-          <li><strong>Search everywhere</strong> (Ctrl+K), quick switcher and command palette</li>
-          <li><strong>Rename and move safely:</strong> every link is updated, with a preview first</li>
-        </ul>
+      <div class="tile t-decide glow-c reveal">
+        <h3>A decision journal</h3>
+        <p>Record why, review later.</p>
+        <div class="vis">
+          <div class="timeline">
+            <div style="--c:var(--amber)"><span><b>Proposed</b> · Move to Postgres</span></div>
+            <div style="--c:var(--indigo)"><span><b>Decided</b> · review in 90 days</span></div>
+            <div style="--c:var(--teal)"><span><b>Superseded</b> by a newer decision</span></div>
+          </div>
+        </div>
       </div>
 
-      <div class="card">
-        <h3><span class="icon"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg></span>Sync through Google Drive</h3>
-        <ul>
-          <li><strong>Automatic sync</strong> between your computers through a folder in your own Drive</li>
-          <li><strong>Never loses an edit:</strong> concurrent changes are merged, and real conflicts go to a conflict center</li>
-          <li><strong>Never hard-deletes,</strong> and pauses itself before a suspicious mass delete</li>
-          <li><strong>Minimal access:</strong> Synapse sees only the files it created, not the rest of your Drive</li>
-        </ul>
+      <div class="tile t-journal reveal">
+        <h3>Daily notes & journal</h3>
+        <p>A calendar of everything you did.</p>
+        <div class="vis"><div class="cal"><i style="--a:0.06"></i><i style="--a:0.5"></i><i style="--a:0.5"></i><i style="--a:0.8"></i><i style="--a:0.06"></i><i style="--a:0.8"></i><i style="--a:0.15"></i><i style="--a:0.15"></i><i style="--a:0.06"></i><i style="--a:0.06"></i><i style="--a:0.15"></i><i style="--a:0.15"></i><i style="--a:0.06"></i><i style="--a:0.5"></i><i style="--a:0.5"></i><i style="--a:0.06"></i><i style="--a:0.15"></i><i style="--a:0.5"></i><i style="--a:0.5"></i><i style="--a:0.5"></i><i style="--a:0.06"></i><i style="--a:1"></i><i style="--a:0.5"></i><i style="--a:0.06"></i><i style="--a:1"></i><i style="--a:0.06"></i><i style="--a:1"></i><i style="--a:0.15"></i><i style="--a:0.15"></i><i style="--a:0.06"></i><i style="--a:0.06"></i><i style="--a:0.8"></i><i style="--a:0.3"></i><i style="--a:0.15"></i><i style="--a:0.8"></i></div></div>
       </div>
 
-      <div class="card">
-        <h3><span class="icon"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span>Safe by design</h3>
-        <ul>
-          <li><strong>Autosave with conflict detection:</strong> never silently overwrites another app's changes</li>
-          <li><strong>Version history</strong> for every note, with restore</li>
-          <li><strong>Deletes go to a trash folder</strong>, never straight to oblivion</li>
-          <li>Works with an <strong>existing Obsidian vault</strong>: open the folder and go</li>
-        </ul>
+      <div class="tile t-safe reveal">
+        <h3>Safe by design</h3>
+        <p>Your words are never lost.</p>
+        <div class="vis" style="flex-direction:column">
+          <div class="shield"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <div class="safe-list"><span class="chip">Version history</span><span class="chip">Trash, not delete</span><span class="chip">Conflict-safe saves</span></div>
+        </div>
       </div>
+    </div>
 
-      <div class="card">
-        <h3><span class="icon"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h0M10 10h0M14 10h0M18 10h0M7 14h10"/></svg></span>Keyboard first</h3>
-        <ul>
-          <li><kbd>Ctrl</kbd>+<kbd>P</kbd> command palette, <kbd>Ctrl</kbd>+<kbd>O</kbd> quick switcher</li>
-          <li><kbd>Ctrl</kbd>+<kbd>T</kbd> today's note, <kbd>Ctrl</kbd>+<kbd>E</kbd> reading mode</li>
-          <li>Global capture shortcut, including on Wayland</li>
-        </ul>
+    <div class="center reveal" style="margin-top:80px">
+      <p class="sub" style="margin-bottom:24px">And everything else a second brain needs</p>
+      <div class="cloudtags">
+        <span>Live-preview editor</span><span>[[Wikilinks]] & backlinks</span><span>Projects · Areas · Resources · Archive</span><span>Home dashboard</span><span>Inbox processing</span><span>Templates with prompts</span><span>Reading mode</span><span>Rename with link updates</span><span>Attachments & images</span><span>Command palette</span><span>Search everywhere</span><span>Project timelines</span><span>“On this day”</span><span>Keyboard first</span>
       </div>
-
     </div>
   </div>
 </section>
 
-<section id="privacy" class="alt">
+<section id="privacy">
   <div class="wrap">
-    <h2>Your data, where you can see it</h2>
-    <p class="sub">A vault is an ordinary folder. Synapse adds a single small file to it, and keeps everything it can rebuild outside it.</p>
-    <table class="data">
-      <tr><th>Your notes and attachments</th><td>Plain files in your vault folder, readable by any editor</td></tr>
-      <tr><th>Search index, graph and history</th><td>On your computer, outside the vault. Rebuildable: delete it any time</td></tr>
-      <tr><th>Synced copy (optional)</th><td>A folder in your own Google Drive that you can browse and download</td></tr>
-      <tr><th>Sign-in tokens</th><td>Your operating system's keyring only</td></tr>
-      <tr><th>Telemetry and analytics</th><td>None</td></tr>
-    </table>
+    <div class="center reveal">
+      <div class="kicker">Privacy</div>
+      <h2>No servers. <span class="grad-text">No middleman.</span></h2>
+      <p class="sub">Your notes go from your computer to your own Google Drive and nowhere else. Synapse can't see the rest of your Drive.</p>
+    </div>
+    <div class="dataflow reveal">
+      <div class="node"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg></div><h4>Your computer</h4><p>Markdown files you own</p></div>
+      <div class="arrow"></div>
+      <div class="node"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.6 1.5A3.8 3.8 0 0 1 17.5 18z"/><path d="m9.5 13.5 2 2 3.5-3.5"/></svg></div><h4>Your Google Drive</h4><p>Only files Synapse created</p></div>
+      <div class="arrow no"></div>
+      <div class="node x"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h0M8 16.5h0M3 3l18 18"/></svg></div><h4>Synapse servers</h4><p>There aren't any</p></div>
+    </div>
   </div>
 </section>
 
 <section id="roadmap">
   <div class="wrap">
-    <h2>Where it's going</h2>
-    <p class="sub">Synapse is built in milestones. The first three are done or nearly done; the rest are planned.</p>
-    <div class="roadmap">
-      <div class="step done"><span class="tag">Done</span><h3>Core workspace</h3><p>Editor, links, capture, inbox, daily notes, history.</p></div>
-      <div class="step done"><span class="tag">Done</span><h3>Knowledge organisation</h3><p>PARA, tasks, decisions, templates, journal, graph, search filters.</p></div>
-      <div class="step done"><span class="tag">In progress</span><h3>Google Drive sync</h3><p>Working end to end, with Linux installers; import from Drive next.</p></div>
-      <div class="step"><span class="tag">Planned</span><h3>AI assistant</h3><p>Bring your own provider. Answers cite your notes, and AI changes are only suggestions until you approve them.</p></div>
-      <div class="step"><span class="tag">Planned</span><h3>Semantic search</h3><p>Search by meaning with a local embedding model, plus "related notes".</p></div>
-      <div class="step"><span class="tag">Planned</span><h3>Documents</h3><p>PDF, Word, Excel, PowerPoint and web pages as searchable sources.</p></div>
-      <div class="step"><span class="tag">Planned</span><h3>Reviews</h3><p>Guided weekly and monthly reviews, forgotten ideas, stalled projects.</p></div>
-      <div class="step"><span class="tag">Planned</span><h3>Installers</h3><p>Packages for Linux, Windows and macOS, with updates.</p></div>
+    <div class="center reveal">
+      <div class="kicker">Roadmap</div>
+      <h2>Built in the open.</h2>
+      <p class="sub">The foundations are done. Intelligence comes next, always behind your approval.</p>
+    </div>
+    <div class="road reveal">
+      <div class="ms done"><div class="st">Done</div><h4>Core workspace</h4><p>Editor, links, capture, history</p></div>
+      <div class="ms done"><div class="st">Done</div><h4>Organisation</h4><p>PARA, tasks, decisions, graph</p></div>
+      <div class="ms now"><div class="st">Now</div><h4>Drive sync & installers</h4><p>Shipping in v0.1</p></div>
+      <div class="ms"><div class="st">Next</div><h4>AI assistant</h4><p>Your provider, cited answers</p></div>
+      <div class="ms"><div class="st">Planned</div><h4>Semantic search</h4><p>Search by meaning, locally</p></div>
+      <div class="ms"><div class="st">Planned</div><h4>Documents</h4><p>PDF, Office, web clips</p></div>
+      <div class="ms"><div class="st">Planned</div><h4>Reviews</h4><p>Weekly reviews, lost ideas</p></div>
+      <div class="ms"><div class="st">Planned</div><h4>Windows & macOS</h4><p>Installers and updates</p></div>
     </div>
   </div>
 </section>
 
-<section class="alt get" id="get">
+<section class="final" id="download">
   <div class="wrap">
-    <h2>Try Synapse</h2>
-    <p class="sub">Version 0.1 is out for Linux. Download the AppImage for any distribution, or the .deb or .rpm package.</p>
-<pre># AppImage (any distribution)
-chmod +x Synapse_*.AppImage && ./Synapse_*.AppImage
-
-# Debian / Ubuntu
-sudo apt install ./Synapse_*_amd64.deb
-
-# Fedora / openSUSE
-sudo dnf install ./Synapse-*.x86_64.rpm</pre>
-    <div class="cta">
-      <a class="btn primary" href="https://github.com/rohan1769/synaps/releases/latest"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Linux</a>
-      <a class="btn" href="https://github.com/rohan1769/synaps#build-from-source"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Build from source</a>
+    <div class="card reveal">
+      <img src="logo.svg" alt="">
+      <h2>Start your second brain.</h2>
+      <p class="sub">Free for Linux today. AppImage for any distribution, or a .deb or .rpm package.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/rohan1769/synaps/releases/latest"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download v0.1</a>
+        <a class="btn" href="https://github.com/rohan1769/synaps#build-from-source"><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Build from source</a>
+      </div>
+      <div class="install">
+        <code><b>chmod +x</b> Synapse_*.AppImage</code>
+        <code><b>sudo apt install</b> ./Synapse_*.deb</code>
+        <code><b>sudo dnf install</b> ./Synapse-*.rpm</code>
+      </div>
     </div>
-    <p class="muted" style="margin-top:22px">Windows and macOS versions are on the roadmap.</p>
   </div>
 </section>
+</main>
 
 <footer>
   <div class="wrap">
     <a class="brand" href="./"><img src="logo.svg" alt="">Synapse</a>
-    <span>Free and open source.</span>
+    <span>Free and open source · MIT</span>
     <div class="right">
-      <a href="/privacy">Privacy policy</a>
+      <a href="/privacy">Privacy</a>
       <a href="https://github.com/rohan1769/synaps">GitHub</a>
-      <a href="https://github.com/rohan1769/synaps/issues">Report an issue</a>
+      <a href="https://github.com/rohan1769/synaps/issues">Feedback</a>
     </div>
   </div>
 </footer>
+
+<script>
+  // Fade sections in as they scroll into view (content stays visible without JS: see the noscript rule).
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 });
+  document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+</script>
+<noscript><style>.reveal { opacity: 1; transform: none; }</style></noscript>
 </body>
 </html>
