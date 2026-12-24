@@ -27,13 +27,13 @@
 <header class="hero">
   <div class="wrap">
     <div>
-      <span class="pill">Free and open source · early development</span>
+      <span class="pill">Free and open source · v0.1 for Linux</span>
       <h1>A second brain that <em>stays yours</em>.</h1>
       <p class="lead">Synapse is a desktop app for your notes, projects, tasks and decisions. Everything is plain Markdown in a folder on your computer. It works offline, and it can sync through your own Google Drive.</p>
       <div class="cta">
-        <a class="btn primary" href="https://github.com/rohan1769/synaps"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Get it on GitHub</a>
-        <a class="btn" href="#features">See what it does</a>
-      </div>
+        <a class="btn primary" href="#get"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Linux</a>
+        <a class="btn" href="https://github.com/rohan1769/synaps"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+              </div>
     </div>
     <div class="hero-art"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 420" role="img" aria-label="A knowledge graph: notes clustered by topic and linked together">
 <g stroke="currentColor" stroke-opacity=".16" stroke-width="1.4">
@@ -302,7 +302,7 @@
     <div class="roadmap">
       <div class="step done"><span class="tag">Done</span><h3>Core workspace</h3><p>Editor, links, capture, inbox, daily notes, history.</p></div>
       <div class="step done"><span class="tag">Done</span><h3>Knowledge organisation</h3><p>PARA, tasks, decisions, templates, journal, graph, search filters.</p></div>
-      <div class="step done"><span class="tag">In progress</span><h3>Google Drive sync</h3><p>Working end to end; import from Drive and packaging next.</p></div>
+      <div class="step done"><span class="tag">In progress</span><h3>Google Drive sync</h3><p>Working end to end, with Linux installers; import from Drive next.</p></div>
       <div class="step"><span class="tag">Planned</span><h3>AI assistant</h3><p>Bring your own provider. Answers cite your notes, and AI changes are only suggestions until you approve them.</p></div>
       <div class="step"><span class="tag">Planned</span><h3>Semantic search</h3><p>Search by meaning with a local embedding model, plus "related notes".</p></div>
       <div class="step"><span class="tag">Planned</span><h3>Documents</h3><p>PDF, Word, Excel, PowerPoint and web pages as searchable sources.</p></div>
@@ -315,15 +315,20 @@
 <section class="alt get" id="get">
   <div class="wrap">
     <h2>Try Synapse</h2>
-    <p class="sub">Installers are on the roadmap. Today you build it from source on Linux; the README has the full steps.</p>
-<pre>git clone https://github.com/rohan1769/synaps.git
-cd synaps
-cd ui &amp;&amp; pnpm install &amp;&amp; cd ..
-just app</pre>
+    <p class="sub">Version 0.1 is out for Linux. Download the AppImage for any distribution, or the .deb or .rpm package.</p>
+<pre># AppImage (any distribution)
+chmod +x Synapse_*.AppImage && ./Synapse_*.AppImage
+
+# Debian / Ubuntu
+sudo apt install ./Synapse_*_amd64.deb
+
+# Fedora / openSUSE
+sudo dnf install ./Synapse-*.x86_64.rpm</pre>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/rohan1769/synaps"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>View on GitHub</a>
-      <a class="btn" href="https://github.com/rohan1769/synaps#install-build-from-source">Install guide</a>
+      <a class="btn primary" href="https://github.com/rohan1769/synaps/releases/latest"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Linux</a>
+      <a class="btn" href="https://github.com/rohan1769/synaps#build-from-source"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Build from source</a>
     </div>
+    <p class="muted" style="margin-top:22px">Windows and macOS versions are on the roadmap.</p>
   </div>
 </section>
 

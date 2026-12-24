@@ -67,7 +67,13 @@ jobs:
       - name: Tests
         run: |
           pnpm --dir ui build
-          cargo test --workspace
+          # Failing test names become annotations: they show on the run's summary page, which
+          # (unlike the job log) is readable without signing in.
+          set -o pipefail
+          if ! cargo test --workspace --no-fail-fast 2>&1 | tee cargo-test.log; then
+            grep -E "^test .* FAILED$|panicked at" cargo-test.log | head -20 | sed 's/^/::error title=cargo test::/'
+            exit 1
+          fi
           pnpm --dir ui typecheck
           pnpm --dir ui test
 
