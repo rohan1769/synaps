@@ -53,6 +53,10 @@ jobs:
             librsvg2-dev libssl-dev libxdo-dev patchelf rpm file
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Own cache: CI's job is also called `linux` but builds on ubuntu-24.04, whose C objects
+          # need glibc 2.38+ symbols (`__isoc23_strtol`) and fail to link here.
+          key: ubuntu-22.04-release
       - uses: pnpm/action-setup@v4
         with:
           version: 10
