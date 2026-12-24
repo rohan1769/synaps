@@ -71,7 +71,9 @@ jobs:
           # (unlike the job log) is readable without signing in.
           set -o pipefail
           if ! cargo test --workspace --no-fail-fast 2>&1 | tee cargo-test.log; then
-            grep -E "^test .* FAILED$|panicked at" cargo-test.log | head -20 | sed 's/^/::error title=cargo test::/'
+            grep -E "FAILED|panicked|error|signal|SIGSEGV|SIGKILL|SIGABRT|didn't exit successfully" cargo-test.log \
+              | grep -v "^test .* ok$" | tail -25 | sed 's/^/::error title=cargo test::/'
+            tail -5 cargo-test.log | sed 's/^/::error title=cargo test (last lines)::/'
             exit 1
           fi
           pnpm --dir ui typecheck
