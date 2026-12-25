@@ -29,6 +29,7 @@ fn crash_child_writer() {
     let path = VaultPath::new("note.md").unwrap();
     let (a, b) = (version(b'a'), version(b'b'));
     let mut flip = false;
+    std::fs::write(format!("{root}.ready"), b"").unwrap(); // the parent's kill timer starts now
     loop {
         vault.write(&path, if flip { &a } else { &b }, Expect::Anything).unwrap();
         flip = !flip;
@@ -37,7 +38,17 @@ fn crash_child_writer() {
 
 fn jitter_ms(i: u32) -> u64 {
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().subsec_nanos();
-    5 + u64::from((nanos ^ i.wrapping_mul(2_654_435_761)) % 60)
+    u64::from((nanos ^ i.wrapping_mul(2_654_435_761)) % 60)
+}
+
+/// Wait until the child is saving. Process start-up can take longer than the kill delay on a slow
+/// machine (macOS CI), and killing before the first save would prove nothing.
+fn wait_until_saving(ready: &Path) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !ready.exists() {
+        assert!(Instant::now() < deadline, "the writer process never started saving");
+        std::thread::sleep(Duration::from_millis(1));
+    }
 }
 
 #[test]
@@ -46,6 +57,7 @@ fn sigkill_during_save_never_tears_a_note() {
     let root = dir.path().join("vault");
     std::fs::create_dir_all(&root).unwrap();
     let data = dir.path().join("vault.data");
+    let ready = dir.path().join("vault.ready");
     let vault = Vault::open(&root, &data, true).unwrap();
     let path = VaultPath::new("note.md").unwrap();
     vault.write(&path, &version(b'a'), Expect::Absent).unwrap();
@@ -56,6 +68,7 @@ fn sigkill_during_save_never_tears_a_note() {
     let mut kills = 0;
     let started = Instant::now();
     for i in 0..150u32 {
+        let _ = std::fs::remove_file(&ready);
         let mut child = Command::new(&exe)
             .args(["--exact", "crash_child_writer", "--nocapture", "--test-threads=1"])
             .env(CHILD_ENV, &root)
@@ -63,6 +76,7 @@ fn sigkill_during_save_never_tears_a_note() {
             .stderr(Stdio::null())
             .spawn()
             .unwrap();
+        wait_until_saving(&ready);
         std::thread::sleep(Duration::from_millis(jitter_ms(i)));
         child.kill().unwrap(); // SIGKILL: no destructors, no flush, like a crash or power cut
         child.wait().unwrap();
