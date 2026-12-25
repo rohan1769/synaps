@@ -2,7 +2,7 @@
 //!
 //! * Wayland: the XDG GlobalShortcuts portal (KDE asks once for permission; the user can rebind it
 //!   in System Settings). Verified in spike M1.0(b).
-//! * X11 / Windows / macOS: tauri-plugin-global-shortcut.
+//! * X11 / Windows: tauri-plugin-global-shortcut, Ctrl+Alt+Space. macOS: the same plugin, Cmd+Shift+Space.
 //! * Any platform: `synapse --capture` (bind it in the desktop's shortcut settings); a running
 //!   instance receives it via the single-instance plugin.
 //!
@@ -16,7 +16,16 @@ use synapse_index::{LocalNow, VaultSession};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub const CAPTURE_LABEL: &str = "capture";
+/// Preferred trigger offered to the Wayland portal (the user can rebind it in System Settings).
+#[cfg(target_os = "linux")]
 pub const DEFAULT_TRIGGER: &str = "CTRL+ALT+space";
+/// The hotkey registered through tauri-plugin-global-shortcut. macOS uses Cmd+Shift+Space because
+/// Ctrl+Option+Space switches the keyboard input source there; the UI shows the same key
+/// (`ui/src/platform.ts`).
+#[cfg(target_os = "macos")]
+pub const HOTKEY: &str = "super+shift+space";
+#[cfg(not(target_os = "macos"))]
+pub const HOTKEY: &str = "ctrl+alt+space";
 
 pub fn is_wayland() -> bool {
     std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("wayland") || std::env::var("WAYLAND_DISPLAY").is_ok()

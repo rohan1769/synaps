@@ -9,6 +9,7 @@ import type { HomeData, TaskItem } from "../bindings";
 import { useApp } from "../store";
 import { localNow } from "../time";
 import { TaskRow } from "./Tasks";
+import { CAPTURE_KEY, keys } from "../platform";
 
 /** "3 min ago", "yesterday", "12 Mar". */
 export function relativeTime(ms: number, now = Date.now()): string {
@@ -119,7 +120,7 @@ export function HomeView() {
             <InboxIcon size={18} aria-hidden />
             <span>
               <strong>Inbox zero</strong>
-              <span className="muted">Capture anything with Ctrl+Alt+Space</span>
+              <span className="muted">Capture anything with {CAPTURE_KEY}</span>
             </span>
           </div>
         )}
@@ -217,7 +218,7 @@ export function HomeView() {
           )}
         </section>
       </div>
-      <p className="muted home-keys">Ctrl+T today's note · Ctrl+I inbox · Ctrl+O go to note · Ctrl+P all commands · Ctrl+Alt+Space capture from anywhere</p>
+      <p className="muted home-keys">{keys("Ctrl+T")} today's note · {keys("Ctrl+I")} inbox · {keys("Ctrl+O")} go to note · {keys("Ctrl+P")} all commands · {CAPTURE_KEY} capture from anywhere</p>
     </div>
   );
 }

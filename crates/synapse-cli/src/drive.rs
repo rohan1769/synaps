@@ -14,6 +14,23 @@ use synapse_sync::vault_fs::VaultFs;
 use synapse_sync::{Engine, EngineConfig, Options, PauseReason, RemoteProvider, State, SystemEnv};
 use synapse_vault::Vault;
 
+/// The command that opens `url` in the default browser.
+fn browser_command(url: &str) -> std::process::Command {
+    #[cfg(target_os = "windows")]
+    let mut c = {
+        // not `cmd /C start`: cmd would split the URL at its `&`s
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut c = std::process::Command::new("open");
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let mut c = std::process::Command::new("xdg-open");
+    c.arg(url);
+    c
+}
+
 fn account_file() -> Result<AccountFile> {
     AccountFile::default_location().context("cannot determine the config directory")
 }
@@ -22,11 +39,7 @@ pub fn login(client: Option<&Path>) -> Result<()> {
     let cfg = synapse_gdrive::load_client(client)?;
     let open = |url: &str| {
         eprintln!("Opening your browser to sign in to Google. If it doesn't open, visit:\n\n  {url}\n");
-        let _ = std::process::Command::new("xdg-open")
-            .arg(url)
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn();
+        let _ = browser_command(url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
     };
     let user = synapse_gdrive::sign_in(&cfg, &KeyringStore, &account_file()?, &open, Duration::from_secs(300))?;
     println!(

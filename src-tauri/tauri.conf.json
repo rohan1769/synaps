@@ -26,11 +26,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": [
-      "deb",
-      "rpm",
-      "appimage"
-    ],
+    "targets": "all",
     "icon": [
       "icons/32x32.png",
       "icons/64x64.png",
@@ -47,6 +43,19 @@
     "license": "MIT",
     "licenseFile": "../LICENSE",
     "shortDescription": "A local-first, Markdown-first second brain",
-    "longDescription": "Synapse is a desktop app for notes, projects, tasks and decisions. Everything is plain Markdown in a folder on your computer, with a live knowledge graph and optional sync through your own Google Drive."
+    "longDescription": "Synapse is a desktop app for notes, projects, tasks and decisions. Everything is plain Markdown in a folder on your computer, with a live knowledge graph and optional sync through your own Google Drive.",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
   }
 }

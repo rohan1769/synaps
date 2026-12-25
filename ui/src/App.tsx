@@ -34,6 +34,7 @@ import { FilesPanel, SearchPanel } from "./components/Sidebar";
 import { SyncIndicator, SyncView, useSyncStatus } from "./components/Sync";
 import { Welcome } from "./components/Welcome";
 import { useApp, type SaveState } from "./store";
+import { keys } from "./platform";
 
 const SAVE_LABEL: Record<SaveState, string> = {
   saved: "Saved",
@@ -185,9 +186,9 @@ function Workspace() {
     <div className="workspace">
       <nav className="rail" aria-label="Views">
         <RailItem icon={HomeIcon} label="Home" title="Home: what needs attention today" active={mainView === "home"} onClick={() => setMainView("home")} />
-        <RailItem icon={CalendarDays} label="Today" title="Today's daily note (Ctrl+T)" onClick={() => void openToday()} />
+        <RailItem icon={CalendarDays} label="Today" title={`Today's daily note (${keys("Ctrl+T")})`} onClick={() => void openToday()} />
         <RailItem icon={BookOpen} label="Journal" title="Journal: calendar, week and month views" active={mainView === "journal"} onClick={() => setMainView("journal")} />
-        <RailItem icon={InboxIcon} label="Inbox" title="Process captured items (Ctrl+I)" active={mainView === "inbox"} count={inboxCount} onClick={() => setMainView("inbox")} />
+        <RailItem icon={InboxIcon} label="Inbox" title={`Process captured items (${keys("Ctrl+I")})`} active={mainView === "inbox"} count={inboxCount} onClick={() => setMainView("inbox")} />
         <RailItem icon={ListChecks} label="Tasks" title="Tasks across the vault" active={mainView === "tasks"} onClick={() => setMainView("tasks")} />
         <span className="rail-sep" />
         <RailItem icon={FolderKanban} label="Projects" title="Projects" active={mainView === "projects"} onClick={() => setMainView("projects")} />
@@ -197,10 +198,10 @@ function Workspace() {
         <RailItem icon={Scale} label="Decisions" title="Decision journal" active={mainView === "decisions"} onClick={() => setMainView("decisions")} />
         <RailItem icon={Network} label="Graph" title="Knowledge graph" active={mainView === "graph"} onClick={() => useApp.getState().openGraph(null)} />
         <span className="rail-sep" />
-        <RailItem icon={Files} label="Files" title="File tree (Ctrl+Shift+E)" active={sidebar === "files"} onClick={() => setSidebar("files")} />
-        <RailItem icon={SearchIcon} label="Search" title="Search notes (Ctrl+Shift+F)" active={sidebar === "search"} onClick={() => setSidebar("search")} />
+        <RailItem icon={Files} label="Files" title={`File tree (${keys("Ctrl+Shift+E")})`} active={sidebar === "files"} onClick={() => setSidebar("files")} />
+        <RailItem icon={SearchIcon} label="Search" title={`Search notes (${keys("Ctrl+Shift+F")})`} active={sidebar === "search"} onClick={() => setSidebar("search")} />
         <span className="rail-spacer" />
-        <RailItem icon={Command} label="Commands" title="Command palette (Ctrl+P)" onClick={() => setPalette("commands")} />
+        <RailItem icon={Command} label="Commands" title={`Command palette (${keys("Ctrl+P")})`} onClick={() => setPalette("commands")} />
       </nav>
       {palette === "switcher" && <QuickSwitcher onClose={() => setPalette(null)} />}
       {palette === "everything" && <SearchEverywhere onClose={() => setPalette(null)} onQuickSwitcher={() => setPalette("switcher")} onOpenDialog={setPaletteDialog} />}

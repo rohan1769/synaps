@@ -1,4 +1,4 @@
-// The quick-capture window (separate Tauri window, opened by Ctrl+Alt+Space from any app).
+// The quick-capture window (separate Tauri window, opened by Ctrl+Alt+Space, ⌘⇧Space on macOS, from any app).
 // Enter saves to the Inbox and hides; Shift+Enter adds a line; Esc hides without saving
 // (the draft is kept until the next capture). Pasted images/screenshots are saved as attachments
 // and embedded in the capture as ![[…]].

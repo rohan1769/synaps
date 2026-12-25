@@ -38,5 +38,8 @@ tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd = { version = "0.14", default-features = false, features = ["tokio", "global_shortcuts"] }
 
+[dev-dependencies]
+tempfile.workspace = true
+
 [lints]
 workspace = true

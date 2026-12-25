@@ -764,3 +764,12 @@ pub struct SyncConflict {
     /// `open` | `resolved`
     pub status: String,
 }
+
+/// The Linux AppImage "add to app menu" offer (`desktop_entry.rs`).
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct DesktopEntry {
+    /// Synapse is running as an AppImage, so it can add itself to the app menu.
+    pub available: bool,
+    /// Its menu entry exists.
+    pub installed: bool,
+}

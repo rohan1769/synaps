@@ -1,6 +1,8 @@
 // Diagnostics (dev aid, reachable from the command palette): typing latency in the real editor,
 // measured like spike M1.0(a): keydown → next animation frame.
 
+import { CAPTURE_KEY as CAPTURE_SHORTCUT } from "./platform";
+
 let samples: number[] = [];
 let target = 0;
 let done: ((s: number[]) => void) | null = null;
@@ -74,7 +76,7 @@ export function recordCaptureShow(ms: number) {
 export function captureShowSummary(): string {
   try {
     const xs: number[] = JSON.parse(localStorage.getItem(CAPTURE_KEY) ?? "[]");
-    if (!xs.length) return "No captures measured yet. Press Ctrl+Alt+Space a few times, then run this again.";
+    if (!xs.length) return `No captures measured yet. Press ${CAPTURE_SHORTCUT} a few times, then run this again.`;
     const s = [...xs].sort((a, b) => a - b);
     const p = (q: number) => s[Math.min(s.length - 1, Math.floor(q * s.length))];
     return `Capture window show → first frame: ${s.length} opens · p50 ${p(0.5)} ms · p95 ${p(0.95)} ms · max ${s[s.length - 1]} ms (target < 300 ms; excludes the desktop's shortcut delivery)`;

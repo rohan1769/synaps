@@ -910,3 +910,17 @@ pub fn graph_local(state: State<'_, AppState>, center: String, depth: u32) -> Re
         Ok(s.index.local_graph(&center, depth.clamp(1, 3) as usize).map_err(CmdError::internal)?.into())
     })
 }
+
+/// Linux AppImage: whether Synapse can add itself to the app menu, and whether it has.
+#[tauri::command]
+#[specta::specta]
+pub fn desktop_entry_status() -> crate::dto::DesktopEntry {
+    crate::desktop_entry::status()
+}
+
+/// Linux AppImage: add Synapse to the app menu (an entry and icons under ~/.local/share).
+#[tauri::command]
+#[specta::specta]
+pub fn install_desktop_entry() -> Result<crate::dto::DesktopEntry, CmdError> {
+    crate::desktop_entry::install()
+}

@@ -3,6 +3,7 @@
 
 mod capture;
 mod commands;
+mod desktop_entry;
 mod dto;
 mod recent;
 mod state;
@@ -86,6 +87,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             sync_cmd::sync_confirm_deletes,
             sync_cmd::sync_conflicts,
             sync_cmd::sync_set_conflict_resolved,
+            commands::desktop_entry_status,
+            commands::install_desktop_entry,
         ])
         .events(collect_events![dto::VaultChanged, dto::SyncStatusChanged])
 }
@@ -107,9 +110,8 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if args.iter().any(|a| a == "--capture") {
                 capture::show(app);
-            } else if let Some(w) = app.get_webview_window("main") {
-                let _ = w.show();
-                let _ = w.set_focus();
+            } else {
+                show_main(app);
             }
         }))
         .plugin(tauri_plugin_dialog::init())
@@ -118,7 +120,7 @@ fn main() {
         // X11 / Windows / macOS: OS-level hotkey via the plugin (it is X11-only on Linux)
         app = app.plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_shortcuts(["ctrl+alt+space"])
+                .with_shortcuts([capture::HOTKEY])
                 .expect("valid shortcut")
                 .with_handler(|app, _shortcut, event| {
                     if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
@@ -140,10 +142,55 @@ fn main() {
             if wants_capture {
                 capture::show(app.handle());
             }
+            watch_main_window(app.handle());
+            std::thread::spawn(desktop_entry::refresh_on_start);
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Synapse");
+        .build(tauri::generate_context!())
+        .expect("error while building Synapse")
+        .run(|_app, _event| {
+            // macOS: clicking the Dock icon brings back the main window hidden by closing it
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                show_main(_app);
+            }
+        });
+}
+
+/// Show and focus the main window.
+fn show_main(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+/// What closing the main window does. The hidden capture window would otherwise keep the process
+/// alive with no window, so a second launch (forwarded to it) would show nothing.
+/// * macOS: hide it, as Mac apps do; the Dock icon brings it back and Cmd+Q quits.
+/// * Linux / Windows: quit once it has closed (after the page is gone, so nothing in it is cut short).
+fn watch_main_window(app: &tauri::AppHandle) {
+    let Some(main) = app.get_webview_window("main") else { return };
+    #[cfg(target_os = "macos")]
+    {
+        let w = main.clone();
+        main.on_window_event(move |e| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+                api.prevent_close();
+                let _ = w.hide();
+            }
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let app = app.clone();
+        main.on_window_event(move |e| {
+            if let tauri::WindowEvent::Destroyed = e {
+                app.exit(0);
+            }
+        });
+    }
 }
 
 #[cfg(test)]

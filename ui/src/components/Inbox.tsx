@@ -9,6 +9,7 @@ import { useApp } from "../store";
 import { loadImage } from "../editor/attachments";
 import { localNow } from "../time";
 import { Modal, fuzzyScore } from "./Modal";
+import { CAPTURE_KEY } from "../platform";
 
 function PickerModal({
   title,
@@ -215,7 +216,7 @@ export function InboxView() {
         {error && <p className="error">{error}</p>}
         {items.length === 0 && !error && (
           <p className="empty">
-            Inbox zero 🎉 Capture anything with <kbd>Ctrl+Alt+Space</kbd> from any app; it lands here to process later.
+            Inbox zero 🎉 Capture anything with <kbd>{CAPTURE_KEY}</kbd> from any app; it lands here to process later.
           </p>
         )}
         <ul className="results">

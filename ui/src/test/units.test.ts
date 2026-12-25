@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fuzzyScore } from "../components/Modal";
 import { summarize } from "../diagnostics";
+import { keys } from "../platform";
 import { syncLabel } from "../components/Sync";
 import { DAILY_RE, localDay, localNow } from "../time";
 
@@ -48,5 +49,14 @@ describe("syncLabel", () => {
     expect(syncLabel(st("paused")).tone).toBe("warn");
     expect(syncLabel(st("offline")).text).toBe("Offline");
     expect(syncLabel(st("needs_sign_in")).tone).toBe("bad");
+  });
+});
+
+describe("keys (shortcut labels)", () => {
+  it("keeps Ctrl on Windows and Linux and uses Mac symbols on macOS", () => {
+    expect(keys("Ctrl+Shift+F", false)).toBe("Ctrl+Shift+F");
+    expect(keys("Ctrl+Shift+F", true)).toBe("⌘⇧F");
+    expect(keys("Ctrl+Alt+Space", true)).toBe("⌘⌥Space");
+    expect(keys("F2", true)).toBe("F2");
   });
 });

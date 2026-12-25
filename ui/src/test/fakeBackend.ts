@@ -19,6 +19,8 @@ export interface FakeOptions {
   homeEmpty?: boolean;
   /** Google Drive: "signed_out" (default), "on" (signed in, syncing, one conflict), "paused" (mass-delete guard), "unconfigured". */
   sync?: "signed_out" | "on" | "paused" | "unconfigured";
+  /** Running as a Linux AppImage that isn't in the app menu yet (shows the "Add to app menu" offer). */
+  appImage?: boolean;
 }
 
 const hashOf = (s: string) => {
@@ -113,8 +115,14 @@ export function createFakeBackend(opts: FakeOptions = {}) {
   ];
   const emitSync = () => listeners.get("sync-status-changed")?.forEach((l) => l({ payload: { ...syncStatus } }));
 
+  const desktopEntry = { available: !!opts.appImage, installed: false };
   const commands: Commands = {
     driveAccount: track("driveAccount", () => ({ ...account })),
+    desktopEntryStatus: track("desktopEntryStatus", () => ({ ...desktopEntry })),
+    installDesktopEntry: track("installDesktopEntry", () => {
+      desktopEntry.installed = true;
+      return { ...desktopEntry };
+    }),
     driveSignIn: track("driveSignIn", () => {
       account.email = "me@example.com";
       return { ...account };

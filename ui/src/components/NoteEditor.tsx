@@ -24,6 +24,7 @@ import { DAILY_RE, localDay, localNow } from "../time";
 import { DeleteDialog, HistoryDialog, RenameDialog } from "./NoteDialogs";
 import { PropertiesPanel } from "./PropertiesPanel";
 import { ReadingView } from "./ReadingView";
+import { keys } from "../platform";
 
 const AUTOSAVE_MS = 800;
 /** Marks transactions that load content from disk, so they don't count as user edits. */
@@ -352,10 +353,10 @@ export function NoteEditor({ path }: { path: string }) {
         {DAILY_RE.test(path) && <DailyNav path={path} />}
         <span className="note-actions">
           <span className="mode-switch" role="group" aria-label="View mode">
-            <button className={mode === "edit" ? "on" : ""} aria-pressed={mode === "edit"} onClick={() => void switchMode("edit")} title="Edit (Ctrl+E toggles)">
+            <button className={mode === "edit" ? "on" : ""} aria-pressed={mode === "edit"} onClick={() => void switchMode("edit")} title={`Edit (${keys("Ctrl+E")} toggles)`}>
               Edit
             </button>
-            <button className={mode === "read" ? "on" : ""} aria-pressed={mode === "read"} onClick={() => void switchMode("read")} title="Read (Ctrl+E toggles)">
+            <button className={mode === "read" ? "on" : ""} aria-pressed={mode === "read"} onClick={() => void switchMode("read")} title={`Read (${keys("Ctrl+E")} toggles)`}>
               Read
             </button>
           </span>

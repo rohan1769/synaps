@@ -55,6 +55,14 @@ const SCENARIOS: Scenario[] = [
   { name: "welcome (no vault)", fake: { vaultOpen: false, recent: [] } },
   { name: "welcome, Drive not configured", fake: { vaultOpen: false, recent: [], sync: "unconfigured" } },
   {
+    name: "welcome, running as an AppImage (app menu offer)",
+    fake: { vaultOpen: false, recent: [], appImage: true },
+    enter: async () => {
+      await settle();
+      if (!document.body.textContent?.includes("Add Synapse to your app menu?")) throw new Error("no app menu offer");
+    },
+  },
+  {
     name: "welcome, Drive vaults listed",
     fake: { vaultOpen: false, recent: [], sync: "on" },
     enter: async () => {
@@ -273,6 +281,7 @@ const SCENARIOS: Scenario[] = [
 
 async function mount(s: Scenario) {
   vi.resetModules(); // fresh store and launch state per instance
+  localStorage.clear(); // UI preferences persist between runs; each scenario sets what it needs
   globalThis.__fake = createFakeBackend(s.fake);
   HTMLCanvasElement.prototype.getContext = s.webgl ? ((() => ({})) as unknown as typeof realGetContext) : realGetContext;
   const store = await import("../store");

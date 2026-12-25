@@ -1,8 +1,8 @@
 name: release
 
-# Pushing to `prod` builds the Linux installers and creates a DRAFT GitHub Release named after the
-# version in src-tauri/tauri.conf.json. Review the draft on GitHub, then click "Publish release".
-# See docs/implementation/release-process.md.
+# Pushing to `prod` builds the installers for Linux, Windows and macOS and creates a DRAFT GitHub
+# Release named after the version in src-tauri/tauri.conf.json. Review the draft on GitHub, then
+# click "Publish release". See docs/implementation/release-process.md.
 on:
   push:
     branches: [prod]
@@ -20,12 +20,12 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
-  linux:
-    # The oldest supported runner: an AppImage only runs on systems with this glibc or newer.
-    runs-on: ubuntu-22.04
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-
       - name: Require the Google OAuth client secrets
         env:
           ID: ${{ secrets.SYNAPSE_GOOGLE_CLIENT_ID }}
@@ -35,28 +35,66 @@ jobs:
             echo "::error::Set the repository secrets SYNAPSE_GOOGLE_CLIENT_ID and SYNAPSE_GOOGLE_CLIENT_SECRET (Settings → Secrets and variables → Actions). Without them Google sign-in would not work in the release."
             exit 1
           fi
-
       - name: Version
         id: version
         run: |
           v=$(jq -r .version src-tauri/tauri.conf.json)
+          c=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          if [ "$v" != "$c" ]; then
+            echo "::error::Version mismatch: tauri.conf.json says $v, Cargo.toml says $c."
+            exit 1
+          fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then
-            echo "::error::Tag v$v already exists. Bump the version in Cargo.toml and src-tauri/tauri.conf.json first."
+            echo "::error::v$v is already published. Bump the version in Cargo.toml and src-tauri/tauri.conf.json first."
             exit 1
           fi
 
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest supported runner: an AppImage only runs on systems with this glibc or newer.
+          - name: linux
+            os: ubuntu-22.04
+            bundles: deb,rpm,appimage
+            args: ""
+            out: target/release/bundle
+          - name: windows
+            os: windows-latest
+            bundles: nsis
+            args: ""
+            out: target/release/bundle
+          # One app for Apple Silicon and Intel Macs.
+          - name: macos
+            os: macos-latest
+            bundles: app,dmg
+            args: --target universal-apple-darwin
+            out: target/universal-apple-darwin/release/bundle
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
       - name: System libraries for Tauri / WebKitGTK
+        if: matrix.name == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
             librsvg2-dev libssl-dev libxdo-dev patchelf rpm file
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.name == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: Swatinem/rust-cache@v2
         with:
-          # Own cache: CI's job is also called `linux` but builds on ubuntu-24.04, whose C objects
-          # need glibc 2.38+ symbols (`__isoc23_strtol`) and fail to link here.
-          key: ubuntu-22.04-release
+          # Own cache per platform. On Linux this matters: CI's job builds on ubuntu-24.04, whose C
+          # objects need glibc 2.38+ symbols (`__isoc23_strtol`) and fail to link here.
+          key: release-${{ matrix.name }}
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -68,20 +106,36 @@ jobs:
       - name: Install UI dependencies
         run: pnpm --dir ui install --frozen-lockfile
 
+      # The full gate runs on every platform in CI (ci.yml); the release re-runs it on Linux.
       - name: Tests
+        if: matrix.name == 'linux'
         run: |
           pnpm --dir ui build
-          # Failing test names become annotations: they show on the run's summary page, which
-          # (unlike the job log) is readable without signing in.
-          set -o pipefail
-          if ! cargo test --workspace --no-fail-fast 2>&1 | tee cargo-test.log; then
-            grep -E "FAILED|panicked|error|signal|SIGSEGV|SIGKILL|SIGABRT|didn't exit successfully" cargo-test.log \
-              | grep -v "^test .* ok$" | tail -25 | sed 's/^/::error title=cargo test::/'
-            tail -5 cargo-test.log | sed 's/^/::error title=cargo test (last lines)::/'
-            exit 1
-          fi
+          scripts/cargo-annotated.sh test --workspace --no-fail-fast
           pnpm --dir ui typecheck
           pnpm --dir ui test
+
+      # macOS: sign with a Developer ID and notarize when the Apple secrets are set (see
+      # release-process.md); otherwise sign ad hoc, which Apple Silicon needs to run the app at all.
+      - name: macOS signing
+        if: matrix.name == 'macos'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            for k in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+              echo "$k=${!k}" >> "$GITHUB_ENV"
+            done
+            echo "Signing with a Developer ID and notarizing."
+          else
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+            echo "::notice title=macOS::No Apple Developer ID secrets: the app is signed ad hoc, so macOS asks users to allow it once (Privacy & Security → Open Anyway)."
+          fi
 
       - name: Build installers
         working-directory: ui
@@ -90,35 +144,86 @@ jobs:
           TAURI_FRONTEND_PATH: .
           SYNAPSE_GOOGLE_CLIENT_ID: ${{ secrets.SYNAPSE_GOOGLE_CLIENT_ID }}
           SYNAPSE_GOOGLE_CLIENT_SECRET: ${{ secrets.SYNAPSE_GOOGLE_CLIENT_SECRET }}
-        run: pnpm exec tauri build
+        run: pnpm exec tauri build --bundles ${{ matrix.bundles }} ${{ matrix.args }}
 
-      - name: Checksums
+      - name: Collect installers
         run: |
           mkdir dist
-          cp target/release/bundle/deb/*.deb target/release/bundle/rpm/*.rpm target/release/bundle/appimage/*.AppImage dist/
-          cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+          o="${{ matrix.out }}"
+          case "${{ matrix.name }}" in
+            linux)   cp "$o"/deb/*.deb "$o"/rpm/*.rpm "$o"/appimage/*.AppImage dist/ ;;
+            windows) cp "$o"/nsis/*-setup.exe dist/ ;;
+            macos)   cp "$o"/dmg/*.dmg dist/ ;;
+          esac
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: dist
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      # Re-running a release replaces its unpublished draft instead of adding a second one.
+      - name: Remove an older draft of this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.prepare.outputs.version }}
+        run: |
+          ids=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/releases?per_page=50" \
+            | jq -r --arg t "$TAG" '.[] | select(.draft and .tag_name == $t) | .id')
+          for id in $ids; do
+            echo "Deleting old draft $id ($TAG)"
+            curl -fsSL -X DELETE -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/releases/$id"
+          done
 
       - name: Draft release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.version.outputs.version }}
+          tag_name: v${{ needs.prepare.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: Synapse ${{ steps.version.outputs.version }}
+          name: Synapse ${{ needs.prepare.outputs.version }}
           draft: true
           files: dist/*
           body: |
-            ## Install (Linux)
-
-            - **AppImage** (any distribution): download it, make it executable (`chmod +x Synapse_*.AppImage`) and run it.
-            - **Debian / Ubuntu**: `sudo apt install ./Synapse_*_amd64.deb`
-            - **Fedora / openSUSE**: `sudo dnf install ./Synapse-*.x86_64.rpm`
-
-            Synapse needs WebKitGTK 4.1, which the .deb and .rpm pull in. On NVIDIA with Wayland, if the window is blank, start it with `__NV_DISABLE_EXPLICIT_SYNC=1` (and if still blank, `WEBKIT_DISABLE_DMABUF_RENDERER=1`).
-
-            Verify a download with `sha256sum -c SHA256SUMS.txt --ignore-missing`.
-
             ## What's new
 
             _Write the highlights here before publishing._
+
+            ## Download
+
+            | System | File |
+            |---|---|
+            | **Windows** 10 / 11 | `Synapse_${{ needs.prepare.outputs.version }}_x64-setup.exe` |
+            | **macOS** 11+ (Apple Silicon and Intel) | `Synapse_${{ needs.prepare.outputs.version }}_universal.dmg` |
+            | **Linux**, any distribution | `Synapse_${{ needs.prepare.outputs.version }}_amd64.AppImage` |
+            | **Debian / Ubuntu / Mint** | `Synapse_${{ needs.prepare.outputs.version }}_amd64.deb` |
+            | **Fedora / openSUSE** | `Synapse-${{ needs.prepare.outputs.version }}-1.x86_64.rpm` |
+
+            ## Install
+
+            **Windows.** Run the setup file. It installs for your user only (no administrator needed) and adds Synapse to the Start menu. Synapse isn't code-signed yet, so Windows may show "Windows protected your PC": click **More info → Run anyway**.
+
+            **macOS.** Open the .dmg and drag Synapse into Applications. The first time you open it, macOS says it can't check the app for malware because Synapse isn't notarized by Apple yet: click **Done**, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Synapse. You only do this once.
+
+            **Linux.**
+            - AppImage: make it executable (`chmod +x Synapse_*.AppImage`) and run it. Synapse offers to add itself to your app menu. Arch and CachyOS need `fuse2` (`sudo pacman -S fuse2`).
+            - Debian / Ubuntu: `sudo apt install ./Synapse_*_amd64.deb`
+            - Fedora / openSUSE: `sudo dnf install ./Synapse-*.x86_64.rpm`
+            - NVIDIA on Wayland, if the window is blank: start it with `__NV_DISABLE_EXPLICIT_SYNC=1` (and if still blank, `WEBKIT_DISABLE_DMABUF_RENDERER=1`).
+
+            Check a download with `sha256sum -c SHA256SUMS.txt --ignore-missing` (macOS: `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`).
 
             Website: https://synapse-second-brain.web.app · Privacy policy: https://synapse-second-brain.web.app/privacy

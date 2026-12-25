@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { asApiError } from "../api";
 import { useApp } from "../store";
+import { AppMenuOffer } from "./AppMenuOffer";
 import { DriveLink } from "./DriveLink";
 
 export function Welcome() {
@@ -37,6 +38,8 @@ export function Welcome() {
     <main className="welcome">
       <h1>Synapse</h1>
       <p className="tagline">Your notes stay plain Markdown files in a folder you choose.</p>
+
+      <AppMenuOffer />
 
       {pendingInit ? (
         <section className="card" role="dialog" aria-labelledby="init-title">

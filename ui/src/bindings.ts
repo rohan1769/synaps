@@ -152,6 +152,10 @@ export const commands = {
 	syncConflicts: (options?: InvokeOptions) => __TAURI_INVOKE<SyncConflict_Serialize[]>("sync_conflicts", undefined, options),
 	/**  Mark a conflict resolved (or open again). */
 	syncSetConflictResolved: (id: number, resolved: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_set_conflict_resolved", { id, resolved }, options),
+	/**  Linux AppImage: whether Synapse can add itself to the app menu, and whether it has. */
+	desktopEntryStatus: (options?: InvokeOptions) => __TAURI_INVOKE<DesktopEntry>("desktop_entry_status", undefined, options),
+	/**  Linux AppImage: add Synapse to the app menu (an entry and icons under ~/.local/share). */
+	installDesktopEntry: (options?: InvokeOptions) => __TAURI_INVOKE<DesktopEntry>("install_desktop_entry", undefined, options),
 };
 
 /** Events */
@@ -309,6 +313,14 @@ export type DecisionInfo_Serialize = {
 	supersedes: string | null,
 	superseded_by: string | null,
 	mtime: number | null,
+};
+
+/**  The Linux AppImage "add to app menu" offer (`desktop_entry.rs`). */
+export type DesktopEntry = {
+	/**  Synapse is running as an AppImage, so it can add itself to the app menu. */
+	available: boolean,
+	/**  Its menu entry exists. */
+	installed: boolean,
 };
 
 export type DoneTaskInfo = {

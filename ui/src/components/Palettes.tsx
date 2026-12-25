@@ -13,6 +13,7 @@ import { NewAreaDialog, NewProjectDialog } from "./Projects";
 import { NewDecisionDialog } from "./Decisions";
 import { TemplateDialog } from "./Templates";
 import { Modal, fuzzyScore } from "./Modal";
+import { keys } from "../platform";
 
 function useListNav(count: number) {
   const [sel, setSel] = useState(0);
@@ -221,7 +222,7 @@ export function CommandPalette({
           <li key={c.id} role="option" aria-selected={i === nav.sel}>
             <button className={i === nav.sel ? "sel" : ""} onMouseEnter={() => nav.setSel(i)} onClick={() => run(i)}>
               <span>{c.label}</span>
-              {c.hint && <kbd>{c.hint}</kbd>}
+              {c.hint && <kbd>{keys(c.hint)}</kbd>}
             </button>
           </li>
         ))}
@@ -288,7 +289,7 @@ export function SearchEverywhere({ onClose, onQuickSwitcher, onOpenDialog }: { o
         .map((r): Hit => ({ kind: "text", key: `t:${r.path}`, label: r.title, detail: r.path, path: r.path, snippet: r.snippet })),
       ...top(tasks, (t) => fuzzyScore(q, t.text), 6).map((t): Hit => ({ kind: "task", key: `k:${t.path}:${t.line}`, label: t.text, detail: t.projects.map((p) => p.title).join(", ") || stem(t.path), path: t.path, line: t.line })),
       ...top(projects, (p) => fuzzyScore(q, p.title), 4).map((p): Hit => ({ kind: "project", key: `p:${p.path}`, label: p.title, detail: p.status, path: p.path })),
-      ...top(commandsList.filter((c) => c.enabled), (c) => fuzzyScore(q, c.label), 5).map((c): Hit => ({ kind: "command", key: `c:${c.id}`, label: c.label, detail: c.hint ?? "", run: c.run })),
+      ...top(commandsList.filter((c) => c.enabled), (c) => fuzzyScore(q, c.label), 5).map((c): Hit => ({ kind: "command", key: `c:${c.id}`, label: c.label, detail: c.hint ? keys(c.hint) : "", run: c.run })),
     ];
   }, [q, files, text, tasks, projects, commandsList]);
   const nav = useListNav(hits.length);

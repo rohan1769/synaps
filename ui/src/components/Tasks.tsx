@@ -6,6 +6,7 @@ import { asApiError, commands, events, stem } from "../api";
 import type { TaskItem } from "../bindings";
 import { useApp } from "../store";
 import { localNow } from "../time";
+import { CAPTURE_KEY } from "../platform";
 
 export const addDays = (date: string, n: number) => {
   const [y, m, d] = date.split("-").map(Number);
@@ -101,7 +102,7 @@ export function TasksView() {
       {tasks && buckets.length === 0 && (
         <div className="empty-state">
           <p>
-            No open tasks. Write <code>- [ ] something 📅 {addDays(today, 1)}</code> in any note, or capture <code>t something</code> with Ctrl+Alt+Space.
+            No open tasks. Write <code>- [ ] something 📅 {addDays(today, 1)}</code> in any note, or capture <code>t something</code> with {CAPTURE_KEY}.
           </p>
         </div>
       )}
