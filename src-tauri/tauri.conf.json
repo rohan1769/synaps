@@ -56,6 +56,18 @@
     },
     "macOS": {
       "minimumSystemVersion": "11.0"
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM5NUQ3NEVBNkQyRUU3N0QKUldSOTV5NXQ2blJkeVgvTkFZa1ZuMWR1V3VjeE5yUFkyMTlLSWxLeVB6blpGM2trbi9NU1Z0dUoK",
+      "endpoints": [
+        "https://github.com/rohan1769/synaps/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

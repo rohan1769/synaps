@@ -575,3 +575,10 @@ button.switch.on .switch-thumb { transform: translateX(18px); }
 .conflict-list li { border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .conflict-list li.resolved { opacity: 0.65; }
 .conflict-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+/* in-app update card (components/UpdateToast.tsx) */
+.update-toast { position: fixed; right: 16px; bottom: 40px; z-index: 40; width: min(380px, calc(100vw - 32px)); box-shadow: 0 10px 30px rgb(0 0 0 / 0.25); display: flex; flex-direction: column; gap: 8px; }
+.update-toast h2 { font-size: 15px; margin: 0; }
+.update-toast .hint { margin: 0; }
+.update-toast progress { width: 100%; }
+.update-toast .row { margin-top: 4px; flex-wrap: wrap; }

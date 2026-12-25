@@ -156,11 +156,21 @@ export const commands = {
 	desktopEntryStatus: (options?: InvokeOptions) => __TAURI_INVOKE<DesktopEntry>("desktop_entry_status", undefined, options),
 	/**  Linux AppImage: add Synapse to the app menu (an entry and icons under ~/.local/share). */
 	installDesktopEntry: (options?: InvokeOptions) => __TAURI_INVOKE<DesktopEntry>("install_desktop_entry", undefined, options),
+	/**  Check GitHub for a newer version. `None` when up to date (and always in development builds). */
+	checkUpdate: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfo_Serialize | null>("check_update", undefined, options),
+	/**
+	 *  Download, verify and install the update found by `check_update`, then restart Synapse.
+	 *  Progress arrives as `UpdateProgress` events.
+	 */
+	installUpdate: (options?: InvokeOptions) => __TAURI_INVOKE<null>("install_update", undefined, options),
+	/**  The running version, for "You're on the latest version (0.1.0)". */
+	appVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("app_version", undefined, options),
 };
 
 /** Events */
 export const events = {
 	syncStatusChanged: makeEvent<SyncStatusChanged_Serialize, SyncStatusChanged_Deserialize>("sync-status-changed"),
+	updateProgress: makeEvent<UpdateProgress_Serialize, UpdateProgress_Deserialize>("update-progress"),
 	vaultChanged: makeEvent<VaultChanged, VaultChanged>("vault-changed"),
 };
 
@@ -1017,6 +1027,40 @@ export type TimelineItem_Serialize = {
 	text: string,
 	path: string,
 	line: number | null,
+};
+
+/**  A newer release found by `check_update`. */
+export type UpdateInfo = UpdateInfo_Serialize | UpdateInfo_Deserialize;
+
+/**  A newer release found by `check_update`. */
+export type UpdateInfo_Deserialize = {
+	version: string,
+	current_version: string,
+	/**  The release notes ("What's new"). */
+	notes?: string | null,
+};
+
+/**  A newer release found by `check_update`. */
+export type UpdateInfo_Serialize = {
+	version: string,
+	current_version: string,
+	/**  The release notes ("What's new"). */
+	notes: string | null,
+};
+
+/**  Download progress of `install_update` (bytes; `total` unknown for some servers). */
+export type UpdateProgress = UpdateProgress_Serialize | UpdateProgress_Deserialize;
+
+/**  Download progress of `install_update` (bytes; `total` unknown for some servers). */
+export type UpdateProgress_Deserialize = {
+	downloaded: number | null,
+	total?: number | null,
+};
+
+/**  Download progress of `install_update` (bytes; `total` unknown for some servers). */
+export type UpdateProgress_Serialize = {
+	downloaded: number | null,
+	total: number | null,
 };
 
 /**  Emitted when files changed on disk (other apps, sync, or Synapse's own background refresh). */

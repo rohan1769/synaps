@@ -14,6 +14,7 @@ import { NewDecisionDialog } from "./Decisions";
 import { TemplateDialog } from "./Templates";
 import { Modal, fuzzyScore } from "./Modal";
 import { keys } from "../platform";
+import { useUpdates } from "../updates";
 
 function useListNav(count: number) {
   const [sel, setSel] = useState(0);
@@ -145,6 +146,12 @@ export function useCommands(onQuickSwitcher: () => void, onOpenDialog: (d: Dialo
       run: () => void commands.syncNow(utcOffset()).then(useApp.getState().setSync).catch((e) => flash(asApiError(e).message)),
     },
     { id: "vault", label: "Switch vault…", enabled: true, run: closeVault },
+    {
+      id: "check-updates",
+      label: "Check for updates",
+      enabled: true,
+      run: () => void useUpdates.getState().check(true).then((m) => m && flash(m)),
+    },
     {
       id: "diag-note",
       label: "Diagnostics: create 5,000-line test note",

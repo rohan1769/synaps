@@ -79,6 +79,16 @@ const SCENARIOS: Scenario[] = [
   },
   { name: "workspace, no note open", fake: {} },
   {
+    name: "update available (update card)",
+    fake: { update: true },
+    enter: async () => {
+      const { useUpdates } = await import("../updates");
+      await act(async () => void (await useUpdates.getState().check()));
+      await settle();
+      if (!document.body.textContent?.includes("Synapse 0.2.0 is available")) throw new Error("no update card");
+    },
+  },
+  {
     name: "workspace, note open",
     fake: {},
     enter: async ({ useApp }) => {

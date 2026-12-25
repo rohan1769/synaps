@@ -9,6 +9,7 @@ mod recent;
 mod state;
 mod sync;
 mod sync_cmd;
+mod updates;
 
 use tauri::Manager;
 use tauri_specta::{Builder, collect_commands, collect_events};
@@ -89,8 +90,11 @@ fn specta_builder() -> Builder<tauri::Wry> {
             sync_cmd::sync_set_conflict_resolved,
             commands::desktop_entry_status,
             commands::install_desktop_entry,
+            updates::check_update,
+            updates::install_update,
+            updates::app_version,
         ])
-        .events(collect_events![dto::VaultChanged, dto::SyncStatusChanged])
+        .events(collect_events![dto::VaultChanged, dto::SyncStatusChanged, dto::UpdateProgress])
 }
 
 fn main() {
@@ -115,7 +119,8 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init());
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
     if !capture::is_wayland() {
         // X11 / Windows / macOS: OS-level hotkey via the plugin (it is X11-only on Linux)
         app = app.plugin(
@@ -131,6 +136,7 @@ fn main() {
         );
     }
     app.manage(state::AppState::default())
+        .manage(updates::PendingUpdate::default())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);

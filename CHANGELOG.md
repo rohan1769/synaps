@@ -2,10 +2,17 @@
 
 ## [Unreleased]
 
-## [0.1.0] — 2026-12-20
-First public release (Linux: AppImage, .deb, .rpm).
+## [0.1.0] — 2026-12-25
+First public release, for Windows (setup .exe), macOS (universal .dmg) and Linux (AppImage, .deb, .rpm).
 
 ### Added
+- In-app updates: installed copies check GitHub for a newer release (at start and every six hours), show "Synapse X is available", and install it after verifying its signature ("Update and restart"); "Check for updates" in the command palette. Every installer kind updates itself.
+- Windows and macOS installers from the release workflow: per-user NSIS setup with the WebView2 bootstrapper embedded; universal macOS app (Apple Silicon and Intel), ad hoc signed until an Apple Developer ID is configured. CI builds and tests the whole app on Windows and macOS.
+- Linux AppImage offers to add itself to the app menu (entry and icons under `~/.local/share`) and repoints the entry when the file moves.
+- macOS: quick capture is ⌘⇧Space; shortcut labels use Mac symbols; closing the window hides it (Dock icon reopens).
+
+### Fixed
+- Closing the main window left the app running with no window (the hidden capture window kept it alive), so launching it again showed nothing. It now quits on Linux and Windows.
 - Releases: Linux installers built by `.github/workflows/release.yml` on every push to `prod`, as a draft GitHub Release with SHA-256 checksums (`docs/implementation/release-process.md`). Release builds carry Synapse's Google OAuth client (`SYNAPSE_GOOGLE_CLIENT_ID`/`_SECRET` at build time), so users sign in without a Google Cloud project of their own.
 - Website https://synapse-second-brain.web.app (`site/`, Firebase Hosting) with a privacy policy; new logo and app icons.
 - MIT licence.

@@ -26,13 +26,19 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - name: Require the Google OAuth client secrets
+      - name: Require the secrets
         env:
           ID: ${{ secrets.SYNAPSE_GOOGLE_CLIENT_ID }}
           SECRET: ${{ secrets.SYNAPSE_GOOGLE_CLIENT_SECRET }}
+          UPDATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          UPDATE_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           if [ -z "$ID" ] || [ -z "$SECRET" ]; then
             echo "::error::Set the repository secrets SYNAPSE_GOOGLE_CLIENT_ID and SYNAPSE_GOOGLE_CLIENT_SECRET (Settings → Secrets and variables → Actions). Without them Google sign-in would not work in the release."
+            exit 1
+          fi
+          if [ -z "$UPDATE_KEY" ] || [ -z "$UPDATE_PASSWORD" ]; then
+            echo "::error::Set the repository secrets TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD (the update signing key, see release-process.md). Without them installed copies could not update to this release."
             exit 1
           fi
       - name: Version
@@ -144,17 +150,34 @@ jobs:
           TAURI_FRONTEND_PATH: .
           SYNAPSE_GOOGLE_CLIENT_ID: ${{ secrets.SYNAPSE_GOOGLE_CLIENT_ID }}
           SYNAPSE_GOOGLE_CLIENT_SECRET: ${{ secrets.SYNAPSE_GOOGLE_CLIENT_SECRET }}
+          # signs the installers for the in-app updater (`.sig` next to each)
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm exec tauri build --bundles ${{ matrix.bundles }} ${{ matrix.args }}
 
+      # Installers, plus for the updater a signature for each kind it can install. macOS updates
+      # replace the app bundle, so its update file is the signed Synapse.app.tar.gz (renamed).
       - name: Collect installers
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           mkdir dist
           o="${{ matrix.out }}"
+          v="${{ needs.prepare.outputs.version }}"
           case "${{ matrix.name }}" in
-            linux)   cp "$o"/deb/*.deb "$o"/rpm/*.rpm "$o"/appimage/*.AppImage dist/ ;;
-            windows) cp "$o"/nsis/*-setup.exe dist/ ;;
-            macos)   cp "$o"/dmg/*.dmg dist/ ;;
+            linux)   cp "$o"/deb/*.deb* "$o"/rpm/*.rpm* "$o"/appimage/*.AppImage* dist/ ;;
+            windows) cp "$o"/nsis/*-setup.exe* dist/ ;;
+            macos)
+              cp "$o"/dmg/*.dmg dist/
+              cp "$o"/macos/Synapse.app.tar.gz "dist/Synapse_${v}_universal.app.tar.gz"
+              cp "$o"/macos/Synapse.app.tar.gz.sig "dist/Synapse_${v}_universal.app.tar.gz.sig" ;;
           esac
+          # sign anything the bundler left unsigned (the updater refuses unsigned files)
+          for f in dist/*; do
+            case "$f" in *.sig|*.dmg) continue ;; esac
+            [ -f "$f.sig" ] || pnpm --dir ui exec tauri signer sign "$PWD/$f"
+          done
           ls -la dist
       - uses: actions/upload-artifact@v4
         with:
@@ -171,8 +194,42 @@ jobs:
           pattern: installers-*
           merge-multiple: true
           path: dist
+      # The file installed copies poll (releases/latest/download/latest.json): the version and, per
+      # platform and installer kind, the download URL and its signature.
+      - name: Update manifest (latest.json)
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BASE: https://github.com/${{ github.repository }}/releases/download/v${{ needs.prepare.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          import datetime, glob, json, os, sys
+          v, base = os.environ["VERSION"], os.environ["BASE"]
+          def entry(pattern):
+              files = [f for f in glob.glob("dist/" + pattern) if not f.endswith(".sig")]
+              if len(files) != 1:
+                  sys.exit(f"::error::expected one file for {pattern}, found {files}")
+              f = files[0]
+              return {"signature": open(f + ".sig").read().strip(), "url": f"{base}/{os.path.basename(f)}"}
+          appimage, deb, rpm = entry("*.AppImage"), entry("*.deb"), entry("*.rpm")
+          nsis, app = entry("*-setup.exe"), entry("*.app.tar.gz")
+          platforms = {
+              "linux-x86_64": appimage, "linux-x86_64-appimage": appimage,
+              "linux-x86_64-deb": deb, "linux-x86_64-rpm": rpm,
+              "windows-x86_64": nsis, "windows-x86_64-nsis": nsis,
+              "darwin-aarch64": app, "darwin-x86_64": app, "darwin-aarch64-app": app, "darwin-x86_64-app": app,
+          }
+          manifest = {
+              "version": v,
+              "notes": f"What's new: https://github.com/${{ github.repository }}/releases/tag/v{v}",
+              "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "platforms": platforms,
+          }
+          json.dump(manifest, open("dist/latest.json", "w"), indent=2)
+          print(json.dumps({k: p["url"] for k, p in platforms.items()}, indent=2))
+          PY
+          rm dist/*.sig   # carried inside latest.json
       - name: Checksums
-        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: cd dist && sha256sum $(ls | grep -v '^latest.json$') > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       # Re-running a release replaces its unpublished draft instead of adding a second one.
       - name: Remove an older draft of this version

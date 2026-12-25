@@ -33,6 +33,7 @@ import { CommandPalette, type DialogKind, PaletteDialogs, QuickSwitcher, SearchE
 import { FilesPanel, SearchPanel } from "./components/Sidebar";
 import { SyncIndicator, SyncView, useSyncStatus } from "./components/Sync";
 import { Welcome } from "./components/Welcome";
+import { UpdateToast } from "./components/UpdateToast";
 import { useApp, type SaveState } from "./store";
 import { keys } from "./platform";
 
@@ -278,5 +279,10 @@ export function App() {
     })();
   }, [openVault, loadRecent]);
 
-  return vault ? <Workspace /> : <Welcome />;
+  return (
+    <>
+      {vault ? <Workspace /> : <Welcome />}
+      <UpdateToast />
+    </>
+  );
 }

@@ -13,10 +13,21 @@ Repository secrets (GitHub → Settings → Secrets and variables → Actions �
 
 The release job refuses to build without them, because Google sign-in would not work.
 
+The in-app updater's signing key (required; the release refuses to build without it):
+- `TAURI_SIGNING_PRIVATE_KEY`: the contents of `~/.tauri/synapse-updater.key`
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: the contents of `~/.tauri/synapse-updater.password`
+
+**Back both files up** (a password manager). The public half is in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`) and is compiled into every installed copy: if the private key is lost, installed copies can never verify another update and every user has to reinstall by hand once. Never commit either file. To rotate the key, ship one release signed with the old key whose app carries the new public key.
+
 Optional, for macOS signing and notarization (Apple Developer Program, about $99 a year). Without them the app is signed ad hoc and users allow it once in Privacy & Security:
 - `APPLE_CERTIFICATE` (base64 of the Developer ID Application .p12), `APPLE_CERTIFICATE_PASSWORD`
 - `APPLE_SIGNING_IDENTITY` (e.g. `Developer ID Application: Name (TEAMID)`)
 - `APPLE_ID`, `APPLE_PASSWORD` (an app-specific password), `APPLE_TEAM_ID`
+
+## In-app updates
+`tauri-plugin-updater` (`src-tauri/src/updates.rs`, `ui/src/updates.ts`, `ui/src/components/UpdateToast.tsx`). Release builds fetch `https://github.com/rohan1769/synaps/releases/latest/download/latest.json` five seconds after start and every six hours (development builds never check). A newer version shows a card: **Update and restart** downloads the installer, verifies its signature against the built-in public key, installs and restarts. "Check for updates" is in the command palette.
+
+`latest.json` is written by the release job: per platform and installer kind (`linux-x86_64-appimage|deb|rpm`, `windows-x86_64-nsis`, `darwin-aarch64|x86_64`), the download URL and the minisign signature. Each kind updates itself: the AppImage in place, `.deb`/`.rpm` through a system password prompt (pkexec), Windows by running the setup in passive mode, macOS by replacing the app bundle (`Synapse_<v>_universal.app.tar.gz`). Drafts are invisible to `releases/latest`, so nobody is offered an update until you publish.
 
 ## What each platform gets
 | Platform | Runner | Installer | Notes |
@@ -46,5 +57,5 @@ cd ui && TAURI_APP_PATH=../src-tauri TAURI_FRONTEND_PATH=. pnpm exec tauri build
 `tauri build` refuses mismatched versions of the `tauri` crate and `@tauri-apps/api`, so keep them on the same minor version (the crate is held at 2.12 by `rust-version = "1.90"`, so `ui/package.json` pins `@tauri-apps/api` to `~2.12`).
 
 ## Not yet
-- Windows code signing (Azure Trusted Signing or a certificate) and the in-app updater (`tauri-plugin-updater`, needs a signing key): M7.
+- Windows code signing (Azure Trusted Signing or a certificate).
 - An AUR package (`synapse-bin`) for Arch-based distributions.

@@ -21,6 +21,8 @@ export interface FakeOptions {
   sync?: "signed_out" | "on" | "paused" | "unconfigured";
   /** Running as a Linux AppImage that isn't in the app menu yet (shows the "Add to app menu" offer). */
   appImage?: boolean;
+  /** A newer release is available (shows the update card once checked). */
+  update?: boolean;
 }
 
 const hashOf = (s: string) => {
@@ -119,6 +121,12 @@ export function createFakeBackend(opts: FakeOptions = {}) {
   const commands: Commands = {
     driveAccount: track("driveAccount", () => ({ ...account })),
     desktopEntryStatus: track("desktopEntryStatus", () => ({ ...desktopEntry })),
+    checkUpdate: track("checkUpdate", () => (opts.update ? { version: "0.2.0", current_version: "0.1.0", notes: "Faster graph" } : null)),
+    installUpdate: track("installUpdate", () => {
+      listeners.get("update-progress")?.forEach((l) => l({ payload: { downloaded: 50, total: 100 } }));
+      return null;
+    }),
+    appVersion: track("appVersion", () => "0.1.0"),
     installDesktopEntry: track("installDesktopEntry", () => {
       desktopEntry.installed = true;
       return { ...desktopEntry };
@@ -417,6 +425,14 @@ export function createFakeBackend(opts: FakeOptions = {}) {
   } satisfies Commands;
 
   const events = {
+    updateProgress: {
+      listen: async (cb: Listener) => {
+        const set = listeners.get("update-progress") ?? new Set();
+        set.add(cb);
+        listeners.set("update-progress", set);
+        return () => set.delete(cb);
+      },
+    },
     syncStatusChanged: {
       listen: async (cb: Listener) => {
         const set = listeners.get("sync-status-changed") ?? new Set();

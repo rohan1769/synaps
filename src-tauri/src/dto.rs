@@ -773,3 +773,21 @@ pub struct DesktopEntry {
     /// Its menu entry exists.
     pub installed: bool,
 }
+
+// ---- updates ----
+
+/// A newer release found by `check_update`.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct UpdateInfo {
+    pub version: String,
+    pub current_version: String,
+    /// The release notes ("What's new").
+    pub notes: Option<String>,
+}
+
+/// Download progress of `install_update` (bytes; `total` unknown for some servers).
+#[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
+pub struct UpdateProgress {
+    pub downloaded: f64,
+    pub total: Option<f64>,
+}
