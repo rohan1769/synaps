@@ -148,6 +148,9 @@ const SCENARIOS: Scenario[] = [
     fake: { sync: m },
     enter: async ({ useApp }: typeof import("../store")) => void (await act(async () => useApp.getState().setMainView("sync"))),
   })),
+  { name: "import from Drive", fake: { sync: "signed_out" }, enter: openDriveImport },
+  { name: "import from Drive, waiting for the browser", fake: { sync: "on", importWaits: true }, enter: (s) => openDriveImport(s).then(chooseFiles) },
+  { name: "import from Drive, results", fake: { sync: "on" }, enter: (s) => openDriveImport(s).then(chooseFiles) },
   { name: "resources", fake: {}, enter: async ({ useApp }) => void (await act(async () => useApp.getState().setMainView("resources"))) },
   { name: "archive", fake: {}, enter: async ({ useApp }) => void (await act(async () => useApp.getState().setMainView("archive"))) },
   {
@@ -289,6 +292,24 @@ const SCENARIOS: Scenario[] = [
   },
 ];
 
+function clickButton(label: string) {
+  const b = [...document.querySelectorAll<HTMLButtonElement>("button")].find((x) => x.textContent === label);
+  if (!b) throw new Error(`no "${label}" button`);
+  return act(async () => void fireEvent.click(b));
+}
+
+async function openDriveImport({ useApp }: typeof import("../store")) {
+  await act(async () => useApp.getState().setMainView("sync"));
+  await settle();
+  await clickButton("Import from Google Drive…");
+  await settle();
+}
+
+const chooseFiles = async () => {
+  await clickButton("Choose files…");
+  await settle();
+};
+
 async function mount(s: Scenario) {
   vi.resetModules(); // fresh store and launch state per instance
   localStorage.clear(); // UI preferences persist between runs; each scenario sets what it needs
@@ -328,6 +349,30 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   process.off("unhandledRejection", onRejection);
+});
+
+describe("import from Google Drive", () => {
+  const dialog = () => document.querySelector('[aria-label="Import from Google Drive"]');
+
+  it("reports every outcome and lists the new note", async () => {
+    const { useApp } = await mount({ name: "", fake: { sync: "on" }, enter: (s) => openDriveImport(s).then(chooseFiles) });
+    const text = dialog()?.textContent ?? "";
+    expect(text).toContain("Inbox/Trip.md");
+    expect(text).toContain("already here, not copied again");
+    expect(text).toContain("1 file is already in this vault's Drive folder. The next sync brings it in");
+    expect(text).toContain("Survey: this kind of Google file can't be exported");
+    expect(useApp.getState().files.map((f) => f.path)).toContain("Inbox/Trip.md");
+    expect(globalThis.__fake.calls).not.toContain("driveImportCancel");
+  });
+
+  it("closing the dialog while waiting cancels the import", async () => {
+    await mount({ name: "", fake: { sync: "on", importWaits: true }, enter: (s) => openDriveImport(s).then(chooseFiles) });
+    expect(dialog()?.textContent).toContain("Choose files in your browser");
+    await act(async () => void fireEvent.keyDown(window, { key: "Escape" }));
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(globalThis.__fake.calls).toContain("driveImportCancel");
+  });
 });
 
 describe("no dead buttons", () => {

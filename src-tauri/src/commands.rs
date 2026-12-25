@@ -15,7 +15,7 @@ use crate::state::{AppState, start_watcher};
 
 type Res<T> = Result<T, CmdError>;
 
-fn vpath(p: &str) -> Res<VaultPath> {
+pub fn vpath(p: &str) -> Res<VaultPath> {
     VaultPath::new(p).map_err(|e| CmdError::new("invalid_path", e.to_string()))
 }
 

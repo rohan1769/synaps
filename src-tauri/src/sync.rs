@@ -40,6 +40,8 @@ pub enum Msg {
     LocalChange,
     Now,
     AllowMassDelete,
+    /// List the whole Drive folder (picked files became visible), then sync.
+    Relist,
     Stop,
 }
 
@@ -283,10 +285,17 @@ fn run(
     let mut last_synced: Option<f64> = None;
     let mut delay = POLL;
     let mut allow_mass_delete = false;
+    let mut relist = false;
     let mut halted = false; // needs the user (auth); only "Sync now" retries
     loop {
         // wait for a reason to sync
-        let deadline = if halted { None } else { Some(Instant::now() + delay) };
+        let deadline = if relist {
+            Some(Instant::now()) // asked for during the last cycle
+        } else if halted {
+            None
+        } else {
+            Some(Instant::now() + delay)
+        };
         let msg = match deadline {
             Some(d) => rx.recv_timeout(d.saturating_duration_since(Instant::now())),
             None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
@@ -304,15 +313,22 @@ fn run(
                         Ok(Msg::LocalChange) if start.elapsed() < MAX_DEBOUNCE => continue,
                         Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => return,
                         Ok(Msg::AllowMassDelete) => allow_mass_delete = true,
+                        Ok(Msg::Relist) => relist = true,
                         _ => break,
                     }
                 }
             }
             Ok(Msg::Now) => {}
             Ok(Msg::AllowMassDelete) => allow_mass_delete = true,
+            Ok(Msg::Relist) => relist = true,
             Err(RecvTimeoutError::Timeout) => {}
         }
         halted = false;
+        if std::mem::take(&mut relist)
+            && let Err(e) = engine.relist_remote()
+        {
+            tracing::warn!("could not schedule a full Drive listing: {e}");
+        }
 
         let conflicts = open_conflicts(engine.state());
         set_status(
@@ -335,8 +351,10 @@ fn run(
                 }
                 Ok(_) => {
                     // more work queued; stop promptly if the vault is closing
-                    if let Ok(Msg::Stop) = rx.try_recv() {
-                        return;
+                    match rx.try_recv() {
+                        Ok(Msg::Stop) => return,
+                        Ok(Msg::Relist) => relist = true,
+                        _ => {}
                     }
                 }
                 Err(e) => {

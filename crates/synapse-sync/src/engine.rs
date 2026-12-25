@@ -196,6 +196,13 @@ impl Engine {
         &self.state
     }
 
+    /// Make the next cycle list the whole remote folder instead of reading the change feed. For
+    /// files that became visible without changing: a file picked in Google's Picker is new to
+    /// Synapse, but not to Drive, so the feed isn't guaranteed to mention it.
+    pub fn relist_remote(&mut self) -> Result<(), SyncError> {
+        Ok(self.state.forget_cursor()?)
+    }
+
     pub fn in_cycle(&self) -> bool {
         self.cycle.is_some()
     }

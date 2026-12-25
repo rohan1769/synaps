@@ -141,6 +141,15 @@ export const commands = {
 	 *  sync on for it and open it. The first sync downloads the notes.
 	 */
 	driveLinkVault: (folderId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<VaultInfo>("drive_link_vault", { folderId, path }, options),
+	/**
+	 *  Let the user choose Drive files in the browser and copy them into the open vault: Markdown
+	 *  and Google Docs into `notes_folder` (empty: the vault root), the rest into
+	 *  `attachments_folder`. Emits [`DriveImportProgress`] once files are chosen. An empty result means
+	 *  nothing was chosen. Starting another import cancels this one.
+	 */
+	driveImport: (notesFolder: string, attachmentsFolder: string, options?: InvokeOptions) => __TAURI_INVOKE<DriveImportItem_Serialize[]>("drive_import", { notesFolder, attachmentsFolder }, options),
+	/**  Stop waiting for the browser, or stop after the file being copied. */
+	driveImportCancel: (options?: InvokeOptions) => __TAURI_INVOKE<void>("drive_import_cancel", undefined, options),
 	syncStatus: (options?: InvokeOptions) => __TAURI_INVOKE<SyncStatus_Serialize>("sync_status", undefined, options),
 	/**  Switch Drive sync on or off for the open vault on this device. */
 	syncSetEnabled: (enabled: boolean, utcOffsetMinutes: number, options?: InvokeOptions) => __TAURI_INVOKE<SyncStatus_Serialize>("sync_set_enabled", { enabled, utcOffsetMinutes }, options),
@@ -169,6 +178,7 @@ export const commands = {
 
 /** Events */
 export const events = {
+	driveImportProgress: makeEvent<DriveImportProgress, DriveImportProgress>("drive-import-progress"),
 	syncStatusChanged: makeEvent<SyncStatusChanged_Serialize, SyncStatusChanged_Deserialize>("sync-status-changed"),
 	updateProgress: makeEvent<UpdateProgress_Serialize, UpdateProgress_Deserialize>("update-progress"),
 	vaultChanged: makeEvent<VaultChanged, VaultChanged>("vault-changed"),
@@ -357,6 +367,45 @@ export type DriveAccount_Serialize = {
 	configured: boolean,
 	email: string | null,
 	name: string | null,
+};
+
+/**  One file of an "Import from Google Drive". */
+export type DriveImportItem = DriveImportItem_Serialize | DriveImportItem_Deserialize;
+
+/**  One file of an "Import from Google Drive". */
+export type DriveImportItem_Deserialize = {
+	/**  The file's name on Drive. */
+	name: string,
+	/**
+	 *  `imported` | `already_here` (an identical file was there) | `in_vault` (it is in this
+	 *  vault's Drive folder, so sync brings it in) | `failed`
+	 */
+	status: string,
+	/**  Where it is in the vault (`imported`, `already_here`). */
+	path?: string | null,
+	/**  Why it failed. */
+	message?: string | null,
+};
+
+/**  One file of an "Import from Google Drive". */
+export type DriveImportItem_Serialize = {
+	/**  The file's name on Drive. */
+	name: string,
+	/**
+	 *  `imported` | `already_here` (an identical file was there) | `in_vault` (it is in this
+	 *  vault's Drive folder, so sync brings it in) | `failed`
+	 */
+	status: string,
+	/**  Where it is in the vault (`imported`, `already_here`). */
+	path: string | null,
+	/**  Why it failed. */
+	message: string | null,
+};
+
+/**  The user has chosen files and Synapse is copying them: file `done + 1` of `total`. */
+export type DriveImportProgress = {
+	done: number,
+	total: number,
 };
 
 /**  A vault this Google account has synced to Drive (for linking it on this device). */

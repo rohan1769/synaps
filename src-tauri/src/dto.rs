@@ -785,6 +785,27 @@ pub struct UpdateInfo {
     pub notes: Option<String>,
 }
 
+/// One file of an "Import from Google Drive".
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct DriveImportItem {
+    /// The file's name on Drive.
+    pub name: String,
+    /// `imported` | `already_here` (an identical file was there) | `in_vault` (it is in this
+    /// vault's Drive folder, so sync brings it in) | `failed`
+    pub status: String,
+    /// Where it is in the vault (`imported`, `already_here`).
+    pub path: Option<String>,
+    /// Why it failed.
+    pub message: Option<String>,
+}
+
+/// The user has chosen files and Synapse is copying them: file `done + 1` of `total`.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
+pub struct DriveImportProgress {
+    pub done: u32,
+    pub total: u32,
+}
+
 /// Download progress of `install_update` (bytes; `total` unknown for some servers).
 #[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct UpdateProgress {

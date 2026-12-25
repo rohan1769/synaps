@@ -170,3 +170,24 @@ fn edit_beats_remote_delete() {
     sync(&mut a);
     assert_eq!(remote.tree().get("keep.md").map(|b| b.as_slice()), Some(&b"v2 edited offline\n"[..]));
 }
+
+#[test]
+fn a_picked_file_arrives_after_a_relist() {
+    let remote = Arc::new(FakeRemote::new(7));
+    let mut a = device("laptop", &remote, None);
+    a.vault.write_text(&p("Notes/a.md"), "a\n", Expect::Absent).unwrap();
+    sync(&mut a);
+
+    // files the user had put in the vault's Drive folder by hand, now picked
+    let root = remote.root().unwrap();
+    remote.external_grant(&root, "from web.md", b"hello\n");
+    a.vault.write_text(&p("same.md"), "same\n", Expect::Absent).unwrap();
+    remote.external_grant(&root, "same.md", b"same\n");
+
+    a.engine.relist_remote().unwrap();
+    sync(&mut a);
+    assert_eq!(text(&a, "from web.md").as_deref(), Some("hello\n"));
+    assert_eq!(text(&a, "Notes/a.md").as_deref(), Some("a\n"));
+    assert_eq!(remote.tree().len(), 4, "nothing was uploaded twice: {:?}", remote.tree().keys()); // + vault.json
+    assert!(a.engine.state().read().conflicts().unwrap().is_empty());
+}

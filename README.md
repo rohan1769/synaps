@@ -74,7 +74,8 @@ Synapse keeps your knowledge in plain Markdown files in a folder you own. It giv
 - **Never loses an edit:** concurrent edits are merged line by line; real conflicts go to a **conflict center**.
 - **Never hard-deletes** (deletes go to the Drive trash) and pauses before a suspicious mass delete.
 - **Link a vault on another computer** from the welcome screen (or `synapse drive link`).
-- **Minimal access:** Synapse asks only for `drive.file`, so it sees only the files it created. Files you add to the Drive folder by other means stay invisible to it.
+- **Minimal access:** Synapse asks only for `drive.file`, so it sees only the files it created and the ones you pick for it.
+- **Import from Google Drive:** choose files in Google's picker and Synapse copies them into the vault. Google Docs become Markdown notes. Files you add to the Drive folder by other means stay invisible until you import them.
 
 ### Knowledge graph
 - **Live, fluid graph**: physics runs off the main thread and rendering uses WebGL. It stays smooth with 20,000 notes.
@@ -99,7 +100,7 @@ Synapse keeps your knowledge in plain Markdown files in a folder you own. It giv
 | Your notes and attachments | Plain files in your vault folder. Synapse adds only `.synapse/vault.json` (vault ID) |
 | Search index, graph data, history, layout cache | `~/.local/share/synapse/vaults/<vault-id>/` (rebuildable; delete it any time) |
 | Credentials (Google sign-in, future AI keys) | Your OS keyring only |
-| Synced copy (optional) | A folder in your own Google Drive. Synapse can access only the files it created there (`drive.file`) |
+| Synced copy (optional) | A folder in your own Google Drive. Synapse can access only the files it created there and files you pick to import (`drive.file`) |
 
 There is no telemetry, no account and no cloud dependency. A vault is an ordinary folder, so you can open the same folder in Obsidian or any text editor.
 
@@ -200,7 +201,7 @@ cargo run -q -p synapse-cli -- unresolved <vault>    # broken links
 | M0 | Research, requirements, architecture, decisions (ADRs) | ✅ |
 | M1 | Core vault, editor, search, capture, inbox, daily notes | ✅ |
 | M2 | Knowledge organisation: PARA, tasks, decisions, graph, Home, search filters, templates, journal calendar | ✅ |
-| M3 | Google Drive sync (conflict-safe, never hard-deletes) | 🚧 working end to end; import from Drive next |
+| M3 | Google Drive sync (conflict-safe, never hard-deletes) | 🚧 working end to end, including import from Drive |
 | M4 | AI assistant: your choice of provider, cited answers, suggestions behind your approval | planned |
 | M5 | Semantic search (local Qdrant) and related notes | planned |
 | M6 | Documents (PDF, Office, web clips) and personal context | planned |

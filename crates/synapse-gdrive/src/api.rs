@@ -47,6 +47,12 @@ impl TokenSource {
         Self { http, cfg, refresh_token, cached: Mutex::new(None) }
     }
 
+    /// Start from tokens just obtained in the browser, so the first request needs no refresh.
+    pub fn from_tokens(http: Client, cfg: ClientConfig, tokens: oauth::Tokens) -> Self {
+        let refresh_token = tokens.refresh_token.unwrap_or_default();
+        Self { http, cfg, refresh_token, cached: Mutex::new(Some((tokens.access_token, tokens.expires_at))) }
+    }
+
     pub fn access_token(&self) -> Result<String, AuthError> {
         let mut cached = self.cached.lock().expect("token lock");
         if let Some((tok, exp)) = cached.as_ref()
@@ -248,33 +254,18 @@ pub fn transfer_timeout(len: usize) -> Duration {
     Duration::from_secs(60 + (len / (100 * 1024)) as u64)
 }
 
+/// Scripted local HTTP servers for this crate's tests.
 #[cfg(test)]
-mod tests {
+pub(crate) mod testing {
     use super::*;
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    #[test]
-    fn error_body_parsing_and_classification() {
-        let f = parse_error(
-            403,
-            br#"{"error":{"code":403,"message":"Rate Limit","errors":[{"reason":"userRateLimitExceeded"}]}}"#,
-        );
-        assert!(f.is_retryable());
-        assert!(matches!(f.into_remote(), RemoteError::Transient(_)));
-        let f = parse_error(403, br#"{"error":{"errors":[{"reason":"insufficientFilePermissions"}],"message":"no"}}"#);
-        assert!(!f.is_retryable());
-        assert!(matches!(f.into_remote(), RemoteError::Fatal(_)));
-        assert_eq!(parse_error(404, b"not json").into_remote(), RemoteError::NotFound);
-        assert!(parse_error(503, b"").is_retryable());
-        assert!(matches!(parse_error(401, b"").into_remote(), RemoteError::Auth(_)));
-    }
-
     /// A tiny HTTP server answering with scripted (status, body) pairs; returns its URL and the
     /// number of requests seen.
-    fn script(responses: Vec<(u16, &'static str)>) -> (String, Arc<AtomicUsize>) {
+    pub(crate) fn script(responses: Vec<(u16, &'static str)>) -> (String, Arc<AtomicUsize>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let count = Arc::new(AtomicUsize::new(0));
@@ -306,7 +297,7 @@ mod tests {
         (url, count)
     }
 
-    fn api_with(token_url: &str) -> Api {
+    pub(crate) fn api_with(token_url: &str) -> Api {
         let http = Client::builder().timeout(Duration::from_secs(5)).build().unwrap();
         let cfg = ClientConfig {
             client_id: "id".into(),
@@ -319,8 +310,59 @@ mod tests {
         api
     }
 
-    const TOKEN: &str =
+    pub(crate) const TOKEN: &str =
         r#"{"access_token":"at","expires_in":3600,"scope":"https://www.googleapis.com/auth/drive.file"}"#;
+
+    /// A tiny Drive: answers each request with the first route its path starts with, else 404.
+    /// Returns its base URL.
+    pub(crate) fn routes(routes: Vec<(&'static str, u16, &'static str)>) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for s in listener.incoming() {
+                let Ok(mut s) = s else { return };
+                let mut reader = BufReader::new(s.try_clone().unwrap());
+                let mut request = String::new();
+                let _ = reader.read_line(&mut request);
+                let mut line = String::new();
+                while reader.read_line(&mut line).unwrap_or(0) > 0 && line != "\r\n" {
+                    line.clear();
+                }
+                let path = request.split_whitespace().nth(1).unwrap_or("");
+                let (status, body) =
+                    routes.iter().find(|(p, ..)| path.starts_with(p)).map_or((404, "{}"), |(_, st, b)| (*st, *b));
+                let _ = write!(
+                    s,
+                    "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        url
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testing::{TOKEN, api_with, script};
+    use super::*;
+    use std::sync::atomic::Ordering;
+
+    #[test]
+    fn error_body_parsing_and_classification() {
+        let f = parse_error(
+            403,
+            br#"{"error":{"code":403,"message":"Rate Limit","errors":[{"reason":"userRateLimitExceeded"}]}}"#,
+        );
+        assert!(f.is_retryable());
+        assert!(matches!(f.into_remote(), RemoteError::Transient(_)));
+        let f = parse_error(403, br#"{"error":{"errors":[{"reason":"insufficientFilePermissions"}],"message":"no"}}"#);
+        assert!(!f.is_retryable());
+        assert!(matches!(f.into_remote(), RemoteError::Fatal(_)));
+        assert_eq!(parse_error(404, b"not json").into_remote(), RemoteError::NotFound);
+        assert!(parse_error(503, b"").is_retryable());
+        assert!(matches!(parse_error(401, b"").into_remote(), RemoteError::Auth(_)));
+    }
 
     #[test]
     fn retries_idempotent_requests_on_5xx() {

@@ -147,6 +147,16 @@ impl FakeRemote {
         id
     }
 
+    /// Test helper: a file that was already in the folder becomes visible to the app (picked in
+    /// Google's Picker). Nothing changed on the remote, so the change feed says nothing.
+    pub fn external_grant(&self, parent: &RemoteId, name: &str, bytes: &[u8]) -> RemoteId {
+        let mut g = self.lock();
+        let id = g.fresh_id();
+        g.insert_file(&id, parent, name, bytes.to_vec());
+        g.log.pop();
+        id
+    }
+
     pub fn find(&self, path: &str) -> Option<RemoteId> {
         let g = self.lock();
         let root = g.root.clone()?;

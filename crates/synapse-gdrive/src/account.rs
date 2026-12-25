@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use synapse_secrets::{SecretError, SecretStore};
+use synapse_sync::model::RemoteId;
 
 use crate::api::{Api, TokenSource, http_client};
 use crate::oauth::{self, AuthError, ClientConfig};
@@ -131,6 +132,57 @@ pub fn connect(
     Ok((user.clone(), provider_from(client, refresh)))
 }
 
+/// Files the user chose in Google's Picker, and a connection that can read them.
+pub struct Picked {
+    pub provider: DriveProvider,
+    pub ids: Vec<RemoteId>,
+}
+
+/// Let the user choose Drive files in the browser. `None` if they chose nothing. They may use a
+/// different Google account than the signed-in one: that only affects this import.
+pub fn pick_files(
+    client: &ClientConfig,
+    secrets: &dyn SecretStore,
+    file: &AccountFile,
+    open: &dyn Fn(&str),
+    timeout: Duration,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Option<Picked>, AccountError> {
+    let http = http_client();
+    let hint = file.load()?.map(|u| u.email_address).filter(|e| !e.is_empty());
+    let Some((ids, tokens)) = oauth::pick(&http, client, hint.as_deref(), open, timeout, cancelled)? else {
+        return Ok(None);
+    };
+    let refresh = tokens.refresh_token.clone();
+    let provider = DriveProvider::new(Api::new(http.clone(), TokenSource::from_tokens(http, client.clone(), tokens)));
+    if let Some(refresh) = refresh {
+        // upkeep only: the import itself doesn't depend on it
+        let kept = provider
+            .about()
+            .map_err(AccountError::from)
+            .and_then(|user| keep_newest_token(secrets, file, &user, &refresh));
+        if let Err(e) = kept {
+            tracing::warn!("could not store the newer Google sign-in: {e}");
+        }
+    }
+    Ok(Some(Picked { provider, ids: ids.into_iter().map(RemoteId).collect() }))
+}
+
+/// Google keeps at most 100 refresh tokens per account and app, and silently drops the **oldest**.
+/// Every pick issues a new one, so the signed-in account's stored token is replaced with the
+/// newest: otherwise enough imports would sign sync out. Tokens for other accounts aren't kept.
+fn keep_newest_token(
+    secrets: &dyn SecretStore,
+    file: &AccountFile,
+    picked_by: &DriveUser,
+    refresh: &str,
+) -> Result<(), AccountError> {
+    if file.load()?.is_some_and(|u| u.permission_id == picked_by.permission_id) {
+        secrets.set(&picked_by.secret_key(), refresh)?;
+    }
+    Ok(())
+}
+
 /// Revoke the grant at Google (best effort) and forget the account locally.
 pub fn sign_out(secrets: &dyn SecretStore, file: &AccountFile) -> Result<Option<DriveUser>, AccountError> {
     let Some(user) = file.load()? else { return Ok(None) };
@@ -214,6 +266,29 @@ mod tests {
         let other = dir.path().join("other.json");
         std::fs::write(&other, br#"{"installed":{"client_id":"explicit","client_secret":"s"}}"#).unwrap();
         assert_eq!(resolve_client(Some(&other), Some(file), built_in()).unwrap().client_id, "explicit");
+    }
+
+    #[test]
+    fn a_pick_refreshes_only_the_signed_in_accounts_token() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = AccountFile(dir.path().join("drive-account.json"));
+        let user = |id: &str| DriveUser {
+            display_name: String::new(),
+            email_address: String::new(),
+            permission_id: id.into(),
+        };
+        let secrets = MemoryStore::default();
+        // signed out: nothing is stored
+        keep_newest_token(&secrets, &file, &user("1"), "new").unwrap();
+        assert_eq!(secrets.get("gdrive:1").unwrap(), None);
+        file.save(&user("1")).unwrap();
+        secrets.set("gdrive:1", "old").unwrap();
+        // another account's token is not kept
+        keep_newest_token(&secrets, &file, &user("2"), "other").unwrap();
+        assert_eq!(secrets.get("gdrive:1").unwrap().as_deref(), Some("old"));
+        assert_eq!(secrets.get("gdrive:2").unwrap(), None);
+        keep_newest_token(&secrets, &file, &user("1"), "new").unwrap();
+        assert_eq!(secrets.get("gdrive:1").unwrap().as_deref(), Some("new"));
     }
 
     #[test]

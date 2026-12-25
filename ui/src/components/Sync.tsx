@@ -7,6 +7,7 @@ import { asApiError, commands, events } from "../api";
 import type { DriveAccount, SyncConflict, SyncStatus } from "../bindings";
 import { relativeTime } from "../format";
 import { useApp } from "../store";
+import { DriveImportCard } from "./DriveImport";
 import { Modal } from "./Modal";
 import { Switch } from "./Switch";
 
@@ -132,11 +133,11 @@ function AccountCard({ account, onChange }: { account: DriveAccount | null; onCh
             </div>
             <button onClick={() => setConfirmOut(true)}>Sign out…</button>
           </div>
-          <p className="hint">Synapse can only see the files it creates in your Drive.</p>
+          <p className="hint">Synapse can only see the files it creates in your Drive, and files you choose to import.</p>
         </>
       ) : (
         <>
-          <p className="hint first">Sign in to keep this vault in your Google Drive and on your other devices. Synapse only gets access to the files it creates.</p>
+          <p className="hint first">Sign in to keep this vault in your Google Drive and on your other devices. Synapse only gets access to the files it creates and files you choose to import.</p>
           <div className="row">
             <button className="primary with-icon" disabled={busy} onClick={() => void signIn()}>
               <LogIn size={14} aria-hidden />
@@ -340,6 +341,7 @@ export function SyncView() {
       )}
       {status?.enabled && <PauseBanner status={status} />}
       {status?.enabled && <Conflicts refreshKey={status.open_conflicts + (status.last_synced_ms ?? 0)} />}
+      {account?.configured && <DriveImportCard />}
     </div>
   );
 }

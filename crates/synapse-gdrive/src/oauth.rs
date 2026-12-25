@@ -29,6 +29,9 @@ pub enum AuthError {
     Denied(String),
     #[error("timed out waiting for the browser sign-in")]
     Timeout,
+    /// The app gave up waiting (the user pressed Cancel in Synapse).
+    #[error("cancelled")]
+    Cancelled,
     /// The refresh token expired or was revoked (in a Cloud project in *Testing* status this
     /// happens after 7 days). The user must sign in again.
     #[error("the Google sign-in expired or was revoked; sign in again")]
@@ -133,9 +136,40 @@ pub fn authorization_url(cfg: &ClientConfig, redirect: &str, challenge: &str, st
     url.into()
 }
 
+/// [`authorization_url`] with Google's desktop **Picker**: after consent the browser shows the
+/// user's Drive, and the redirect carries the IDs of the files they chose. Choosing a file is what
+/// lets a `drive.file` app read it. Files only: a picked folder grants just the empty folder
+/// (docs/implementation/spikes/drive-picker.md).
+pub fn picker_url(
+    cfg: &ClientConfig,
+    redirect: &str,
+    challenge: &str,
+    state: &str,
+    login_hint: Option<&str>,
+) -> String {
+    let base = authorization_url(cfg, redirect, challenge, state);
+    let mut url = url::Url::parse(&base).expect("authorization_url returns a valid URL");
+    // `prompt` must be exactly `consent` for the Picker
+    let kept: Vec<(String, String)> = url.query_pairs().into_owned().filter(|(k, _)| k != "prompt").collect();
+    let mut q = url.query_pairs_mut();
+    q.clear()
+        .extend_pairs(kept)
+        .append_pair("prompt", "consent")
+        .append_pair("trigger_onepick", "true")
+        .append_pair("allow_multiple", "true");
+    if let Some(hint) = login_hint {
+        q.append_pair("login_hint", hint);
+    }
+    drop(q);
+    url.into()
+}
+
 const DONE_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Synapse</title>\
 <body style=\"font-family:system-ui;margin:4rem auto;max-width:28rem;text-align:center\">\
 <h2>Synapse is connected to Google Drive</h2><p>You can close this tab.</p>";
+const PICKED_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Synapse</title>\
+<body style=\"font-family:system-ui;margin:4rem auto;max-width:28rem;text-align:center\">\
+<h2>Back to Synapse</h2><p>Synapse is importing the files you chose. You can close this tab.</p>";
 const FAILED_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Synapse</title>\
 <body style=\"font-family:system-ui;margin:4rem auto;max-width:28rem;text-align:center\">\
 <h2>Sign-in did not complete</h2><p>Return to Synapse and try again.</p>";
@@ -147,25 +181,74 @@ pub fn login(
     open: &dyn Fn(&str),
     timeout: Duration,
 ) -> Result<Tokens, AuthError> {
-    let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|e| AuthError::Network(e.to_string()))?;
-    let port = listener.local_addr().map_err(|e| AuthError::Network(e.to_string()))?.port();
-    let redirect = format!("http://127.0.0.1:{port}");
-    let (verifier, challenge) = pkce_pair();
-    let state = random_urlsafe(16);
-    open(&authorization_url(cfg, &redirect, &challenge, &state));
-    let code = wait_for_code(&listener, &state, timeout)?;
-    let tokens = exchange(http, cfg, &code, &verifier, &redirect)?;
+    let make_url = |redirect: &str, challenge: &str, state: &str| authorization_url(cfg, redirect, challenge, state);
+    let (back, verifier, redirect) = authorize(&make_url, open, timeout, &|| false)?;
+    let tokens = exchange(http, cfg, &back.code, &verifier, &redirect)?;
     if tokens.refresh_token.is_none() {
         return Err(AuthError::Protocol("Google returned no refresh token".into()));
     }
     Ok(tokens)
 }
 
+/// Let the user choose files in Google's Picker (in the browser). Returns the chosen file IDs and
+/// tokens that can read them, or `None` if they finished without choosing anything.
+pub fn pick(
+    http: &reqwest::blocking::Client,
+    cfg: &ClientConfig,
+    login_hint: Option<&str>,
+    open: &dyn Fn(&str),
+    timeout: Duration,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Option<(Vec<String>, Tokens)>, AuthError> {
+    let make_url =
+        |redirect: &str, challenge: &str, state: &str| picker_url(cfg, redirect, challenge, state, login_hint);
+    let (back, verifier, redirect) = authorize(&make_url, open, timeout, cancelled)?;
+    if back.picked.is_empty() {
+        return Ok(None); // the unused code simply expires
+    }
+    let tokens = exchange(http, cfg, &back.code, &verifier, &redirect)?;
+    Ok(Some((back.picked, tokens)))
+}
+
+/// What Google's redirect brought back.
+#[derive(Debug, PartialEq, Eq)]
+struct Redirect {
+    code: String,
+    /// Files chosen in the Picker (always empty for a plain sign-in).
+    picked: Vec<String>,
+}
+
+/// Open the browser on `make_url(redirect, challenge, state)` and wait for the redirect. Returns
+/// it with the PKCE verifier and the redirect URI, both needed for the exchange.
+fn authorize(
+    make_url: &dyn Fn(&str, &str, &str) -> String,
+    open: &dyn Fn(&str),
+    timeout: Duration,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(Redirect, String, String), AuthError> {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|e| AuthError::Network(e.to_string()))?;
+    let port = listener.local_addr().map_err(|e| AuthError::Network(e.to_string()))?.port();
+    let redirect = format!("http://127.0.0.1:{port}");
+    let (verifier, challenge) = pkce_pair();
+    let state = random_urlsafe(16);
+    open(&make_url(&redirect, &challenge, &state));
+    let back = wait_for_code(&listener, &state, timeout, cancelled)?;
+    Ok((back, verifier, redirect))
+}
+
 /// Serve the loopback redirect until a request carrying our `state` arrives.
-fn wait_for_code(listener: &TcpListener, state: &str, timeout: Duration) -> Result<String, AuthError> {
+fn wait_for_code(
+    listener: &TcpListener,
+    state: &str,
+    timeout: Duration,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Redirect, AuthError> {
     listener.set_nonblocking(true).map_err(|e| AuthError::Network(e.to_string()))?;
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
+        if cancelled() {
+            return Err(AuthError::Cancelled);
+        }
         match listener.accept() {
             Ok((stream, _)) => {
                 if let Some(result) = handle_redirect(stream, state) {
@@ -180,7 +263,7 @@ fn wait_for_code(listener: &TcpListener, state: &str, timeout: Duration) -> Resu
 }
 
 /// `None` for unrelated requests (favicon, stale tabs): keep waiting.
-fn handle_redirect(mut stream: TcpStream, state: &str) -> Option<Result<String, AuthError>> {
+fn handle_redirect(mut stream: TcpStream, state: &str) -> Option<Result<Redirect, AuthError>> {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let mut buf = Vec::new();
@@ -213,8 +296,12 @@ fn handle_redirect(mut stream: TcpStream, state: &str) -> Option<Result<String, 
     }
     match params.get("code") {
         Some(code) => {
-            respond(&mut stream, "200 OK", DONE_PAGE);
-            Some(Ok(code.clone()))
+            let picked: Vec<String> = params
+                .get("picked_file_ids")
+                .map(|ids| ids.split(',').map(str::trim).filter(|i| !i.is_empty()).map(str::to_owned).collect())
+                .unwrap_or_default();
+            respond(&mut stream, "200 OK", if picked.is_empty() { DONE_PAGE } else { PICKED_PAGE });
+            Some(Ok(Redirect { code: code.clone(), picked }))
         }
         None => {
             respond(&mut stream, "200 OK", FAILED_PAGE);
@@ -352,8 +439,8 @@ mod tests {
             let done = get("/?state=good&code=4%2Fabc");
             (favicon, done)
         });
-        let code = wait_for_code(&listener, "good", Duration::from_secs(5)).unwrap();
-        assert_eq!(code, "4/abc");
+        let back = wait_for_code(&listener, "good", Duration::from_secs(5), &|| false).unwrap();
+        assert_eq!(back, Redirect { code: "4/abc".into(), picked: vec![] });
         let (favicon, done) = client.join().unwrap();
         assert!(favicon.starts_with("HTTP/1.1 404"));
         assert!(done.contains("connected to Google Drive"));
@@ -369,7 +456,47 @@ mod tests {
             let _ = s.read_to_end(&mut Vec::new());
         });
         assert!(
-            matches!(wait_for_code(&listener, "st", Duration::from_secs(5)), Err(AuthError::Denied(e)) if e == "access_denied")
+            matches!(wait_for_code(&listener, "st", Duration::from_secs(5), &|| false), Err(AuthError::Denied(e)) if e == "access_denied")
         );
+    }
+
+    #[test]
+    fn picker_url_adds_the_picker_to_the_same_drive_file_request() {
+        let cfg = ClientConfig::from_json(br#"{"installed":{"client_id":"id1","client_secret":"x"}}"#).unwrap();
+        let url = picker_url(&cfg, "http://127.0.0.1:5000", "CH", "ST", Some("me@example.com"));
+        let pairs: Vec<(String, String)> = url::Url::parse(&url).unwrap().query_pairs().into_owned().collect();
+        let all = |k: &str| pairs.iter().filter(|(n, _)| n == k).map(|(_, v)| v.as_str()).collect::<Vec<_>>();
+        assert_eq!(all("prompt"), ["consent"]);
+        assert_eq!(all("trigger_onepick"), ["true"]);
+        assert_eq!(all("allow_multiple"), ["true"]);
+        assert_eq!(all("scope"), [SCOPE], "the Picker allows drive.file only");
+        assert_eq!(all("code_challenge"), ["CH"]);
+        assert_eq!(all("state"), ["ST"]);
+        assert_eq!(all("login_hint"), ["me@example.com"]);
+        assert!(all("allow_folder_selection").is_empty(), "picked folders grant nothing useful");
+    }
+
+    #[test]
+    fn redirect_returns_the_picked_files() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let page = std::thread::spawn(move || {
+            let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(s, "GET /?state=st&code=c&picked_file_ids=a1%2Cb2, HTTP/1.1\r\n\r\n").unwrap();
+            let mut out = String::new();
+            let _ = s.read_to_string(&mut out);
+            out
+        });
+        let back = wait_for_code(&listener, "st", Duration::from_secs(5), &|| false).unwrap();
+        assert_eq!(back.picked, ["a1", "b2"]);
+        assert!(page.join().unwrap().contains("importing the files you chose"));
+    }
+
+    #[test]
+    fn waiting_can_be_cancelled() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let t0 = Instant::now();
+        assert!(matches!(wait_for_code(&listener, "st", Duration::from_secs(30), &|| true), Err(AuthError::Cancelled)));
+        assert!(t0.elapsed() < Duration::from_secs(5));
     }
 }

@@ -155,34 +155,92 @@ impl VaultSession {
         file_name: &str,
         bytes: &[u8],
     ) -> Result<(VaultPath, String), OpError> {
-        let (stem, ext) = match file_name.rsplit_once('.') {
-            Some((s, e)) if !s.is_empty() && !e.is_empty() && e.len() <= 10 => (s, e.to_ascii_lowercase()),
-            _ => return Err(OpError::Invalid(format!("{file_name:?} has no file extension"))),
-        };
-        if ext == "md" {
-            return Err(OpError::Invalid("Markdown files are notes, not attachments".into()));
+        self.store_attachment(folder, file_name, bytes, false).map(|(path, link, _)| (path, link))
+    }
+
+    /// [`Self::add_attachment`] for files imported from elsewhere: importing the same file again
+    /// returns the existing copy. The last value says whether a file was written.
+    pub fn import_attachment(
+        &mut self,
+        folder: &VaultPath,
+        file_name: &str,
+        bytes: &[u8],
+    ) -> Result<(VaultPath, String, bool), OpError> {
+        self.store_attachment(folder, file_name, bytes, true)
+    }
+
+    /// Store an imported Markdown file, unchanged, as a note in `folder` (`None`: the vault root)
+    /// under a unique, portable name. Never overwrites; an identical note already there is
+    /// returned instead. The last value says whether a file was written.
+    pub fn import_note(
+        &mut self,
+        folder: Option<&VaultPath>,
+        file_name: &str,
+        text: &str,
+    ) -> Result<(VaultPath, bool), OpError> {
+        let (stem, ext) = split_name(file_name)?;
+        if !matches!(ext.as_str(), "md" | "markdown") {
+            return Err(OpError::Invalid(format!("{file_name:?} is not a Markdown file")));
         }
+        let (path, hash, new) = self.write_unique(folder, stem, &ext, text.as_bytes(), true)?;
+        if new {
+            self.index.reindex_note(&path, text, hash)?;
+        }
+        Ok((path, new))
+    }
+
+    /// Write `bytes` as `stem.ext`, `stem-1.ext`, …: the first free name in `folder`. With
+    /// `reuse`, an identical file under one of those names is returned instead (`false`).
+    fn write_unique(
+        &self,
+        folder: Option<&VaultPath>,
+        stem: &str,
+        ext: &str,
+        bytes: &[u8],
+        reuse: bool,
+    ) -> Result<(VaultPath, ContentHash, bool), OpError> {
         let stem = sanitize_file_stem(stem);
-        let mut chosen = None;
         for n in 0..1000 {
             let name = if n == 0 { format!("{stem}.{ext}") } else { format!("{stem}-{n}.{ext}") };
-            let path = folder.join(&name).map_err(|e| OpError::Invalid(e.to_string()))?;
+            let path = match folder {
+                Some(f) => f.join(&name),
+                None => VaultPath::new(&name),
+            }
+            .map_err(|e| OpError::Invalid(e.to_string()))?;
             match self.vault.write(&path, bytes, Expect::Absent) {
-                Ok(hash) => {
-                    chosen = Some((path, hash));
-                    break;
+                Ok(hash) => return Ok((path, hash, true)),
+                // name taken: use it if it's this very file, else try the next suffix
+                Err(VaultError::Conflict { found, .. }) => {
+                    if let Some(hash) = found.filter(|h| reuse && *h == ContentHash::of(bytes)) {
+                        return Ok((path, hash, false));
+                    }
                 }
-                Err(VaultError::Conflict { .. }) => continue, // name taken: try the next suffix
                 Err(e) => return Err(e.into()),
             }
         }
-        let (path, hash) = chosen.ok_or_else(|| OpError::Invalid("too many files with that name".into()))?;
-        self.index.upsert_attachment(&path, hash, bytes.len() as u64)?;
-        self.index.relink()?;
+        Err(OpError::Invalid("too many files with that name".into()))
+    }
+
+    fn store_attachment(
+        &mut self,
+        folder: &VaultPath,
+        file_name: &str,
+        bytes: &[u8],
+        reuse: bool,
+    ) -> Result<(VaultPath, String, bool), OpError> {
+        let (stem, ext) = split_name(file_name)?;
+        if ext == "md" {
+            return Err(OpError::Invalid("Markdown files are notes, not attachments".into()));
+        }
+        let (path, hash, new) = self.write_unique(Some(folder), stem, &ext, bytes, reuse)?;
+        if new {
+            self.index.upsert_attachment(&path, hash, bytes.len() as u64)?;
+            self.index.relink()?;
+        }
         let resolver = self.index.link_resolver()?;
         let link =
             if resolver.name_matches(path.file_name()) == 1 { path.file_name().to_owned() } else { path.to_string() };
-        Ok((path, link))
+        Ok((path, link, new))
     }
 
     /// Move a file to the OS trash (after snapshotting it into history), if it is unchanged
@@ -192,6 +250,14 @@ impl VaultSession {
         self.vault.delete(path, expect)?;
         self.refresh()?;
         Ok(())
+    }
+}
+
+/// `"Photo.PNG"` → `("Photo", "png")`.
+fn split_name(file_name: &str) -> Result<(&str, String), OpError> {
+    match file_name.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() && !e.is_empty() && e.len() <= 10 => Ok((s, e.to_ascii_lowercase())),
+        _ => Err(OpError::Invalid(format!("{file_name:?} has no file extension"))),
     }
 }
 
@@ -270,6 +336,31 @@ mod tests {
         let out = s.apply_rename(&plan).unwrap();
         assert_eq!(out.failed.len(), 1);
         assert_eq!(read(&s, "B.md"), "[[Old]] plus a concurrent edit");
+    }
+
+    #[test]
+    fn imports_never_overwrite_and_reuse_identical_files() {
+        let (_r, mut s) = session(&[("Inbox/Plan.md", "mine\n"), ("Ref.md", "[[Trip]]\n")]);
+        let inbox = p("Inbox");
+        let (a, new) = s.import_note(Some(&inbox), "Plan.md", "theirs\n").unwrap();
+        assert_eq!((a.as_str(), new), ("Inbox/Plan-1.md", true));
+        assert_eq!(read(&s, "Inbox/Plan.md"), "mine\n");
+        let (again, new) = s.import_note(Some(&inbox), "Plan.md", "theirs\n").unwrap();
+        assert_eq!((again.as_str(), new), ("Inbox/Plan-1.md", false));
+
+        // the vault root, a non-portable name, and links that were waiting for the note
+        let (t, _) = s.import_note(None, "Trip.md", "# Trip\n").unwrap();
+        assert_eq!(t.as_str(), "Trip.md");
+        assert!(s.index.unresolved_links().unwrap().is_empty());
+        let (q, _) = s.import_note(Some(&inbox), "What: now?.md", "x\n").unwrap();
+        assert_eq!(q.as_str(), "Inbox/What- now-.md");
+        assert!(s.import_note(None, "a.txt", "x").is_err());
+
+        let att = p("Attachments");
+        let (f, link, new) = s.import_attachment(&att, "scan.PDF", b"1").unwrap();
+        assert_eq!((f.as_str(), link.as_str(), new), ("Attachments/scan.pdf", "scan.pdf", true));
+        assert!(!s.import_attachment(&att, "scan.PDF", b"1").unwrap().2);
+        assert_eq!(s.import_attachment(&att, "scan.PDF", b"2").unwrap().0.as_str(), "Attachments/scan-1.pdf");
     }
 
     #[test]

@@ -37,6 +37,8 @@ pub struct AppState {
     pub current: Mutex<Option<OpenVault>>,
     /// The rename plan last shown to the user; `apply_rename` only executes this exact plan.
     pub pending_rename: Mutex<Option<synapse_index::RenamePlan>>,
+    /// Set to stop the running "Import from Google Drive"; each import installs its own flag.
+    pub import_cancel: Mutex<Arc<AtomicBool>>,
 }
 
 impl AppState {

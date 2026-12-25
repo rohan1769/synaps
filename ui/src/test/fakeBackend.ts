@@ -19,6 +19,8 @@ export interface FakeOptions {
   homeEmpty?: boolean;
   /** Google Drive: "signed_out" (default), "on" (signed in, syncing, one conflict), "paused" (mass-delete guard), "unconfigured". */
   sync?: "signed_out" | "on" | "paused" | "unconfigured";
+  /** The Drive import never finishes (the user is still choosing files in the browser). */
+  importWaits?: boolean;
   /** Running as a Linux AppImage that isn't in the app menu yet (shows the "Add to app menu" offer). */
   appImage?: boolean;
   /** A newer release is available (shows the update card once checked). */
@@ -153,6 +155,21 @@ export function createFakeBackend(opts: FakeOptions = {}) {
       vaultOpen = true;
       return vault();
     }),
+    driveImport: track("driveImport", (notes: string, attachments: string) => {
+      if (opts.importWaits) return new Promise<never>(() => undefined);
+      listeners.get("drive-import-progress")?.forEach((l) => l({ payload: { done: 0, total: 5 } }));
+      const note = notes ? `${notes}/Trip.md` : "Trip.md";
+      files.set(note, "# Trip\n");
+      files.set(`${attachments}/Budget.xlsx`, "BIN");
+      return [
+        { name: "Trip", status: "imported", path: note, message: null },
+        { name: "Budget", status: "imported", path: `${attachments}/Budget.xlsx`, message: null },
+        { name: "Beta.md", status: "already_here", path: "Beta.md", message: null },
+        { name: "synced.md", status: "in_vault", path: null, message: null },
+        { name: "Survey", status: "failed", path: null, message: "this kind of Google file can't be exported" },
+      ];
+    }),
+    driveImportCancel: track("driveImportCancel", () => undefined),
     syncStatus: track("syncStatus", () => ({ ...syncStatus })),
     syncSetEnabled: track("syncSetEnabled", (enabled: boolean, _offset: number) => {
       syncStatus.enabled = enabled;
@@ -430,6 +447,14 @@ export function createFakeBackend(opts: FakeOptions = {}) {
         const set = listeners.get("update-progress") ?? new Set();
         set.add(cb);
         listeners.set("update-progress", set);
+        return () => set.delete(cb);
+      },
+    },
+    driveImportProgress: {
+      listen: async (cb: Listener) => {
+        const set = listeners.get("drive-import-progress") ?? new Set();
+        set.add(cb);
+        listeners.set("drive-import-progress", set);
         return () => set.delete(cb);
       },
     },

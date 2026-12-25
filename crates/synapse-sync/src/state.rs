@@ -141,6 +141,11 @@ impl State {
         Store { conn: &self.conn }
     }
 
+    /// Forget the change-feed position, so the next cycle lists the whole remote folder.
+    pub fn forget_cursor(&mut self) -> Result<()> {
+        self.tx(|s| s.delete_meta("cursor"))
+    }
+
     /// Run `f` in one transaction: all of its writes land, or none do.
     pub fn tx<T>(&mut self, f: impl FnOnce(&Store<'_>) -> Result<T>) -> Result<T> {
         let tx = self.conn.transaction()?;

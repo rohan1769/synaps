@@ -4,6 +4,7 @@
 mod capture;
 mod commands;
 mod desktop_entry;
+mod drive_import;
 mod dto;
 mod recent;
 mod state;
@@ -82,6 +83,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             sync_cmd::drive_sign_out,
             sync_cmd::drive_vaults,
             sync_cmd::drive_link_vault,
+            drive_import::drive_import,
+            drive_import::drive_import_cancel,
             sync_cmd::sync_status,
             sync_cmd::sync_set_enabled,
             sync_cmd::sync_now,
@@ -94,7 +97,12 @@ fn specta_builder() -> Builder<tauri::Wry> {
             updates::install_update,
             updates::app_version,
         ])
-        .events(collect_events![dto::VaultChanged, dto::SyncStatusChanged, dto::UpdateProgress])
+        .events(collect_events![
+            dto::VaultChanged,
+            dto::SyncStatusChanged,
+            dto::UpdateProgress,
+            dto::DriveImportProgress
+        ])
 }
 
 fn main() {

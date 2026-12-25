@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fuzzyScore } from "../components/Modal";
 import { summarize } from "../diagnostics";
 import { keys } from "../platform";
+import { importFolders } from "../components/DriveImport";
 import { syncLabel } from "../components/Sync";
 import { DAILY_RE, localDay, localNow } from "../time";
 
@@ -58,5 +59,12 @@ describe("keys (shortcut labels)", () => {
     expect(keys("Ctrl+Shift+F", true)).toBe("⌘⇧F");
     expect(keys("Ctrl+Alt+Space", true)).toBe("⌘⌥Space");
     expect(keys("F2", true)).toBe("F2");
+  });
+});
+
+describe("importFolders", () => {
+  it("offers the top level, the Inbox and visible folders, not attachments or hidden ones", () => {
+    const paths = ["a.md", "Projects/Synapse/x.md", "Attachments/2026/12/p.png", ".synapse/templates/t.md", "Notes/.x/y.md"];
+    expect(importFolders(paths)).toEqual(["", "Inbox", "Notes", "Projects", "Projects/Synapse"]);
   });
 });

@@ -30,15 +30,16 @@
   <h2>Data on your computer</h2>
   <p>Your notes are Markdown files in a folder you choose. Synapse also keeps a search index and sync state on your computer. These never leave your device, except as described under Google Drive below.</p>
 
-  <h2>Google Drive sync (optional)</h2>
-  <p>If you sign in with Google to turn on sync, Synapse requests a single permission: <code>https://www.googleapis.com/auth/drive.file</code>. It lets Synapse see and change only the files and folders that Synapse itself created in your Drive, or that you explicitly choose to open with it. Synapse cannot see the rest of your Drive.</p>
+  <h2>Google Drive sync and import (optional)</h2>
+  <p>If you sign in with Google to turn on sync or import files, Synapse requests a single permission: <code>https://www.googleapis.com/auth/drive.file</code>. It lets Synapse see and change only the files and folders that Synapse itself created in your Drive, or that you explicitly choose to open with it. Synapse cannot see the rest of your Drive.</p>
   <p>With this access, Synapse:</p>
   <ul>
     <li>creates a folder for each vault you sync and uploads, downloads, updates and moves to the trash the note files in it, to keep your computers in sync;</li>
+    <li>when you use "Import from Google Drive", reads the files you choose in Google's file picker and copies them into your vault. It does not change the originals;</li>
     <li>reads your Google account's name and email address, to show you which account is signed in.</li>
   </ul>
   <p>All of this happens directly between your computer and Google. The sign-in token is stored in your operating system's secure credential store (keyring), and your account's name and email are stored in a settings file on your computer. Neither is sent anywhere else. Signing out deletes the token and revokes it with Google. You can also remove Synapse's access at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
-  <p>Synapse's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Google user data is used only to provide the sync feature you turned on. It is not sold, not used for advertising, not shared with anyone, and not used to train AI or machine-learning models.</p>
+  <p>Synapse's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Google user data is used only to provide the sync and import features you use. It is not sold, not used for advertising, not shared with anyone, and not used to train AI or machine-learning models.</p>
 
   <h2>Update checks</h2>
   <p>Installed copies of Synapse check for new versions a few seconds after starting and every six hours, by downloading a small file (<code>latest.json</code>) from the project's releases on GitHub. If you choose to update, the new version is downloaded from GitHub too. These are ordinary downloads: they carry nothing about you or your notes, and GitHub sees them like any other download (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>). Updates install only when you click "Update and restart".</p>

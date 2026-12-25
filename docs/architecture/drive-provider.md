@@ -137,7 +137,53 @@ Tests: pure listing/sentinel tests (`vaults.rs`), `adopt_manifest` tests (`synap
 equals device A, no conflicts), crawler scenarios for the Welcome card (Drive unconfigured → no card;
 signed in → vault list).
 
-## 7. Next
+## 7. Import from Google Drive (2026-12-25)
+
+**Problem.** `drive.file` hides every file Synapse didn't create, including files the user drops into the
+vault's Drive folder from the web. Google's Picker is the only way to grant access, and it grants files, not
+folder contents ([Picker spike](../implementation/spikes/drive-picker.md)).
+
+**Flow.** Sync page or command palette → "Import from Google Drive…" → choose the notes folder (default
+`Inbox`) → **Choose files…** → Google's picker in the browser → Synapse copies the files and lists what
+happened to each one. Works with sync off, and without being signed in.
+
+| Step | Where |
+|---|---|
+| Consent URL + `trigger_onepick`, `allow_multiple`, `login_hint`; the loopback redirect brings `picked_file_ids`. Same PKCE code path as sign-in; can be cancelled | `oauth::pick` |
+| Build a connection from the tokens just issued; keep the newest refresh token | `account::pick_files` |
+| Per file: decide, fetch or export, save. One failure doesn't stop the rest; an unreachable Drive does | `import::plan`, `import::run` |
+| Write into the vault: unique portable names, never overwrite, reuse an identical file | `VaultSession::import_note`, `import_attachment` |
+| Commands `drive_import`, `drive_import_cancel`; event `DriveImportProgress` | `src-tauri/src/drive_import.rs` |
+| Dialog and Sync page card | `ui/src/components/DriveImport.tsx` |
+
+| Drive file | Becomes |
+|---|---|
+| `.md`, `.markdown` | a note, byte for byte |
+| Google Doc | a Markdown note; embedded images are saved as attachments (Google exports them as `data:` text) |
+| Google Sheet / Slides / Drawing | `.xlsx` / `.pdf` / `.png` attachment |
+| anything else up to 100 MB | an attachment in `Attachments/YYYY/MM` |
+| folder, shortcut, Form, Doc over Google's 10 MB export limit | not imported; the reason is shown |
+
+Decisions:
+
+- **A picked file inside this vault's own Drive folder is not copied.** The pick makes it visible to sync, so a
+  copy would be a duplicate. Instead the next cycle does a full listing (`Engine::relist_remote`; the change
+  feed needn't mention a file that only became visible) and sync brings it in at its own path. With sync off,
+  the stored cursor is dropped so this happens when sync is switched on. Google Docs there are copied, because
+  sync skips them.
+- **The stored refresh token is replaced after a pick** by the same account. Google keeps at most 100 per
+  account and app and silently drops the oldest, so repeated imports would otherwise sign sync out.
+- **Another Google account may be used in the picker.** It serves that import only and isn't remembered.
+- An import is a copy, not a link: later changes to the original don't follow.
+
+Tests: picker URL, redirect and cancel (`oauth.rs`); token upkeep (`account.rs`); planning, Doc images, vault-folder
+detection and failures against a scripted Drive (`import.rs`); re-listing (`synapse-sync/tests/real_vault.rs`);
+name clashes (`ops.rs`); dialog states (crawler).
+
+**Not yet checked against real Drive** (needs a person in the browser): the picker with the release's OAuth
+client, a real Doc with images, and a file dropped into the vault's Drive folder arriving through sync.
+
+## 8. Next
 
 - User check: run the live tests (incl. the new link test) and link a vault in the app on a second device or folder.
-- ~~Picker spike~~ done 2026-12-20 (`docs/implementation/spikes/drive-picker.md`: a picked folder grants only the folder, not its children). Next: "Import from Google Drive…" on picked files; switch the consent screen to *In production* before daily use.
+- ~~Picker spike~~ done 2026-12-20 (`docs/implementation/spikes/drive-picker.md`: a picked folder grants only the folder, not its children). "Import from Google Drive…" done, see §7; its real-Drive check is open.

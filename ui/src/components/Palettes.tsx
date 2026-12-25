@@ -7,6 +7,7 @@ import type { ProjectInfo, TaskItem } from "../bindings";
 import { EMPTY_FILTER } from "../store";
 import { openToday } from "../actions";
 import { captureShowSummary, measureTyping, sampleNote, summarize } from "../diagnostics";
+import { DriveImportDialog } from "./DriveImport";
 import { utcOffset } from "./Sync";
 import { useApp } from "../store";
 import { NewAreaDialog, NewProjectDialog } from "./Projects";
@@ -109,7 +110,7 @@ interface Command {
   run: () => void;
 }
 
-export type DialogKind = "project" | "area" | "decision" | "template";
+export type DialogKind = "project" | "area" | "decision" | "template" | "drive-import";
 
 /** Every app command (shared by the command palette and search everywhere). */
 export function useCommands(onQuickSwitcher: () => void, onOpenDialog: (d: DialogKind) => void): Command[] {
@@ -145,6 +146,7 @@ export function useCommands(onQuickSwitcher: () => void, onOpenDialog: (d: Dialo
       enabled: !!useApp.getState().sync?.enabled,
       run: () => void commands.syncNow(utcOffset()).then(useApp.getState().setSync).catch((e) => flash(asApiError(e).message)),
     },
+    { id: "drive-import", label: "Import from Google Drive…", enabled: true, run: () => onOpenDialog("drive-import") },
     { id: "vault", label: "Switch vault…", enabled: true, run: closeVault },
     {
       id: "check-updates",
@@ -245,6 +247,7 @@ export function PaletteDialogs({ dialog, onClose }: { dialog: DialogKind | null;
   if (dialog === "decision") return <NewDecisionDialog onClose={onClose} />;
   if (dialog === "area") return <NewAreaDialog onClose={onClose} />;
   if (dialog === "template") return <TemplateDialog onClose={onClose} />;
+  if (dialog === "drive-import") return <DriveImportDialog onClose={onClose} />;
   return null;
 }
 

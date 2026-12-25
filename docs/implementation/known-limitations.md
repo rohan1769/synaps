@@ -5,7 +5,7 @@
 ## Accepted limitations (by design)
 | Limitation | Why accepted | Revisit |
 |---|---|---|
-| `drive.file` scope: files added to the Drive vault folder outside Synapse are invisible until imported via the Picker | Avoids restricted-scope verification and annual security audits | "Bring your own OAuth client" full-scope mode, post-M7 |
+| `drive.file` scope: files added to the Drive vault folder outside Synapse are invisible until picked in "Import from Google Drive…". Files only: folders can't be imported, and an import is a one-time copy | Avoids restricted-scope verification and annual security audits | "Bring your own OAuth client" full-scope mode, post-M7 |
 | Drive is trusted storage (no end-to-end encryption) | Keeps files readable in Drive/other tools (portability) | E2EE option post-M7 |
 | Polling, not push, for Drive changes | Push needs a public webhook server | — |
 | Small race window on Drive writes (no CAS in API v3) | Mitigated by pre-check + post-audit + `keepForever` rescue | If Google adds preconditions |
