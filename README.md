@@ -107,15 +107,19 @@ There is no telemetry, no account and no cloud dependency. A vault is an ordinar
 
 ## Install
 
-### Download (Linux)
+### Download
 
 Get the latest release from the [Releases page](https://github.com/rohan1769/synaps/releases/latest):
 
-- **AppImage** (any distribution): download it, `chmod +x Synapse_*.AppImage`, and run it.
-- **Debian / Ubuntu**: `sudo apt install ./Synapse_*_amd64.deb`
-- **Fedora / openSUSE**: `sudo dnf install ./Synapse-*.x86_64.rpm`
+| System | File | How to install |
+|---|---|---|
+| **Windows** 10 / 11 | `Synapse_*_x64-setup.exe` | Run it. Installs for your user (no admin) and adds Synapse to the Start menu. Not code-signed yet: if Windows says "Windows protected your PC", click **More info → Run anyway**. |
+| **macOS** 11+ (Apple Silicon and Intel) | `Synapse_*_universal.dmg` | Open it and drag Synapse into Applications. Not notarized yet: the first time, macOS refuses to open it. Click **Done**, then **System Settings → Privacy & Security → Open Anyway**. Once only. |
+| **Linux**, any distribution | `Synapse_*_amd64.AppImage` | `chmod +x Synapse_*.AppImage` and run it; Synapse offers to add itself to your app menu. Arch / CachyOS need `fuse2`. |
+| **Debian / Ubuntu / Mint** | `Synapse_*_amd64.deb` | `sudo apt install ./Synapse_*_amd64.deb` |
+| **Fedora / openSUSE** | `Synapse-*.x86_64.rpm` | `sudo dnf install ./Synapse-*.x86_64.rpm` |
 
-Windows and macOS packages are planned.
+Quick capture from any app: **Ctrl+Alt+Space** (Windows, Linux), **⌘⇧Space** (macOS).
 
 ## Build from source
 
