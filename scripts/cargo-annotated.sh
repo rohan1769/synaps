@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run a cargo command (test, clippy, build…) and, on failure, turn its errors and failing tests into
 # GitHub annotations. Annotations show on a run's summary page, which (unlike job logs) is readable
-# without signing in.
+# without signing in. GitHub keeps only 10 error annotations per step, so the most useful lines go
+# first: compiler errors with their locations, then panics, then the last lines of output.
 # Usage: scripts/cargo-annotated.sh test --workspace    |    scripts/cargo-annotated.sh clippy -- -D warnings
 set -uo pipefail
 export CARGO_TERM_COLOR=never  # plain lines, so the patterns below match
@@ -9,10 +10,14 @@ log=$(mktemp)
 if cargo "$@" 2>&1 | tee "$log"; then
   exit 0
 fi
-# compiler and clippy errors: the message line plus the "--> file:line" line under it
-grep -E -A3 "^error(\[E[0-9]+\])?:|^error: " "$log" | grep -E "^error|-->" | head -60 | sed 's/^/::error title=cargo '"$1"'::/'
-# failing tests and panics, with the first lines after each panic (assertion values)
-grep -E "^test .* FAILED$|^---- .* stdout ----$|signal|SIGSEGV|SIGKILL|SIGABRT|didn't exit successfully" "$log" \
-  | tail -40 | sed 's/^/::error title=cargo '"$1"'::/'
-grep -A6 "panicked at" "$log" | grep -vE "^--$|note: run with" | head -60 | sed 's/^/::error title=cargo '"$1"' (detail)::/'
+{
+  # "error[E0599]: message" followed by its "  --> file:line" on one annotation
+  awk '/^error(\[E[0-9]+\])?: / && !/could not compile|test failed|target failed/ { msg=$0; next }
+       msg && /-->/ { print msg " @" $0; msg=""; next }
+       msg && /^$/ { print msg; msg="" }' "$log"
+  # panics: "panicked at file:line:" plus the message line after it
+  awk '/panicked at/ { p=$0; getline m; print p " " m }' "$log"
+  grep -E "^error: (failed to run|linking with|could not find)|SIGSEGV|SIGKILL|SIGABRT|STATUS_" "$log"
+} | awk '!seen[$0]++' | head -8 | sed 's/^/::error title=cargo '"$1"'::/'
+tail -n 2 "$log" | sed 's/^/::error title=cargo '"$1"' (end of output)::/'
 exit 1

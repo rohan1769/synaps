@@ -65,6 +65,24 @@ pub struct Vault {
     history: History,
 }
 
+/// `path` canonicalized as far as it exists, with the rest (not created yet) appended.
+fn resolve_lenient(path: &Path) -> PathBuf {
+    let mut existing = path;
+    let mut rest = Vec::new();
+    loop {
+        if let Ok(c) = existing.canonicalize() {
+            return rest.iter().rev().fold(c, |acc, part| acc.join(part));
+        }
+        match (existing.parent(), existing.file_name()) {
+            (Some(parent), Some(name)) => {
+                rest.push(name.to_owned());
+                existing = parent;
+            }
+            _ => return path.to_path_buf(),
+        }
+    }
+}
+
 impl Vault {
     /// Open a folder as a vault. If it has no `.synapse/vault.json` yet and `init` is true, one is
     /// created (that is the only file Synapse adds on first open). `data_dir` is this device's
@@ -73,6 +91,11 @@ impl Vault {
         let root = root.canonicalize().map_err(|e| VaultError::io(root, e))?;
         if !root.is_dir() {
             return Err(VaultError::NotADirectory(root));
+        }
+        // Compare resolved paths: `root` is canonical (on Windows `\\?\C:\…` with long names), so a
+        // data dir spelled differently (relative, 8.3 short names, a symlink) must be resolved too.
+        if resolve_lenient(data_dir).starts_with(&root) {
+            return Err(VaultError::DataDirInsideVault);
         }
         let manifest_path = root.join(MANIFEST);
         let manifest = match std::fs::read(&manifest_path) {
@@ -90,9 +113,6 @@ impl Vault {
         };
         if manifest.format > VAULT_FORMAT {
             return Err(VaultError::UnsupportedFormat(manifest.format));
-        }
-        if data_dir.starts_with(&root) {
-            return Err(VaultError::DataDirInsideVault);
         }
         let history = History::open(&data_dir.join("history"))?;
         Ok(Self { root, manifest, history })
@@ -265,6 +285,17 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let data = tempfile::tempdir().unwrap();
         assert!(matches!(Vault::open(root.path(), data.path(), false), Err(VaultError::NotAVault(_))));
+    }
+
+    #[test]
+    fn data_dir_inside_vault_is_caught_however_it_is_spelled() {
+        let root = tempfile::tempdir().unwrap();
+        // not created yet, and reached through `..`
+        let sneaky = root.path().join("notes").join("..").join("data").join("deep");
+        std::fs::create_dir(root.path().join("notes")).unwrap();
+        let err = Vault::open(root.path(), &sneaky, true).unwrap_err();
+        assert!(matches!(err, VaultError::DataDirInsideVault));
+        assert!(!root.path().join(MANIFEST).exists(), "refused before writing anything");
     }
 
     #[test]
