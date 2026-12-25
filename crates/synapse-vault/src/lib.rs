@@ -215,6 +215,7 @@ pub(crate) mod testutil {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)] // only the symlink test (Unix) uses the helpers
     use super::testutil::*;
     use super::*;
 
