@@ -4,6 +4,7 @@
 # without signing in.
 # Usage: scripts/cargo-annotated.sh test --workspace    |    scripts/cargo-annotated.sh clippy -- -D warnings
 set -uo pipefail
+export CARGO_TERM_COLOR=never  # plain lines, so the patterns below match
 log=$(mktemp)
 if cargo "$@" 2>&1 | tee "$log"; then
   exit 0
