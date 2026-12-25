@@ -80,6 +80,6 @@ jobs:
       - name: Build UI (Tauri embeds ui/dist)
         run: pnpm --dir ui build
       - name: Clippy
-        run: scripts/cargo-annotated.sh clippy --workspace --all-targets -- -D warnings
+        run: bash scripts/cargo-annotated.sh clippy --workspace --all-targets -- -D warnings
       - name: Rust tests
-        run: scripts/cargo-annotated.sh test --workspace --no-fail-fast
+        run: bash scripts/cargo-annotated.sh test --workspace --no-fail-fast

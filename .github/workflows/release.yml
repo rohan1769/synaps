@@ -117,7 +117,7 @@ jobs:
         if: matrix.name == 'linux'
         run: |
           pnpm --dir ui build
-          scripts/cargo-annotated.sh test --workspace --no-fail-fast
+          bash scripts/cargo-annotated.sh test --workspace --no-fail-fast
           pnpm --dir ui typecheck
           pnpm --dir ui test
 
