@@ -41,13 +41,20 @@ fn jitter_ms(i: u32) -> u64 {
     u64::from((nanos ^ i.wrapping_mul(2_654_435_761)) % 60)
 }
 
-/// Wait until the child is saving. Process start-up can take longer than the kill delay on a slow
-/// machine (macOS CI), and killing before the first save would prove nothing.
-fn wait_until_saving(ready: &Path) {
+/// Half-written files of saves in progress or interrupted.
+fn temp_files(root: &Path) -> usize {
+    std::fs::read_dir(root)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with(".synapse-tmp-"))
+        .count()
+}
+
+fn wait_for(what: &str, done: impl Fn() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(30);
-    while !ready.exists() {
-        assert!(Instant::now() < deadline, "the writer process never started saving");
-        std::thread::sleep(Duration::from_millis(1));
+    while !done() {
+        assert!(Instant::now() < deadline, "timed out waiting until {what}");
+        std::thread::sleep(Duration::from_micros(200));
     }
 }
 
@@ -66,6 +73,7 @@ fn sigkill_during_save_never_tears_a_note() {
     let exe = std::env::current_exe().unwrap();
     let (a, b) = (version(b'a'), version(b'b'));
     let mut kills = 0;
+    let mut interrupted = 0;
     let started = Instant::now();
     for i in 0..150u32 {
         let _ = std::fs::remove_file(&ready);
@@ -76,11 +84,19 @@ fn sigkill_during_save_never_tears_a_note() {
             .stderr(Stdio::null())
             .spawn()
             .unwrap();
-        wait_until_saving(&ready);
-        std::thread::sleep(Duration::from_millis(jitter_ms(i)));
+        // Start-up and the work before the temp file (hashing, history, fsync) can each outlast any
+        // fixed delay on some machines (macOS CI). So half the kills wait for the temp file itself
+        // and land mid-write at any speed; the rest come at random points of a save.
+        wait_for("the writer starts saving", || ready.exists());
+        if i % 2 == 0 {
+            wait_for("a save writes its temp file", || temp_files(&root) > interrupted);
+        } else {
+            std::thread::sleep(Duration::from_millis(jitter_ms(i)));
+        }
         child.kill().unwrap(); // SIGKILL: no destructors, no flush, like a crash or power cut
         child.wait().unwrap();
         kills += 1;
+        interrupted = temp_files(&root); // a killed save leaves its temp file behind
 
         let on_disk = std::fs::read(root.join("note.md")).expect("note must always exist");
         assert!(
@@ -92,12 +108,8 @@ fn sigkill_during_save_never_tears_a_note() {
     }
 
     // Evidence that kills landed mid-write: each interrupted save leaves its temp file behind.
-    let leftovers = std::fs::read_dir(&root)
-        .unwrap()
-        .flatten()
-        .filter(|e| e.file_name().to_string_lossy().starts_with(".synapse-tmp-"))
-        .count();
-    assert!(leftovers > 0, "no kill interrupted a write; the test proved nothing (tune timing)");
+    let leftovers = temp_files(&root);
+    assert!(leftovers > 0, "no kill interrupted a write; the test proved nothing");
 
     // Leftover temp files from killed writes must never be mistaken for notes...
     let vault = Vault::open(&root, &data, false).unwrap();
@@ -109,12 +121,7 @@ fn sigkill_during_save_never_tears_a_note() {
     let mut cleaner = Scanner::new(IgnoreRules::default());
     cleaner.stale_temp_age = Duration::ZERO;
     cleaner.scan(&vault).unwrap();
-    let remaining = std::fs::read_dir(&root)
-        .unwrap()
-        .flatten()
-        .filter(|e| e.file_name().to_string_lossy().starts_with(".synapse-tmp-"))
-        .count();
-    assert_eq!(remaining, 0, "stale temp files are removed by the scanner");
+    assert_eq!(temp_files(&root), 0, "stale temp files are removed by the scanner");
     eprintln!(
         "{kills} SIGKILLs during saves in {:.1}s: note always intact; {leftovers} interrupted mid-write; temp files cleaned",
         started.elapsed().as_secs_f64()
