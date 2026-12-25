@@ -51,14 +51,35 @@ jobs:
           pnpm --dir ui typecheck
           pnpm --dir ui test
 
-  # First cross-platform signal (M2 carry-over G5/G7). Domain crates only; the desktop shell is
-  # covered on Linux. Non-blocking until the first green run.
-  windows:
-    runs-on: windows-latest
-    continue-on-error: true
+  # The whole app, desktop shell included, on the other two platforms Synapse ships for.
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Rust tests (domain crates)
-        run: cargo test --workspace --exclude synapse-desktop
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - name: Install UI dependencies
+        run: pnpm --dir ui install --frozen-lockfile
+      - name: Build UI (Tauri embeds ui/dist)
+        run: pnpm --dir ui build
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Rust tests
+        run: scripts/cargo-test-annotated.sh --workspace --no-fail-fast
