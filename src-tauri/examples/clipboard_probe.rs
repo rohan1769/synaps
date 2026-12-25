@@ -1,14 +1,20 @@
 //! Dev probe: which clipboard path works on this desktop session?
 //!   cargo run -p synapse-desktop --example clipboard_probe -- <set-image|set-text|get>
-use std::borrow::Cow;
+//! Linux only (it probes the X11/Wayland selection APIs).
 
+#[cfg(not(target_os = "linux"))]
 fn main() {
+    println!("clipboard_probe is Linux-only");
+}
+
+#[cfg(target_os = "linux")]
+fn main() {
+    use std::borrow::Cow;
     let mode = std::env::args().nth(1).unwrap_or_default();
     let mut cb = match arboard::Clipboard::new() {
         Ok(c) => c,
         Err(e) => return println!("cannot open clipboard: {e}"),
     };
-    #[cfg(target_os = "linux")]
     use arboard::{GetExtLinux, LinuxClipboardKind, SetExtLinux};
     let until = std::time::Instant::now() + std::time::Duration::from_secs(6);
     match mode.as_str() {
